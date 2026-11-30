@@ -3,16 +3,16 @@
 import StepPage from "@/components/StepPage";
 import ReferenceStepForm from "@/components/steps/ReferenceStepForm";
 import BalanceClearanceForm from "@/components/steps/BalanceClearanceForm";
-import { CustomerCell, Pill } from "@/components/ui";
-import { CARRY, OUT, Stack } from "@/components/stepColumns";
+import { Pill } from "@/components/ui";
+import { BASE, CARRY, OUT } from "@/components/stepColumns";
 import { HOLD_REASONS, PROCESS_CONFIG } from "@/lib/processConfig";
 
 export default function ReferenceStepPage({ stepKey }) {
   const config = PROCESS_CONFIG[stepKey];
   const columns = [
-    { label: "Customer", cell: (row) => <CustomerCell row={row} /> },
-    { label: "BP SC Number", cell: (row) => row.bpScNumber, mono: true },
-    { label: "State / Village", cell: (row) => <Stack top={row.state} bottom={row.village} /> },
+    BASE.bp,
+    BASE.state,
+    BASE.village,
     ...(CARRY[stepKey] ?? []),
   ];
   // History: the result (done / hold reason / who submitted) plus every field the popup saved (OUT, built from the step config in stepColumns.js).
@@ -21,16 +21,21 @@ export default function ReferenceStepPage({ stepKey }) {
       label: "Result",
       cell: (row) => {
         const entry = row.steps?.[stepKey];
-        if (!entry) return "-";
-        return (
-          <div className="max-w-[240px] whitespace-normal leading-tight">
-            <Pill color={entry.status === "done" ? "green" : "red"}>{entry.status === "done" ? "Completed" : entry.holdCode || "On hold"}</Pill>
-            {entry.holdCode && <div className="mt-1 text-xs text-rose-600">{entry.holdCode} · {HOLD_REASONS[entry.holdCode]}</div>}
-            {entry.submittedBy && <div className="mt-1 text-[11px] text-slate-400">By {entry.submittedBy}</div>}
-          </div>
-        );
+        if (!entry) return null;
+        return <Pill color={entry.status === "done" ? "green" : "red"}>{entry.status === "done" ? "Completed" : entry.holdCode || "On hold"}</Pill>;
       },
     },
+    {
+      label: "Hold Reason",
+      tone: "red",
+      cell: (row) => {
+        const code = row.steps?.[stepKey]?.holdCode;
+        if (!code) return null;
+        const text = `${code} · ${HOLD_REASONS[code]}`;
+        return <span className="block max-w-[240px] truncate" title={text}>{text}</span>;
+      },
+    },
+    { label: "Submitted By", cell: (row) => row.steps?.[stepKey]?.submittedBy || null },
     ...(OUT[stepKey] ?? []),
   ];
   const Form = stepKey === "balanceClearance" ? BalanceClearanceForm : ReferenceStepForm;

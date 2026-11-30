@@ -9,23 +9,16 @@ import { DateCell, Pill } from "@/components/ui";
 
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 const HISTORY_COLUMNS = [
-  {
-    key: "quotation",
-    label: "Quotation",
-    render: (row) => <div><div className="font-semibold text-slate-700">{row.quotationReference || "-"}</div><div className="mt-1"><Pill color={row.quotationStatus === "sent" ? "green" : "amber"}>{row.quotationStatus === "sent" ? "Sent" : "Draft"}</Pill></div></div>,
-  },
+  { key: "quotation", label: "Quotation Ref.", mono: true, render: (row) => row.quotationReference || null },
+  { key: "quotationStatus", label: "Quotation Status", render: (row) => <Pill color={row.quotationStatus === "sent" ? "green" : "amber"}>{row.quotationStatus === "sent" ? "Sent" : "Draft"}</Pill> },
   { key: "quotationCreatedAt", label: "Quotation Created", render: (row) => <DateCell value={row.quotationCreatedAt} /> },
-  {
-    key: "amount",
-    label: "Amount",
-    render: (row) => <div><div className="font-semibold text-slate-700">{money(row.dealAmount)}</div><div className="text-xs text-slate-400">{row.kwWanted ? `${row.kwWanted} kW` : "-"}</div></div>,
-  },
-  { key: "image", label: "Image / PDF", render: (row) => <QuotationFile file={row.quotationFiles?.[0]} /> },
+  { key: "amount", label: "Amount", num: true, render: (row) => money(row.dealAmount) },
+  { key: "image", label: "Quotation File", render: (row) => <QuotationFile file={row.quotationFiles?.[0]} /> },
 ];
 
 function QuotationFile({ file }) {
   if (!file) return <span className="text-slate-400">Not uploaded</span>;
-  return <a href={file.url} target="_blank" rel="noreferrer" title={file.name} className="inline-flex h-14 w-16 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-brand-dark">{file.url.endsWith(".pdf") ? <FileText size={24} /> : (
+  return <a href={file.url} target="_blank" rel="noreferrer" title={file.name} className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-500 transition-colors hover:border-brand">{file.url.endsWith(".pdf") ? <FileText size={16} /> : (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={file.url} alt={file.name || "Quotation"} className="h-full w-full object-cover" />
   )}</a>;

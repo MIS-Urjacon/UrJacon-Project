@@ -7,6 +7,8 @@ import { canSubmitStep } from "@/lib/access";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { documentIssueReturnStep } from "@/lib/issues";
+import { useDb } from "@/lib/pg";
+import { linkCaseIssue, resolveLinkedCaseIssue } from "@/lib/issueTracker";
 
 // Submit one pipeline step for a case. On success the case moves to the next
 // stage and the step's data is kept as that step's history.
@@ -38,6 +40,8 @@ export async function POST(request, { params }) {
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
 
   const now = new Date().toISOString();
+  let resolvedIssue = null; // a case issue fixed by this submit
+  let openedIssue = null; // a case issue opened by this submit (Login Hold, JE reject, Portal revert)
   // Document Receive sets the case price (price list, subsidy, system) that every later step reads.
   const priced = step === "documentReceive" ? result.data.pricing : null;
   if (priced) {
@@ -75,6 +79,7 @@ export async function POST(request, { params }) {
       const resolved = { ...row.issue, open: false, resolvedAt: now, resolvedBy: row.steps[step].submittedBy };
       row.issues = (row.issues ?? []).map((i) => (i.reportedAt === resolved.reportedAt ? resolved : i));
       row.issue = resolved;
+      resolvedIssue = resolved;
     }
     row.schedule = { ...row.schedule, [step]: { ...row.schedule?.[step], actualDate: now } };
     row.stage = next;
@@ -101,6 +106,7 @@ export async function POST(request, { params }) {
       reportedBy: saved.submittedBy,
     };
     row.issue = issue;
+    openedIssue = issue;
     row.issues = [...(row.issues ?? []), issue];
     row.stage = "documentReceive";
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
@@ -124,11 +130,16 @@ export async function POST(request, { params }) {
       reportedBy: saved.submittedBy,
     };
     row.issue = issue;
+    openedIssue = issue;
     row.issues = [...(row.issues ?? []), issue];
     row.stage = "documentReceive";
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now) };
   }
   await saveCase(row);
+  if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
+  if (useDb && resolvedIssue) {
+    await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);
+  }
   return NextResponse.json(row);
 }

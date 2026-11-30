@@ -1,0 +1,409 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { FileText, Inbox, Plus, Search } from "lucide-react";
+import { Button, DateCell, Pill, Toast } from "@/components/ui";
+import Modal from "@/components/Modal";
+import DropSelect from "@/components/Select";
+import FileUpload from "@/components/FileUpload";
+import { FormActions, Label } from "@/components/steps/shared";
+import TablePagination from "@/components/TablePagination";
+import * as T from "@/components/tableStyles";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useMe } from "@/lib/useMe";
+import { STAGE_LABEL } from "@/lib/workflow";
+import { STEP_PAGE } from "@/lib/access";
+
+// Issues & Problems (PMSG Issues and Problems sheet): a customer problem is reported, assigned to a responsible
+// person (Step 1, 8 working hours) and resolved (Step 2, 40 working hours). The case itself does not move.
+const EMPTY = <span className="text-slate-300">—</span>;
+const STEP_LABEL = { assign: "Assign responsible person", resolve: "Resolution" };
+const td = T.TD;
+
+const clip = (value) => (value ? <span className="block max-w-[260px] truncate" title={value}>{value}</span> : EMPTY);
+const text = (value) => (value ? value : EMPTY);
+const issueNo = (id) => `P-${String(id).padStart(4, "0")}`;
+
+// The case behind the issue, linked to the page it is on now (a step issue is at Document Receive until fixed).
+function caseLink(r) {
+  if (!r.caseId) return EMPTY;
+  const slug = STEP_PAGE[r.caseStage];
+  return slug
+    ? <Link href={`/${slug}`} title={`Open ${STAGE_LABEL[r.caseStage]}`} className="font-medium text-brand-dark hover:underline">{r.caseId}</Link>
+    : r.caseId;
+}
+
+function Files({ files }) {
+  const list = Array.isArray(files) ? files.filter((f) => f?.url) : [];
+  if (list.length === 0) return EMPTY;
+  return (
+    <span className="inline-flex gap-1 align-middle">
+      {list.map((f) => (
+        <a key={f.url} href={f.url} target="_blank" rel="noreferrer" title={f.name}
+          className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-brand">
+          {f.url.endsWith(".pdf")
+            ? <FileText size={14} className="text-slate-400" />
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img src={f.url} alt={f.name || "File"} className="h-full w-full object-cover" />}
+        </a>
+      ))}
+    </span>
+  );
+}
+
+// Columns shared by both tabs, then the ones that differ.
+const BASE_COLS = [
+  { label: "Reported on", cell: (r) => <DateCell value={r.reportedAt} /> },
+  { label: "Issue no.", mono: true, cell: (r) => issueNo(r.id) },
+  { label: "BP SC Number", mono: true, cell: (r) => text(r.bpScNumber) },
+  { label: "Case", mono: true, cell: (r) => caseLink(r) },
+  { label: "Page", cell: (r) => text(STAGE_LABEL[r.pageKey]) },
+  { label: "Source", cell: (r) => (r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Issue", cell: (r) => clip(r.issue) },
+  { label: "Remarks", cell: (r) => clip(r.remarks) },
+  { label: "Attachment", cell: (r) => <Files files={r.files} /> },
+  { label: "Bank", cell: (r) => text(r.bank) },
+  { label: "Branch", cell: (r) => text(r.branch) },
+  { label: "Dealer", cell: (r) => text(r.dealer) },
+  { label: "Reported by", cell: (r) => text(r.reportedBy) },
+  { label: "Responsible person", cell: (r) => text(r.responsiblePerson) },
+  { label: "Working remark", cell: (r) => clip(r.workingRemark) },
+  { label: "Assigned on", cell: (r) => <DateCell value={r.assignedAt} /> },
+];
+const PENDING_COLS = [{ label: "Waiting at", cell: (r) => STEP_LABEL[r.step] }];
+const HISTORY_COLS = [
+  { label: "Assign planned", cell: (r) => <DateCell value={r.assignPlannedAt} /> },
+  { label: "Resolution remark", cell: (r) => clip(r.resolutionRemark) },
+  { label: "Resolved by", cell: (r) => text(r.resolvedBy) },
+  { label: "Resolution planned", cell: (r) => <DateCell value={r.resolvePlannedAt} /> },
+];
+
+// BP SC Number with suggestions: after 3 digits it lists this system's cases, then the imported consumer data.
+// Picking one fills the number, customer, branch and dealer (still editable). Any number can still be typed.
+function BpScSuggest({ value, onChange, onPick, onBlur }) {
+  const [list, setList] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = String(value ?? "").replace(/\D/g, "");
+  useEffect(() => {
+    if (q.length < 3) { setList([]); return undefined; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/issue-tracker?suggest=${encodeURIComponent(q)}`, { cache: "no-store", signal: controller.signal });
+        const found = r.ok ? await r.json() : [];
+        setList(Array.isArray(found) ? found : []);
+        setActive(Array.isArray(found) ? found.findIndex((c) => c.bpScNumber === q) : -1);
+      } catch (error) {
+        if (error.name !== "AbortError") setList([]);
+      }
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [q]);
+  const shown = open && list.length > 0;
+  const pick = (c) => { onPick(c); setOpen(false); };
+  function keys(event) {
+    if (!shown) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); setActive((i) => Math.min(list.length - 1, i + 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+    else if (event.key === "Enter") { event.preventDefault(); pick(list[active >= 0 ? active : 0]); }
+    else if (event.key === "Escape") setOpen(false);
+  }
+  return (
+    <div className="relative">
+      <input className="field font-mono" inputMode="numeric" autoComplete="off" role="combobox" aria-expanded={shown} value={value}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        onBlur={() => { setOpen(false); onBlur?.(); }} onKeyDown={keys} placeholder="Consumer number" required />
+      {shown && (
+        <ul role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          {list.map((c, i) => (
+            <li key={c.bpScNumber} role="option" aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); pick(c); }} onMouseEnter={() => setActive(i)}
+              className={`cursor-pointer px-3 py-2 text-sm ${i === active ? "bg-brand-50" : ""}`}>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold text-slate-800">{c.bpScNumber}</span>
+                {c.caseId && <span className="font-mono text-xs text-slate-400">{c.caseId}</span>}
+              </div>
+              <div className="truncate text-xs text-slate-500">{[c.customerName, c.village].filter(Boolean).join(" · ")}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ReportForm({ onSubmit, onCancel }) {
+  const [form, setForm] = useState({ bpScNumber: "", customerName: "", issue: "", remarks: "", bank: "", branch: "", dealer: "" });
+  const [files, setFiles] = useState([]);
+  const [found, setFound] = useState(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  // A BP SC Number that belongs to a case fills the customer, branch and dealer (still editable).
+  async function lookup() {
+    const bp = form.bpScNumber.trim().replace(/\.0$/, "");
+    if (bp.length < 6) return setFound(null);
+    const res = await fetch(`/api/issue-tracker?bp=${encodeURIComponent(bp)}`, { cache: "no-store" });
+    const c = res.ok ? await res.json() : null;
+    setFound(c);
+    if (c) setForm((f) => ({ ...f, customerName: f.customerName || c.customerName, branch: f.branch || c.branch, dealer: f.dealer || c.dealer }));
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    const message = await onSubmit({ ...form, files });
+    setSaving(false);
+    if (message) setError(message);
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <Label required>BP SC Number</Label>
+          <BpScSuggest value={form.bpScNumber} onChange={(v) => setForm((f) => ({ ...f, bpScNumber: v }))} onBlur={lookup}
+            onPick={(c) => { setFound(c.caseId ? c : null); setForm((f) => ({ ...f, bpScNumber: c.bpScNumber, customerName: c.customerName || f.customerName, branch: c.branch || f.branch, dealer: c.dealer || f.dealer })); }} />
+          <span className="mt-1 block text-xs text-slate-400">{found ? `Case ${found.caseId} found` : "Type 3 digits to pick from the system; any number can be typed"}</span>
+        </label>
+        <label className="block"><Label>Customer Name</Label><input className="field" value={form.customerName} onChange={set("customerName")} /></label>
+        <label className="block sm:col-span-2">
+          <Label required>Issue</Label>
+          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder="Describe the issue properly" required />
+        </label>
+        <label className="block sm:col-span-2"><Label>Remarks</Label><textarea className="field min-h-[64px] py-2" value={form.remarks} onChange={set("remarks")} /></label>
+        <label className="block"><Label>Bank</Label><input className="field" value={form.bank} onChange={set("bank")} /></label>
+        <label className="block"><Label>Branch</Label><input className="field" value={form.branch} onChange={set("branch")} /></label>
+        <label className="block"><Label>Dealer</Label><input className="field" value={form.dealer} onChange={set("dealer")} /></label>
+        <div className="block">
+          <Label>Attachment (optional)</Label>
+          <FileUpload files={files} onChange={setFiles} max={5} folder="Issues" />
+        </div>
+      </div>
+      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel="Report issue" />
+    </form>
+  );
+}
+
+function UpdateForm({ row, staff, onSubmit, onCancel }) {
+  const assigning = row.step === "assign";
+  const [person, setPerson] = useState(row.responsiblePerson);
+  const [remark, setRemark] = useState(assigning ? row.workingRemark : "");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    const message = await onSubmit(assigning
+      ? { action: "assign", responsiblePerson: person, workingRemark: remark }
+      : { action: "resolve", resolutionRemark: remark });
+    setSaving(false);
+    if (message) setError(message);
+  }
+
+  const summary = [
+    ["BP SC Number", row.bpScNumber], ["Customer", row.customerName], ["Reported on", row.reportedAt ? new Date(row.reportedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : ""],
+  ];
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-4">
+        {summary.map(([k, v]) => (
+          <div key={k}>
+            <div className="text-xs text-slate-400">{k}</div>
+            <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{v || "-"}</div>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
+        <div className="text-xs text-slate-400">Issue</div>
+        <div className="mt-0.5 whitespace-pre-wrap">{row.issue}</div>
+        {row.remarks && <div className="mt-2 whitespace-pre-wrap text-slate-500">{row.remarks}</div>}
+      </div>
+      {assigning ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <Label required>Responsible Person</Label>
+            <DropSelect className="field" variant="dropdown" required value={person} onChange={(e) => setPerson(e.target.value)}>
+              <option value="">Select</option>
+              {staff.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+            </DropSelect>
+          </label>
+          <label className="block sm:col-span-2"><Label>Working Remark</Label><textarea className="field min-h-[72px] py-2" value={remark} onChange={(e) => setRemark(e.target.value)} /></label>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="text-sm text-slate-600">Responsible person: <b className="font-medium text-slate-800">{row.responsiblePerson || "—"}</b>
+            {row.workingRemark ? <span className="text-slate-500"> · {row.workingRemark}</span> : null}</div>
+          <label className="block"><Label required>Resolution Remark</Label><textarea className="field min-h-[88px] py-2" value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="What was done to resolve it" required /></label>
+        </div>
+      )}
+      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={assigning ? "Assign" : "Mark resolved"} />
+    </form>
+  );
+}
+
+export default function IssuesProblemsPage() {
+  const me = useMe();
+  const manager = me?.role === "admin" || me?.role === "management";
+  const [data, setData] = useState({ rows: [], total: 0, page: 1, pages: 1, counts: {} });
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("pending");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [modal, setModal] = useState(null);
+  const [staff, setStaff] = useState([]);
+  const [toast, setToast] = useState("");
+  const [now, setNow] = useState(0);
+  const [reload, setReload] = useState(0);
+  const debouncedQuery = useDebouncedValue(q);
+
+  useEffect(() => { setNow(Date.now()); }, [data]);
+  // Links from other pages (Document Receive issue) open this page already searching for the case.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("q");
+    if (preset) setQ(preset);
+  }, []);
+  useEffect(() => {
+    fetch("/api/staff").then((r) => (r.ok ? r.json() : [])).then(setStaff).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) });
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    setLoading(true);
+    fetch(`/api/issue-tracker?${params}`, { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {} }))
+      .then((j) => { setData(j); setLoading(false); })
+      .catch((error) => { if (error.name !== "AbortError") setLoading(false); });
+    return () => controller.abort();
+  }, [tab, page, pageSize, debouncedQuery, reload]);
+
+  function notify(message) {
+    setToast(message);
+    setTimeout(() => setToast(""), 3000);
+  }
+
+  async function report(body) {
+    const res = await fetch("/api/issue-tracker", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json();
+    if (!res.ok) return j.error;
+    setReportOpen(false);
+    setTab("pending");
+    setPage(1);
+    setReload((n) => n + 1);
+    notify("Issue reported. It waits for a responsible person.");
+    return null;
+  }
+
+  async function update(body) {
+    const res = await fetch(`/api/issue-tracker/${modal.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json();
+    if (!res.ok) return j.error;
+    setModal(null);
+    setReload((n) => n + 1);
+    notify(body.action === "assign" ? "Responsible person assigned." : "Issue resolved.");
+    return null;
+  }
+
+  const isHistory = tab === "history";
+  const cols = [...BASE_COLS, ...(isHistory ? HISTORY_COLS : PENDING_COLS)];
+  const colCount = (isHistory ? 0 : 1) + 2 + cols.length + 2 + (isHistory ? 1 : 0);
+  const tabs = [["pending", "Pending", data.counts?.pending ?? 0], ["history", "History", data.counts?.history ?? 0]];
+  // Step 1 is for admin / management; step 2 for the responsible person (or admin / management).
+  const canUpdate = (r) => (r.step === "assign" ? manager : manager || (me?.name ?? "").trim().toLowerCase() === (r.responsiblePerson ?? "").trim().toLowerCase());
+
+  return (
+    <div className="mx-auto max-w-[1600px] space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className={T.PAGE_TITLE}>Issues &amp; Problems</h1>
+          <p className={T.PAGE_SUB}>Customer problems after the sale (bills, system down, entries to fix). Report it, assign a responsible person (8 working hours), then resolve it (40 working hours). The case does not move.</p>
+        </div>
+        <Button onClick={() => setReportOpen(true)}><Plus size={16} /> Report issue</Button>
+      </div>
+
+      <div className={T.CARD}>
+        <div className={T.TABS}>
+          {tabs.map(([k, label, count]) => (
+            <button key={k} onClick={() => { setTab(k); setPage(1); }} className={T.tabClass(tab === k)}>
+              {label}<span className={T.tabCount(tab === k)}>{count}</span>
+            </button>
+          ))}
+        </div>
+        <div className={T.TOOLBAR}>
+          <div className={T.SEARCH}>
+            <Search size={16} />
+            <input placeholder="Search" aria-label="Search issues" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={T.SEARCH_INPUT} />
+          </div>
+          <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
+        </div>
+        <div className={T.TABLE_WRAP}>
+          <table className={T.TABLE}>
+            <thead>
+              <tr>
+                {!isHistory && <th className={`${T.TH} ${T.PIN_ACTION} ${T.ACTION_W} z-30`}>Action</th>}
+                <th className={`${T.TH} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} z-30`}>Customer</th>
+                {cols.map((c, i) => <th key={`${c.label}-${i}`} className={T.TH}>{c.label}</th>)}
+                <th className={T.TH}>Planned date</th>
+                {isHistory && <th className={T.TH}>Actual date</th>}
+                <th className={T.TH}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && Array.from({ length: 4 }).map((_, i) => (
+                <tr key={i}><td colSpan={colCount} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
+              ))}
+              {!loading && data.rows.map((r) => {
+                const planned = r.step === "assign" ? r.assignPlannedAt : r.resolvePlannedAt;
+                const overdue = now && planned && new Date(planned).getTime() < now;
+                return (
+                  <tr key={r.id} className={T.ROW}>
+                    {!isHistory && (
+                      <td className={`${td} ${T.PIN_ACTION} ${T.ACTION_W} z-10 ${T.PIN_BG}`}>
+                        <button className={T.ROW_BUTTON} disabled={!canUpdate(r)} title={canUpdate(r) ? "" : "Not your step"} onClick={() => setModal(r)}>Update</button>
+                      </td>
+                    )}
+                    <td className={`${td} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} z-10 ${T.PIN_BG}`}>
+                      <span className="font-medium text-slate-900">{r.customerName || "—"}</span>
+                    </td>
+                    {cols.map((c, i) => (
+                      <td key={`${c.label}-${i}`} className={`${td} ${c.mono ? T.MONO : ""}`}>{c.cell(r)}</td>
+                    ))}
+                    <td className={td}><DateCell value={isHistory ? r.resolvePlannedAt : planned} /></td>
+                    {isHistory && <td className={td}><DateCell value={r.resolvedAt} /></td>}
+                    <td className={td}>
+                      {isHistory ? <Pill color="green">Completed</Pill> : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!loading && data.rows.length === 0 && (
+            <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
+              <Inbox size={24} />
+              <div className="text-sm font-medium text-slate-700">{q ? "No matching issues" : isHistory ? "No resolved issues yet" : "No pending issues"}</div>
+            </div>
+          )}
+        </div>
+        <TablePagination page={data.page || 1} pages={data.pages || 1} pageSize={pageSize} total={data.total} noun="results" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+      </div>
+
+      <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report an issue" subtitle="The date and your name are saved automatically." maxWidth="max-w-2xl">
+        {reportOpen && <ReportForm onSubmit={report} onCancel={() => setReportOpen(false)} />}
+      </Modal>
+      <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.step === "assign" ? "Assign responsible person" : "Resolve issue"}
+        subtitle={modal ? `${modal.customerName || "Customer"} · ${issueNo(modal.id)}` : ""} maxWidth="max-w-2xl">
+        {modal && <UpdateForm row={modal} staff={staff} onSubmit={update} onCancel={() => setModal(null)} />}
+      </Modal>
+      <Toast message={toast} />
+    </div>
+  );
+}

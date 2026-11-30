@@ -64,7 +64,7 @@ export function BulkAssign({ type, page, sel, onDone }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-dark px-3 text-sm font-medium text-white transition-colors hover:bg-[#186e64]"
         >
           <UserPlus size={15} />
           Assign{count > 1 ? ` (${count})` : ""}

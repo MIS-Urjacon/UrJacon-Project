@@ -1,31 +1,28 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import {
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Inbox,
-  ClipboardCheck,
-  AlertTriangle,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Search, Inbox, AlertTriangle } from "lucide-react";
 import Modal from "@/components/Modal";
-import { Pill, Toast, DateCell } from "@/components/ui";
+import { Pill, Toast, DateCell, CustomerCell } from "@/components/ui";
+import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
-import AssigneeCell from "@/components/AssigneeCell";
-import { InlineFilters, matchesQuery, useTableFilters } from "@/components/TableFilters";
+import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
+import { InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
+import TablePagination from "@/components/TablePagination";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
-const PAGE_SIZE = 10;
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
 const FILTER_DEFS = [
   { key: "bp", label: "BP SC Number", get: (r) => r.bpScNumber },
   { key: "customer", label: "Customer Name", get: (r) => r.customerName },
 ];
 
-const th = "px-2 py-3 align-bottom text-[11px] font-semibold uppercase leading-tight tracking-wider";
-const td = "whitespace-nowrap border-t border-slate-100 px-2 py-3.5";
+// The Customer column is drawn by StepPage itself (pinned on the left, Case ID next to it).
+const IDENTITY = new Set(["Customer", "Customer Name"]);
+const EMPTY = <span className="text-slate-300">—</span>;
+const cellClass = (c) => `${T.TD} ${c.num ? T.NUM : ""} ${c.mono ? T.MONO : ""} ${c.tone ? T.TONE[c.tone] : ""}`;
 
 /**
  * One pipeline step: a Pending tab (cases waiting at this step) and a History
@@ -41,66 +38,70 @@ export default function StepPage({
   modalTitle,
   modalWidth,
   modalBodyClass,
-  isPending, // optional: which cases are pending here (default: the case is at this stage)
   showIssueTab = false, // split open issues into their own actionable queue
   extraTab, // optional: one more tab { key, label, Component } shown after History (Component gets { rows })
 }) {
   const [rows, setRows] = useState([]);
+  const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("pending");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
   const [modal, setModal] = useState(null); // { row, readOnly }
   const [toast, setToast] = useState("");
   const [issueRows, setIssueRows] = useState(null); // cases whose issue is being reported (ticked rows)
   const filterDefs = FILTER_DEFS;
   const filters = useTableFilters(filterDefs, () => setPage(1));
+  const debouncedQuery = useDebouncedValue(q);
 
-  async function load() {
-    setRows(await (await fetch("/api/cases", { cache: "no-store" })).json());
+  function requestParams() {
+    const params = new URLSearchParams({ paginate: "1", step: stepKey, tab, page: String(page), pageSize: String(pageSize) });
+    if (showIssueTab) params.set("issueTabs", "1");
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    Object.entries(filters.values).forEach(([key, value]) => { if (value) params.set(`filter.${key}`, value); });
+    return params;
+  }
+
+  async function searchFilterOptions(key, term) {
+    const params = requestParams();
+    params.set("page", "1");
+    params.set("pageSize", "100");
+    params.delete(`filter.${key}`);
+    params.set("optionField", key);
+    params.set("optionQ", term);
+    const response = await fetch(`/api/cases?${params}`, { cache: "no-store" });
+    const data = response.ok ? await response.json() : { filterOptions: {} };
+    return data.filterOptions?.[key] ?? [];
+  }
+
+  async function load(options = {}) {
+    if (extraTab && tab === extraTab.key) {
+      const response = await fetch("/api/cases", { cache: "no-store", signal: options.signal });
+      setRows(response.ok ? await response.json() : []);
+      setLoading(false);
+      return;
+    }
+    const params = requestParams();
+    const response = await fetch(`/api/cases?${params}`, { cache: "no-store", signal: options.signal });
+    const data = response.ok ? await response.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} };
+    setRows(data.rows);
+    setResult(data);
     setLoading(false);
   }
   useEffect(() => {
-    let active = true;
-    fetch("/api/cases", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => {
-        if (active) {
-          setRows(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    load({ signal: controller.signal }).catch((error) => { if (error.name !== "AbortError") setLoading(false); });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab]);
 
   const entry = (r) => r.steps?.[stepKey];
-  const waiting = useMemo(
-    () => rows.filter((r) => (isPending ? isPending(r) : r.stage === stepKey)).sort((a, b) => (b.schedule?.[stepKey]?.timestamp || b.timestamp).localeCompare(a.schedule?.[stepKey]?.timestamp || a.timestamp)),
-    [rows, stepKey, isPending]
-  );
-  const pending = showIssueTab ? waiting.filter((r) => !r.issue?.open) : waiting;
-  const issueData = showIssueTab ? waiting.filter((r) => r.issue?.open) : [];
-  const history = useMemo(
-    () =>
-      rows
-        .filter((r) => r.steps?.[stepKey]?.status === "done" && !(showIssueTab && r.stage === stepKey && r.issue?.open))
-        .sort((a, b) => r_sub(b).localeCompare(r_sub(a))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, stepKey, showIssueTab]
-  );
-  function r_sub(r) {
-    return r.steps[stepKey].submittedAt;
-  }
   const isIssueTab = tab === "issues";
   const isWorkTab = tab === "pending" || isIssueTab;
-  const tabRows = isIssueTab ? issueData : tab === "pending" ? pending : history;
-  const list = filters.apply(tabRows).filter((r) => matchesQuery(r, q));
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const cur = Math.min(page, pages);
-  const shown = list.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
+  const cur = result.page || 1;
+  const shown = rows;
   const assignmentPage = STEP_PAGE[stepKey];
   const canBulk = useCanAssign(assignmentPage);
   // Report Issue exists on every step after Document Verification; ticking rows offers it (and Assign).
@@ -158,23 +159,26 @@ export default function StepPage({
   }
 
   const tabs = [
-    ["pending", "Pending", pending.length],
-    ...(showIssueTab ? [["issues", "Issue data", issueData.length]] : []),
-    ["history", "History", history.length],
+    ["pending", "Pending", result.counts?.pending ?? 0],
+    ...(showIssueTab ? [["issues", "Issue data", result.counts?.issues ?? 0]] : []),
+    ["history", "History", result.counts?.history ?? 0],
     ...(extraTab ? [[extraTab.key, extraTab.label, null]] : []),
   ];
 
+  const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
+  const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
+  const colCount = (isWorkTab ? 1 : 0) + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 1 : 0);
+  const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
+
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-        </div>
+    <div className="mx-auto max-w-[1600px] space-y-5">
+      <div>
+        <h1 className={T.PAGE_TITLE}>{title}</h1>
+        <p className={T.PAGE_SUB}>{subtitle}</p>
       </div>
 
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex gap-7 border-b border-slate-100 px-6">
+      <section className={T.CARD}>
+        <div className={T.TABS}>
           {tabs.map(([k, label, count]) => (
             <button
               key={k}
@@ -183,22 +187,10 @@ export default function StepPage({
                 setPage(1);
                 sel.clear();
               }}
-              className={`-mb-px flex items-center gap-2 border-b-2 py-4 text-sm font-semibold transition ${
-                tab === k
-                  ? "border-brand text-brand-dark"
-                  : "border-transparent text-slate-400 hover:text-slate-600"
-              }`}
+              className={T.tabClass(tab === k)}
             >
               {label}
-              {count !== null && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${
-                    tab === k ? "bg-brand-50 text-brand-dark" : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
+              {count !== null && <span className={T.tabCount(tab === k)}>{count}</span>}
             </button>
           ))}
         </div>
@@ -207,73 +199,72 @@ export default function StepPage({
           <extraTab.Component rows={rows} />
         ) : (
           <>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-4">
-          <div className="flex h-10 w-72 max-w-full shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400 focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(47,168,154,0.18)]">
+        <div className={T.TOOLBAR}>
+          <div className={T.SEARCH}>
             <Search size={16} />
             <input
-              placeholder="Search customer, BP SC number, village..."
+              placeholder="Search"
+              aria-label="Search customer, BP SC number, village"
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
                 setPage(1);
               }}
-              className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+              className={T.SEARCH_INPUT}
             />
           </div>
-          <InlineFilters defs={filterDefs} rows={tabRows} filters={filters} />
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-slate-400">
-              {list.length} {list.length === 1 ? "case" : "cases"}
+          <InlineFilters defs={filterDefs} filters={filters} options={result.filterOptions} searchOptions={searchFilterOptions} />
+          <div className="flex items-center gap-3">
+            <div className="text-sm tabular-nums text-slate-500">
+              {result.total} {result.total === 1 ? "case" : "cases"}
             </div>
             {hasReport && sel.selected.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setIssueRows(sel.selected)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
-              >
-                <AlertTriangle size={15} />
-                Report Issue{sel.selected.length > 1 ? ` (${sel.selected.length})` : ""}
+              <button type="button" onClick={() => setIssueRows(sel.selected)} className={T.WARN_BUTTON}>
+                <AlertTriangle size={16} />
+                Report issue{sel.selected.length > 1 ? ` (${sel.selected.length})` : ""}
               </button>
             )}
             {canBulk && <BulkAssign type="case" page={assignmentPage} sel={sel} onDone={(message) => { sel.clear(); notify(message); load(); }} />}
           </div>
         </div>
-        <div className="overflow-x-auto border-t border-slate-100">
-          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-[13px]">
+        <div className={T.TABLE_WRAP}>
+          <table className={T.TABLE}>
             <thead>
-              <tr className="bg-slate-50 text-slate-500">
+              <tr>
                 {isWorkTab && (
-                  <th className={`${th} sticky left-0 z-10 bg-slate-50 text-center shadow-[8px_0_8px_-8px_rgba(15,23,42,0.12)]`}>
-                    <div className="flex items-center justify-center gap-2.5">
+                  <th className={`${T.TH} ${T.PIN_ACTION} ${T.ACTION_W} z-30`}>
+                    <div className="flex items-center gap-3">
                       {showBoxes && <SelectAllBox sel={sel} />}
                       Action
                     </div>
                   </th>
                 )}
-                <th className={th}>Timestamp</th>
-                {columns.map((c) => (
-                  <th key={c.label} className={th}>
+                <th className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} z-30`}>Customer</th>
+                <th className={T.TH}>Case ID</th>
+                <th className={T.TH}>Timestamp</th>
+                {pageCols.map((c, i) => (
+                  <th key={`${c.label}-${i}`} className={`${T.TH} ${c.num ? "text-right" : ""}`}>
                     {c.label}
                   </th>
                 ))}
-                {tab === "history" &&
-                  historyColumns.map((c) => (
-                    <th key={c.label} className={th}>
-                      {c.label}
-                    </th>
-                  ))}
-                <th className={th}>Assigned To</th>
-                <th className={th}>Planned Date</th>
-                {tab === "history" && <th className={th}>Actual Date</th>}
-                <th className={th}>Status</th>
+                {histCols.map((c, i) => (
+                  <th key={`h-${c.label}-${i}`} className={`${T.TH} ${c.num ? "text-right" : ""}`}>
+                    {c.label}
+                  </th>
+                ))}
+                <th className={T.TH}>Assigned To</th>
+                <th className={T.TH}>Assignment</th>
+                <th className={T.TH}>Planned Date</th>
+                {tab === "history" && <th className={T.TH}>Actual Date</th>}
+                <th className={T.TH}>Status</th>
               </tr>
             </thead>
             <tbody>
               {loading &&
-                Array.from({ length: 4 }).map((_, i) => (
+                Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={columns.length + 5 + (tab === "history" ? historyColumns.length : 0)} className="border-t border-slate-100 px-4 py-4">
-                      <div className="skeleton h-5 w-full" />
+                    <td colSpan={colCount} className="h-12 border-b border-slate-100 px-4">
+                      <div className="skeleton h-4 w-full max-w-[900px]" />
                     </td>
                   </tr>
                 ))}
@@ -281,50 +272,56 @@ export default function StepPage({
                 shown.map((r) => {
                   const e = entry(r);
                   const sch = r.schedule?.[stepKey];
+                  const picked = isWorkTab && sel.isChecked(r.id);
+                  const pinBg = picked ? T.PIN_BG_SELECTED : T.PIN_BG;
+                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
                   return (
-                    <tr key={r.id} className="group transition hover:bg-slate-50/70">
+                    <tr key={r.id} className={picked ? T.ROW_SELECTED : T.ROW}>
                       {isWorkTab && (
-                        <td className="sticky left-0 z-10 border-t border-slate-100 bg-white px-2.5 py-3.5 text-center shadow-[8px_0_8px_-8px_rgba(15,23,42,0.12)] group-hover:bg-slate-50">
-                          <div className="flex items-center justify-center gap-2.5">
+                        <td className={`${T.TD} ${T.PIN_ACTION} ${T.ACTION_W} z-10 ${pinBg}`}>
+                          <div className="flex items-center gap-3">
                             {showBoxes && <RowBox sel={sel} row={r} />}
-                            <button
-                              onClick={() => setModal({ row: r, readOnly: false })}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-dark"
-                            >
-                              <ClipboardCheck size={13} /> Update
+                            <button onClick={() => setModal({ row: r, readOnly: false })} className={T.ROW_BUTTON}>
+                              Update
                             </button>
                           </div>
                         </td>
                       )}
-                      <td className={td}>
+                      <td className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} z-10 ${pinBg}`}>
+                        <CustomerCell row={r} />
+                      </td>
+                      <td className={`${T.TD} ${T.MONO}`}>{r.id}</td>
+                      <td className={T.TD}>
                         <DateCell value={sch?.timestamp} />
                       </td>
-                      {columns.map((c) => (
-                        <td key={c.label} className={`${td} ${c.mono ? "font-mono text-[13px] font-medium text-slate-700" : "text-slate-600"}`}>
-                          {c.cell(r)}
+                      {pageCols.map((c, i) => (
+                        <td key={`${c.label}-${i}`} className={cellClass(c)}>
+                          {c.cell(r) ?? EMPTY}
                         </td>
                       ))}
-                      {tab === "history" &&
-                        historyColumns.map((c) => (
-                          <td key={c.label} className={`${td} text-slate-600`}>
-                            {c.cell(r)}
-                          </td>
-                        ))}
-                      <td className={td}>
-                        <AssigneeCell row={stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r} />
+                      {histCols.map((c, i) => (
+                        <td key={`h-${c.label}-${i}`} className={cellClass(c)}>
+                          {c.cell(r) ?? EMPTY}
+                        </td>
+                      ))}
+                      <td className={T.TD}>
+                        <AssigneeCell row={who} />
                       </td>
-                      <td className={td}>
+                      <td className={T.TD}>
+                        <AssignmentCell row={who} />
+                      </td>
+                      <td className={T.TD}>
                         <DateCell value={sch?.plannedDate} />
                       </td>
                       {tab === "history" && (
-                        <td className={td}>
+                        <td className={T.TD}>
                           <DateCell value={sch?.actualDate} />
                         </td>
                       )}
-                      <td className={td}>
+                      <td className={T.TD}>
                         {tab === "history" ? (
-                          <Pill color="green">Completed</Pill>
-                        ) : e?.status === "hold" ? (
+                          e?.status === "hold" ? <Pill color="red">Sent back</Pill> : <Pill color="green">Completed</Pill>
+                        ) : e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt) ? (
                           <Pill color="red">{stepKey === "documentReceive" ? "Need correction" : "On hold"}</Pill>
                         ) : (
                           <Pill color="amber">Pending</Pill>
@@ -338,51 +335,24 @@ export default function StepPage({
 
           {!loading && shown.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
-              <Inbox size={32} />
-              <div className="font-medium text-slate-600">
+              <Inbox size={24} />
+              <div className="text-sm font-medium text-slate-700">
                 {filters.count || q ? "No matching cases" : isIssueTab ? "No open issues" : tab === "pending" ? "No pending cases" : "No history yet"}
               </div>
               <div className="text-sm">
                 {filters.count || q
-                  ? "Change or clear the search and filters."
+                  ? "Change or clear the search and filters"
                   : isIssueTab
-                  ? "Cases sent to Document Receive with an open issue appear here."
+                  ? "Cases sent to Document Receive with an open issue appear here"
                   : tab === "pending"
-                  ? "New cases appear here when the previous step is submitted."
-                  : "Submitted cases will show up here."}
+                  ? "New cases appear here when the previous step is submitted"
+                  : "Submitted cases show up here"}
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3.5 text-sm text-slate-500">
-          <div>
-            {list.length === 0
-              ? "No results"
-              : `Showing ${(cur - 1) * PAGE_SIZE + 1}-${Math.min(cur * PAGE_SIZE, list.length)} of ${list.length}`}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              disabled={cur <= 1}
-              onClick={() => setPage(cur - 1)}
-              aria-label="Previous page"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="px-1 font-medium text-slate-700">
-              {cur} / {pages}
-            </span>
-            <button
-              disabled={cur >= pages}
-              onClick={() => setPage(cur + 1)}
-              aria-label="Next page"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+        <TablePagination page={cur} pages={result.pages || 1} pageSize={pageSize} total={result.total} noun="results" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
           </>
         )}
       </section>

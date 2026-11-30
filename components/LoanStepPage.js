@@ -1,16 +1,10 @@
 "use client";
 import StepPage from "@/components/StepPage";
 import { makeSimpleForm } from "@/components/steps/SimpleStepForm";
-import { CustomerCell } from "@/components/ui";
 import { EXTRA_FIELDS } from "@/lib/loanFields";
-import { OUT, CARRY } from "@/components/stepColumns";
+import { BASE, OUT, CARRY } from "@/components/stepColumns";
 
-const baseColumns = [
-  { label: "Customer", cell: (r) => <CustomerCell row={r} /> },
-  { label: "BP SC Number", cell: (r) => r.bpScNumber, mono: true },
-  { label: "Village", cell: (r) => r.village },
-  { label: "Product Code", cell: (r) => r.productCode },
-];
+const baseColumns = [BASE.bp, BASE.village, BASE.productCode];
 
 // Build each form once (module level) so its identity stays stable across renders.
 const FORMS = {

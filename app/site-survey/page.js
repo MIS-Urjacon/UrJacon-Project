@@ -1,17 +1,10 @@
 "use client";
 import StepPage from "@/components/StepPage";
 import SiteSurveyForm from "@/components/steps/SiteSurveyForm";
-import { CustomerCell } from "@/components/ui";
-import { OUT, CARRY } from "@/components/stepColumns";
+import { BASE, OUT, CARRY } from "@/components/stepColumns";
 import { surveyOpen } from "@/lib/workflow";
 
-const columns = [
-  { label: "BP SC Number", cell: (r) => r.bpScNumber, mono: true },
-  { label: "Customer Name", cell: (r) => <CustomerCell row={r} /> },
-  { label: "Village", cell: (r) => r.village },
-  { label: "Product Code", cell: (r) => r.productCode },
-  ...CARRY.siteSurvey,
-];
+const columns = [BASE.bp, BASE.village, BASE.productCode, ...CARRY.siteSurvey];
 
 export default function SiteSurveyPage() {
   return (

@@ -9,6 +9,7 @@ import { materialDefault, materialItems } from "@/lib/materials";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "./shared";
 import { HOLD_REASONS, PROCESS_CONFIG, RECEIPT_STATUS } from "@/lib/processConfig";
+import { surveyReportDone } from "@/lib/workflow";
 
 // Steps whose "no" answer sends the case to Document Receive as an issue.
 const SEND_BACK = {
@@ -66,7 +67,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
     <form onSubmit={submit} className="space-y-6">
       <CaseSummary row={row} />
       <CaseDetails items={importantDetails(row, stepKey)} />
-      {["dispatch", "cashDispatch"].includes(stepKey) && row.steps?.siteSurvey?.status !== "done" && (
+      {["dispatch", "cashDispatch"].includes(stepKey) && !surveyReportDone(row) && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
           The survey is not completed for this case. Dispatch is blocked until the survey report is filled on the Survey List page.
         </div>

@@ -1,7 +1,7 @@
 "use client";
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 
 // Drop-in replacement for <select>: same props (value, onChange(e), disabled, required,
 // className, <option> children) but with the system's own dropdown list.
@@ -19,7 +19,7 @@ function readOptions(children) {
 }
 
 // variant="dropdown" keeps the dropdown whatever the number of options (long or data-driven lists).
-export default function Select({ value, onChange, disabled, required, className = "field", children, id, variant, ...rest }) {
+export default function Select({ value, onChange, disabled, required, className = "field", children, id, variant, searchable = false, searchValue = "", onSearchChange, searchPlaceholder = "Search...", loading = false, ...rest }) {
   const options = useMemo(() => readOptions(children), [children]);
   const current = String(value ?? "");
   const selected = options.find((o) => o.value === current);
@@ -157,14 +157,27 @@ export default function Select({ value, onChange, disabled, required, className 
       </div>
       {open && box &&
         createPortal(
-          <ul
+          <div
             ref={list}
-            id={`${uid}-list`}
-            role="listbox"
             style={{ position: "fixed", left: box.left, width: box.width, top: box.top, bottom: box.bottom }}
-            className="anim-pop z-[100] max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)]"
+            className="anim-pop z-[100] rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)]"
           >
-            {options.map((o, i) => {
+            {searchable && (
+              <div className="relative mb-1 border-b border-slate-100 p-1 pb-2">
+                <Search size={14} className="pointer-events-none absolute left-3 top-3 text-slate-400" />
+                <input
+                  autoFocus
+                  value={searchValue}
+                  onChange={(e) => onSearchChange?.(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-sm outline-none focus:border-brand"
+                />
+              </div>
+            )}
+            <ul id={`${uid}-list`} role="listbox" className="max-h-60 overflow-y-auto">
+              {options.map((o, i) => {
               const sel = o.value === current;
               return (
                 <li
@@ -186,8 +199,11 @@ export default function Select({ value, onChange, disabled, required, className 
                   {sel && <Check size={15} className="shrink-0 text-brand" />}
                 </li>
               );
-            })}
-          </ul>,
+              })}
+              {loading && <li className="px-3 py-2 text-sm text-slate-400">Searching...</li>}
+              {!loading && searchable && options.length <= 1 && searchValue && <li className="px-3 py-2 text-sm text-slate-400">No matches</li>}
+            </ul>
+          </div>,
           document.body
         )}
     </>

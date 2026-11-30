@@ -54,23 +54,22 @@ const CRITICAL = new Set([
 export default function ProcessReferencePage() {
   return (
     <div className="mx-auto max-w-[1500px] space-y-7">
-      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-dark via-brand to-emerald-400 px-6 py-7 text-white shadow-lg sm:px-8">
-        <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
-        <div className="relative max-w-3xl">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-white/75">
+      <header>
+        <div className="max-w-3xl">
+          <div className="flex items-center gap-2 text-sm text-slate-500">
             <BookOpenCheck size={16} />
-            Operating Handbook
+            Operating handbook
           </div>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight">
+          <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-slate-900">
             Urjacon Process Reference
           </h1>
-          <p className="mt-2 text-sm leading-6 text-white/85">
+          <p className="mt-1 text-sm leading-6 text-slate-500">
             One place for workflow gates, ownership, required documents, hold
             codes and external-system references. Use this page to understand
             why a case moved—or why it stopped.
           </p>
         </div>
-        <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <HeroStat value={BUSINESS_RULES.length} label="Business rules" />
           <HeroStat
             value={Object.keys(HOLD_REASONS).length}
@@ -366,9 +365,9 @@ export default function ProcessReferencePage() {
 
 function HeroStat({ value, label }) {
   return (
-    <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="mt-0.5 text-xs text-white/70">{label}</div>
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div className="text-2xl font-medium tabular-nums text-slate-900">{value}</div>
+      <div className="mt-0.5 text-xs text-slate-500">{label}</div>
     </div>
   );
 }

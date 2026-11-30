@@ -1,21 +1,64 @@
 import { NextResponse } from "next/server";
 import {
   cleanLeadInput,
-  nextLeadId,
+  createLead,
+  findOpenLeadByMobile,
   readLeads,
   validateLead,
-  saveLead,
 } from "@/lib/leads";
 import { getSession, requireLeadWriter } from "@/lib/session";
 import { canSee, withAssignees } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
+import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
+import { useDb } from "@/lib/pg";
+import { queryLeadPage } from "@/lib/pipelineQueries";
 
-export async function GET() {
+const FILTER_FIELDS = {
+  bp: (row) => row.bpScNumber,
+  customer: (row) => row.customerName,
+  source: (row) => row.source,
+  brand: (row) => row.brand,
+};
+
+const leadScope = (rows, view, tab) => {
+  if (view === "leads") return rows.filter((row) => row.status === tab && (tab !== "open" || row.leadStage === "new"));
+  if (view === "call-tracker") return rows.filter((row) => row.status === "open" && ["new", "contacted", "quotation", "documentsReady"].includes(row.leadStage));
+  if (view === "quotation" && tab === "history") return rows.filter((row) => Boolean(row.quotationStatus && row.quotationCreatedAt));
+  if (view === "quotation") return rows.filter((row) => row.status === "open" && row.quotationStatus !== "sent" && Boolean(row.bpScNumber));
+  return rows;
+};
+
+export async function GET(request) {
   const me = await getSession();
+  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const users = await readUsers();
   const defaults = await readAssigneeDefaults(users);
-  return NextResponse.json((await readLeads()).filter((lead) => canSee(me, lead, defaults)).map((lead) => withAssignees(lead, users, defaults)));
+  const query = readTableQuery(request);
+  if (useDb && query.params.get("paginate") === "1") {
+    return NextResponse.json(await queryLeadPage(query, me, users, defaults));
+  }
+  const rows = (await readLeads()).filter((lead) => canSee(me, lead, defaults)).map((lead) => withAssignees(lead, users, defaults));
+  if (query.params.get("paginate") !== "1") return NextResponse.json(rows);
+
+  const view = query.params.get("view") || "leads";
+  const tab = query.params.get("tab") || (view === "leads" ? "open" : "pending");
+  const scoped = leadScope(rows, view, tab);
+  const filtered = applyTableQuery(scoped, query.params, query.query, FILTER_FIELDS).sort((a, b) => {
+    const left = tab === "history" ? (a.quotationCreatedAt || a.quotationSentAt || a.updatedAt || a.timestamp || "") : (a.updatedAt || a.timestamp || "");
+    const right = tab === "history" ? (b.quotationCreatedAt || b.quotationSentAt || b.updatedAt || b.timestamp || "") : (b.updatedAt || b.timestamp || "");
+    return right.localeCompare(left);
+  });
+  const counts = view === "leads"
+    ? Object.fromEntries(["open", "converted", "lost"].map((key) => [key, leadScope(rows, view, key).length]))
+    : view === "quotation"
+    ? { pending: leadScope(rows, view, "pending").length, history: leadScope(rows, view, "history").length }
+    : { pending: leadScope(rows, view, "pending").length };
+  return NextResponse.json(paginatedTable(filtered, {
+    ...query,
+    counts,
+    filterFields: FILTER_FIELDS,
+  }));
 }
 
 export async function POST(request) {
@@ -25,10 +68,7 @@ export async function POST(request) {
   const error = validateLead(input) || (input.bpScNumber ? null : "BP SC Number is required for a new lead");
   if (error) return NextResponse.json({ error }, { status: 400 });
 
-  const leads = await readLeads();
-  const duplicate = leads.find(
-    (lead) => lead.status === "open" && lead.mobile.replace(/\D/g, "") === input.mobile.replace(/\D/g, "")
-  );
+  const duplicate = await findOpenLeadByMobile(input.mobile);
   if (duplicate) {
     return NextResponse.json(
       { error: `An open lead with this mobile number already exists (${duplicate.id})` },
@@ -39,7 +79,6 @@ export async function POST(request) {
   const now = new Date().toISOString();
   const user = await getSession();
   const record = {
-    id: nextLeadId(leads),
     timestamp: now,
     updatedAt: now,
     status: "open",
@@ -53,7 +92,7 @@ export async function POST(request) {
     agent: user?.name ?? "Unknown",
   };
   try {
-    await saveLead(record);
+    await createLead(record);
   } catch (e) {
     console.error("saveLead failed:", e);
     return NextResponse.json(

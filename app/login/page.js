@@ -34,16 +34,16 @@ export default function LoginPage() {
 
       <div className="anim-pop relative w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.25)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-dark text-white shadow-sm">
-            <Sun size={24} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-dark text-white">
+            <Sun size={20} />
           </div>
           <div className="leading-tight">
-            <div className="text-lg font-extrabold tracking-wide">URJACON</div>
-            <div className="text-[10px] font-semibold tracking-[0.14em] text-slate-400">SOLAR PROCESS</div>
+            <div className="text-lg font-semibold tracking-tight text-slate-900">Urjacon</div>
+            <div className="text-xs text-slate-500">PM Surya Ghar process</div>
           </div>
         </div>
 
-        <h1 className="mt-8 text-2xl font-bold tracking-tight">Sign in</h1>
+        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-slate-900">Sign in</h1>
         <p className="mt-1 text-sm text-slate-500">Enter your username and password to continue.</p>
 
         <form onSubmit={submit} className="mt-6 space-y-4">

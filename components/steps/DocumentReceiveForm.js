@@ -134,6 +134,9 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
             </div>
           )}
           <div className="mt-1 text-xs">
+            <a href={`/issues-problems?q=${encodeURIComponent(row.id)}`} target="_blank" rel="noreferrer" className="font-semibold underline">Open in Issues &amp; Problems</a>
+          </div>
+          <div className="mt-1 text-xs">
             {returnsDirectlyToSource
               ? `Fix it here; once proper documents are submitted, the case returns directly to ${STAGE_LABEL[row.issue.fromStep]}.`
               : `Fix it here; the case then goes to Document Verification and returns to ${STAGE_LABEL[row.issue.fromStep]} once verified.`}

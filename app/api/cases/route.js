@@ -4,12 +4,46 @@ import { getSession } from "@/lib/session";
 import { canSee, withAssignees } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
+import { surveyOpen } from "@/lib/workflow";
+import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
+import { useDb } from "@/lib/pg";
+import { queryCasePage } from "@/lib/pipelineQueries";
 
-export async function GET() {
+const FILTER_FIELDS = {
+  bp: (row) => row.bpScNumber,
+  customer: (row) => row.customerName,
+};
+
+export async function GET(request) {
   const me = await getSession();
+  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const users = await readUsers();
   const defaults = await readAssigneeDefaults(users);
-  return NextResponse.json((await readCases()).filter((row) => canSee(me, row, defaults)).map((row) => withAssignees(row, users, defaults)));
+  const query = readTableQuery(request);
+  if (useDb && query.params.get("paginate") === "1") {
+    return NextResponse.json(await queryCasePage(query, me, users, defaults));
+  }
+  const rows = (await readCases()).filter((row) => canSee(me, row, defaults)).map((row) => withAssignees(row, users, defaults));
+  if (query.params.get("paginate") !== "1") return NextResponse.json(rows);
+
+  const step = query.params.get("step") || "";
+  const tab = query.params.get("tab") || "pending";
+  const issueTabs = query.params.get("issueTabs") === "1";
+  const waiting = rows.filter((row) => step === "siteSurvey" ? surveyOpen(row) : row.stage === step);
+  const pending = issueTabs ? waiting.filter((row) => !row.issue?.open) : waiting;
+  const issues = issueTabs ? waiting.filter((row) => row.issue?.open) : [];
+  const history = rows.filter((row) => (row.steps?.[step]?.status === "done" || (step === "login" && row.steps?.login?.status === "hold" && row.stage !== "login")) && !(issueTabs && row.stage === step && row.issue?.open));
+  const scoped = tab === "history" ? history : tab === "issues" ? issues : pending;
+  const filtered = applyTableQuery(scoped, query.params, query.query, FILTER_FIELDS).sort((a, b) => {
+    const left = tab === "history" ? (a.steps?.[step]?.submittedAt || "") : (a.schedule?.[step]?.timestamp || a.timestamp || "");
+    const right = tab === "history" ? (b.steps?.[step]?.submittedAt || "") : (b.schedule?.[step]?.timestamp || b.timestamp || "");
+    return right.localeCompare(left);
+  });
+  return NextResponse.json(paginatedTable(filtered, {
+    ...query,
+    counts: { pending: pending.length, issues: issues.length, history: history.length },
+    filterFields: FILTER_FIELDS,
+  }));
 }
 
 export async function POST(request) {

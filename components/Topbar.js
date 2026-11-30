@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ROLE_LABEL } from "@/lib/access";
-import { CalendarDays, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
 import { useMe } from "@/lib/useMe";
 
@@ -11,6 +11,7 @@ export default function Topbar() {
   useEffect(() => {
     setToday(
       new Date().toLocaleDateString("en-IN", {
+        weekday: "short",
         day: "2-digit",
         month: "short",
         year: "numeric",
@@ -31,28 +32,25 @@ export default function Topbar() {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-end border-b border-slate-200 bg-white/90 px-8 backdrop-blur">
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-end border-b border-slate-200 bg-white px-6 lg:px-8">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-600">
-          <CalendarDays size={15} className="text-slate-400" />
-          {today || " "}
-        </div>
+        <div className="text-sm tabular-nums text-slate-500">{today || " "}</div>
+        <div className="h-5 w-px bg-slate-200" />
         <NotificationBell />
-        <div className="mx-1 h-6 w-px bg-slate-200" />
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-medium text-slate-700">
             {initials || "·"}
           </div>
           <div className="hidden leading-tight lg:block">
-            <div className="text-sm font-semibold">{me?.name ?? " "}</div>
-            <div className="text-xs text-slate-400">{ROLE_LABEL[me?.role] ?? me?.role ?? " "}</div>
+            <div className="text-sm font-medium text-slate-900">{me?.name ?? " "}</div>
+            <div className="text-xs text-slate-500">{ROLE_LABEL[me?.role] ?? me?.role ?? " "}</div>
           </div>
         </div>
         <button
           onClick={logout}
           aria-label="Log out"
           title="Log out"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
         >
           <LogOut size={16} />
         </button>

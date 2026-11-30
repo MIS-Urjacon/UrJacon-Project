@@ -1,74 +1,84 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, ClipboardCheck, Inbox, Plus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Search, Upload } from "lucide-react";
 import LeadForm from "@/components/leads/LeadForm";
+import ConsumerImport from "@/components/leads/ConsumerImport";
 import Modal from "@/components/Modal";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
-import AssigneeCell from "@/components/AssigneeCell";
-import { Button, DateCell, Pill, Toast } from "@/components/ui";
+import { Button, Pill, Toast } from "@/components/ui";
+import LeadTable, { LEAD_ID, leadTail, clip, text } from "@/components/leads/LeadTable";
+import * as T from "@/components/tableStyles";
 import { leadStageLabel } from "@/lib/leadConstants";
-import { InlineFilters, matchesQuery, useTableFilters } from "@/components/TableFilters";
+import { InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { LEAD_FILTERS } from "@/components/leadFilters";
+import TablePagination from "@/components/TablePagination";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 const TABS = [["open", "Open"], ["converted", "Converted"], ["lost", "Lost"]];
-const TEMPERATURE_COLOR = { Interested: "green", "Not Interested": "red", "Follow up Required": "amber" };
-const PAGE_SIZE = 10;
-
+// Status replaces the open-lead Stage on this page: a converted or lost lead shows that instead.
+const statusPill = (lead) => (lead.status === "converted" ? <Pill color="green">Converted</Pill> : lead.status === "lost" ? <Pill color="red">Lost</Pill> : <Pill color="blue">{leadStageLabel(lead) ?? "Open"}</Pill>);
+const COLUMNS = [
+  ...LEAD_ID,
+  { key: "brand", label: "Brand", render: (lead) => text(lead.brand) },
+  ...leadTail(leadStageLabel).map((c) => (c.key === "stage" ? { ...c, label: "Stage / Status", render: statusPill } : c)),
+  { key: "caseId", label: "Case ID", mono: true, render: (lead) => text(lead.convertedCaseId) },
+  { key: "lostReason", label: "Lost Reason", render: (lead) => clip(lead.lostReason) },
+];
 export default function LeadsPage() {
   const [rows, setRows] = useState([]);
+  const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("open");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
   const [modal, setModal] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [toast, setToast] = useState("");
   const filters = useTableFilters(LEAD_FILTERS, () => setPage(1));
+  const debouncedQuery = useDebouncedValue(query);
 
-  async function load() {
-    const response = await fetch("/api/leads", { cache: "no-store" });
-    setRows(response.ok ? await response.json() : []);
+  function requestParams() {
+    const params = new URLSearchParams({ paginate: "1", view: "leads", tab, page: String(page), pageSize: String(pageSize) });
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    Object.entries(filters.values).forEach(([key, value]) => { if (value) params.set(`filter.${key}`, value); });
+    return params;
+  }
+
+  async function searchFilterOptions(key, term) {
+    const params = requestParams();
+    params.set("page", "1");
+    params.set("pageSize", "100");
+    params.delete(`filter.${key}`);
+    params.set("optionField", key);
+    params.set("optionQ", term);
+    const response = await fetch(`/api/leads?${params}`, { cache: "no-store" });
+    const data = response.ok ? await response.json() : { filterOptions: {} };
+    return data.filterOptions?.[key] ?? [];
+  }
+
+  async function load(options = {}) {
+    const params = requestParams();
+    const response = await fetch(`/api/leads?${params}`, { cache: "no-store", signal: options.signal });
+    const data = response.ok ? await response.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} };
+    setRows(data.rows);
+    setResult(data);
     setLoading(false);
+    return data.rows;
   }
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/leads", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : []))
-      .then((data) => {
-        if (active) {
-          setRows(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
-
-  const counts = useMemo(
-    () => Object.fromEntries(TABS.map(([key]) => [
-      key,
-      rows.filter((row) => row.status === key && (key !== "open" || row.leadStage === "new")).length,
-    ])),
-    [rows]
-  );
-  const tabRows = useMemo(
-    () => rows.filter((row) => row.status === tab).filter((row) => tab !== "open" || row.leadStage === "new"),
-    [rows, tab]
-  );
-  const filtered = useMemo(
-    () => filters.apply(tabRows)
-      .filter((row) => matchesQuery(row, query))
-      .sort((a, b) => (b.updatedAt ?? b.timestamp).localeCompare(a.updatedAt ?? a.timestamp)),
+    const controller = new AbortController();
+    setLoading(true);
+    load({ signal: controller.signal }).catch((error) => { if (error.name !== "AbortError") setLoading(false); });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tabRows, query, filters.values]
-  );
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pages);
-  const shown = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  }, [tab, page, pageSize, debouncedQuery, filters.values]);
+
+  const currentPage = result.page || 1;
+  const shown = rows;
   const canBulk = useCanAssign("leads");
   const sel = useSelection(tab === "open" ? shown : []);
 
@@ -110,74 +120,60 @@ export default function LeadsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
+    <div className="mx-auto max-w-[1600px] space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Lead Management</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Step 1 · Capture a new lead. Calling and qualification continue in Call Tracker.
-          </p>
+          <h1 className={T.PAGE_TITLE}>Lead Management</h1>
+          <p className={T.PAGE_SUB}>Step 1 · Capture a new lead. Calling and qualification continue in Call Tracker.</p>
         </div>
-        <Button onClick={() => setAddOpen(true)}><Plus size={16} /> Add lead</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" onClick={() => setImportOpen(true)}><Upload size={16} /> Import</Button>
+          <Button onClick={() => setAddOpen(true)}><Plus size={16} /> Add lead</Button>
+        </div>
       </div>
 
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex gap-7 border-b border-slate-100 px-6">
+      <section className={T.CARD}>
+        <div className={T.TABS}>
           {TABS.map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => { setTab(key); setPage(1); }}
-              className={`-mb-px flex items-center gap-2 border-b-2 py-4 text-sm font-semibold ${tab === key ? "border-brand text-brand-dark" : "border-transparent text-slate-400"}`}
-            >
-              {label}<span className={`rounded-full px-2 py-0.5 text-xs ${tab === key ? "bg-brand-50 text-brand-dark" : "bg-slate-100 text-slate-500"}`}>{counts[key]}</span>
+            <button key={key} onClick={() => { setTab(key); setPage(1); }} className={T.tabClass(tab === key)}>
+              {label}
+              <span className={T.tabCount(tab === key)}>{result.counts?.[key] ?? 0}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-4">
-          <div className="flex h-10 w-72 max-w-full shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400 focus-within:border-brand">
+        <div className={T.TOOLBAR}>
+          <div className={T.SEARCH}>
             <Search size={16} />
-            <input className="w-full bg-transparent text-sm text-slate-700 outline-none" placeholder="Search name, mobile, village, lead ID..." value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
+            <input className={T.SEARCH_INPUT} placeholder="Search" aria-label="Search name, mobile, village, lead ID" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
           </div>
-          <InlineFilters defs={LEAD_FILTERS} rows={tabRows} filters={filters} />
-          <div className="flex items-center gap-4"><div className="text-sm text-slate-400">{filtered.length} {filtered.length === 1 ? "lead" : "leads"}</div>{canBulk && <BulkAssign type="lead" page="leads" sel={sel} onDone={(message) => { sel.clear(); notify(message); load(); }} />}</div>
-        </div>
-        <div className="overflow-x-auto border-t border-slate-100">
-          <table className="w-full min-w-[1100px] text-left text-[13px]">
-            <thead><tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="px-3 py-3 text-center"><div className="flex items-center justify-center gap-2.5">{canBulk && tab === "open" && <SelectAllBox sel={sel} />}Action</div></th><th className="px-3 py-3">Created</th><th className="px-3 py-3">Lead</th><th className="px-3 py-3">Source</th><th className="px-3 py-3">Requirement</th><th className="px-3 py-3">Brand</th><th className="px-3 py-3">Assigned To</th><th className="px-3 py-3">Next Follow-up</th><th className="px-3 py-3">Priority</th><th className="px-3 py-3">Stage / Status</th>
-            </tr></thead>
-            <tbody>
-              {loading && Array.from({ length: 4 }).map((_, index) => <tr key={index}><td colSpan="10" className="border-t border-slate-100 px-4 py-4"><div className="skeleton h-5 w-full" /></td></tr>)}
-              {!loading && shown.map((lead) => (
-                <tr key={lead.id} className="hover:bg-slate-50/70">
-                  <td className="border-t border-slate-100 px-3 py-3 text-center"><div className="flex items-center justify-center gap-2.5">{canBulk && lead.status === "open" && <RowBox sel={sel} row={lead} />}<button onClick={() => setModal(lead)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-dark"><ClipboardCheck size={13} />{lead.status === "converted" ? "View" : "Update"}</button></div></td>
-                  <td className="border-t border-slate-100 px-3 py-3"><DateCell value={lead.timestamp} /></td>
-                  <td className="border-t border-slate-100 px-3 py-3"><div className="flex items-center gap-3"><div><div className="font-semibold text-slate-800">{lead.customerName}</div><div className="text-xs text-slate-400">{lead.id} · {lead.mobile}</div></div></div></td>
-                  <td className="border-t border-slate-100 px-3 py-3 text-slate-600"><div>{lead.source}</div><div className="text-xs text-slate-400">{lead.agent || "-"}</div></td>
-                  <td className="border-t border-slate-100 px-3 py-3 text-slate-600"><div>{lead.kwWanted ? `${lead.kwWanted} kW` : "-"}</div><div className="text-xs text-slate-400">{lead.productCode || lead.village || "-"}</div></td>
-                  <td className="border-t border-slate-100 px-3 py-3 text-slate-600">{lead.brand || "-"}</td>
-                  <td className="border-t border-slate-100 px-3 py-3"><AssigneeCell row={lead} /></td>
-                  <td className="border-t border-slate-100 px-3 py-3"><DateCell value={lead.nextFollowUp} /></td>
-                  <td className="border-t border-slate-100 px-3 py-3"><Pill color={TEMPERATURE_COLOR[lead.temperature]}>{lead.temperature}</Pill></td>
-                  <td className="border-t border-slate-100 px-3 py-3">{lead.status === "converted" ? <><Pill color="green">Converted</Pill><div className="mt-1 text-xs text-slate-400">{lead.convertedCaseId}</div></> : lead.status === "lost" ? <><Pill color="red">Lost</Pill><div className="mt-1 max-w-44 truncate text-xs text-slate-400">{lead.lostReason}</div></> : <Pill color="blue">{leadStageLabel(lead) ?? "Open"}</Pill>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!loading && shown.length === 0 && <div className="flex flex-col items-center gap-2 py-16 text-slate-400"><Inbox size={32} /><div className="font-medium text-slate-600">{filters.count || query ? "No matching leads" : `No ${tab} leads`}</div><div className="text-sm">{filters.count || query ? "Change or clear the search and filters." : tab === "open" ? "Add a lead to start the pipeline." : `No leads have been ${tab} yet.`}</div></div>}
-        </div>
-        <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3.5 text-sm text-slate-500">
-          <div>{filtered.length === 0 ? "No results" : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, filtered.length)} of ${filtered.length}`}</div>
-          <div className="flex items-center gap-2">
-            <button aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={16} /></button>
-            <span className="px-1 font-medium text-slate-700">{currentPage} / {pages}</span>
-            <button aria-label="Next page" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={16} /></button>
+          <InlineFilters defs={LEAD_FILTERS} filters={filters} options={result.filterOptions} searchOptions={searchFilterOptions} />
+          <div className="flex items-center gap-3">
+            <div className="text-sm tabular-nums text-slate-500">{result.total} {result.total === 1 ? "lead" : "leads"}</div>
+            {canBulk && <BulkAssign type="lead" page="leads" sel={sel} onDone={(message) => { sel.clear(); notify(message); load(); }} />}
           </div>
         </div>
+        <LeadTable
+          rows={shown}
+          loading={loading}
+          columns={COLUMNS}
+          isPicked={(lead) => tab === "open" && sel.isChecked(lead.id)}
+          actionHeader={<>{canBulk && tab === "open" && <SelectAllBox sel={sel} />}Action</>}
+          renderAction={(lead) => (
+            <>
+              {canBulk && lead.status === "open" && <RowBox sel={sel} row={lead} />}
+              <button onClick={() => setModal(lead)} className={T.ROW_BUTTON}>{lead.status === "converted" ? "View" : "Update"}</button>
+            </>
+          )}
+          empty={filters.count || query ? ["No matching leads", "Change or clear the search and filters"] : [`No ${tab} leads`, tab === "open" ? "Add a lead to start the pipeline" : `No leads have been ${tab} yet`]}
+        />
+        <TablePagination page={currentPage} pages={result.pages || 1} pageSize={pageSize} total={result.total} noun="results" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </section>
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add new lead" subtitle="Create the first record in the customer journey." maxWidth="max-w-5xl">
         {addOpen && <LeadForm onSubmit={addLead} onCancel={() => setAddOpen(false)} />}
+      </Modal>
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import consumer data" subtitle="Suggestions for the BP SC Number field of Add lead" maxWidth="max-w-3xl">
+        {importOpen && <ConsumerImport onClose={() => setImportOpen(false)} />}
       </Modal>
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.status === "converted" ? "Lead details" : "Update lead"} subtitle={modal ? `${modal.customerName} · ${modal.id}` : ""} maxWidth="max-w-5xl">
         {modal && <LeadForm key={`${modal.id}-${modal.updatedAt}`} lead={modal} readOnly={modal.status === "converted"} onSubmit={updateLead} onCancel={() => setModal(null)} />}

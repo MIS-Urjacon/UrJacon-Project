@@ -6,6 +6,8 @@ import { getSession } from "@/lib/session";
 import { canSubmitStep } from "@/lib/access";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
+import { useDb } from "@/lib/pg";
+import { linkCaseIssue } from "@/lib/issueTracker";
 
 // Report an issue from the case's current step. The case goes back to Document
 // Receive, where the issue is shown; after it is resolved there the
@@ -52,5 +54,6 @@ export async function POST(request, { params }) {
   if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
   row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now) };
   await saveCase(row);
+  if (useDb) await linkCaseIssue(row, issue, me);
   return NextResponse.json(row);
 }

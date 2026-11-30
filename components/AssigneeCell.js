@@ -1,36 +1,34 @@
 "use client";
-import { UserCheck, Users } from "lucide-react";
 
-// "Assigned To" column cell. Explicit: the employees chosen by admin / management (with who and
-// when). Automatic: everyone who has access to the page the work is on.
+// "Assigned To" and "Assignment" columns. Explicit: the employees chosen by admin / management
+// (with who and when). Automatic: everyone who has access to the page the work is on.
+
+const none = <span className="text-slate-300">—</span>;
+
+// Who has the work: names on one line, full list on hover.
 export default function AssigneeCell({ row }) {
   const label = row?.assigneesLabel ?? row?.assignedToName;
-  if (!label) return <span className="text-slate-300">-</span>;
-  if (row.assigneesAuto) {
-    return (
-      <div className="max-w-48 leading-tight" title={label}>
-        <div className="flex items-center gap-1.5 text-xs text-slate-600">
-          <Users size={12} className="shrink-0 text-slate-400" />
-          <span className="truncate">{label}</span>
-        </div>
-        <div className="mt-0.5 text-[11px] text-slate-400">{row.assigneesDefault ? "Default · page assignee" : "Auto · page access"}</div>
-      </div>
-    );
-  }
+  if (!label) return none;
+  return (
+    <span className={`block max-w-56 truncate ${row.assigneesAuto ? "text-slate-500" : "font-medium text-slate-800"}`} title={label}>
+      {label}
+    </span>
+  );
+}
+
+// How it was given: page access, the page's default people, or by whom and when.
+export function AssignmentCell({ row }) {
+  const label = row?.assigneesLabel ?? row?.assignedToName;
+  if (!label) return none;
+  if (row.assigneesAuto) return <span className="text-slate-500">{row.assigneesDefault ? "Default assignee" : "Auto · page access"}</span>;
   const when = row.assignedAt
     ? new Date(row.assignedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
     : "";
+  if (!row.assignedBy && !when) return <span className="text-slate-500">Assigned</span>;
   return (
-    <div className="max-w-48 leading-tight" title={label}>
-      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-dark">
-        <UserCheck size={12} className="shrink-0" />
-        <span className="truncate">{label}</span>
-      </span>
-      {(row.assignedBy || when) && (
-        <div className="mt-1 text-[11px] text-slate-400">
-          {row.assignedBy ? `by ${row.assignedBy}` : ""}{row.assignedBy && when ? " · " : ""}{when}
-        </div>
-      )}
-    </div>
+    <span className="whitespace-nowrap text-slate-600">
+      {row.assignedBy ? `By ${row.assignedBy}` : "Assigned"}
+      {when && <span className="tabular-nums text-slate-400">, {when}</span>}
+    </span>
   );
 }

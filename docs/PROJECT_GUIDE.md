@@ -132,12 +132,31 @@ complete rule/hold/role/document glossary is visible in the app at
   the dropdown for 5 or more options or a single option. Pass `variant="dropdown"` to keep a dropdown whatever the number
   (the BP SC Number picker on Quotation does).
 
-- **Lead form: Live Location comes before Village, and fills it.** After **Capture Live Location** the page calls
-  `GET /api/village?lat&lng` (`app/api/village/route.js`). The village the point is in comes from Google Geocoding when
-  `GOOGLE_MAPS_API_KEY` is set (same names as Google Maps), otherwise from OpenStreetMap Nominatim (no key). VoiceOfVillage
-  (`VILLAGE_API_KEY`, Bearer token) only adds villages within 5 km: its list holds just villages that have coordinates, so for
-  a point inside a town it returned villages 17 km away. The first result fills Village (editable), the rest are "Nearby" chips.
-  Keys stay on the server; if nothing is found the user types the village.
+- **Consumer data import (Leads > Import) and BP SC Number suggestions.** The **Import** button next to Add lead
+  (`components/leads/ConsumerImport.js`) takes a DISCOM Excel such as `BWED JULY Data.xlsx` (.xlsx or .csv) and saves it
+  in table **`suggestion_data`** (migrations `20261127070000_discom_consumers`, renamed by `20261127090000_rename_to_suggestion_data`): **SCNO -> bp_sc_number, NAME ->
+  customer_name, ADDRESS_1 -> village, MOBILE_NO -> mobile_number (all four required; mobile since migration
+  `20261127080000_consumer_mobile_required`)**; nothing else is kept
+  for now. In the popup: choose the file (and the sheet when it has several), **View** shows the first 100 rows of that
+  file as they will be imported (rows that will be skipped in red, the empty column marked), **Import** saves it with a
+  progress line, then New / Updated / Unchanged / Skipped counts. Columns are found by header name, so their position does not matter: either the DISCOM header (SCNO, NAME,
+  MOBILE_NO, ADDRESS_1) or the table column name (bp_sc_number, customer_name, mobile_number, village), in .xlsx or .csv
+  (comma, semicolon or tab). The popup lists the sheets that have them. Its **Export** button downloads
+  `suggestion_data_template.xlsx` (`lib/xlsxWrite.js`, no library): one bold header row with the table column names, the
+  BP SC Number and mobile columns formatted as Text so Excel keeps 12-digit numbers exactly; fill it and import it. The file is read in the browser as a stream (`lib/xlsxStream.js`, ~2 lakh rows in seconds, no library) and sent
+  in parts of 2000 rows to `POST /api/consumers/import`, which checks every row again (`lib/consumers.js`) and upserts on
+  the SCNO (importing again updates changed rows only). Rows with SCNO, NAME, ADDRESS_1 or MOBILE_NO empty are skipped
+  and counted (July BWED sheet: ~57,000 of 2,01,252 rows; 53,071 have no MOBILE_NO, ~4,000 no ADDRESS_1, whose village
+  is in ADDRESS_2). In Add lead / Update lead the BP SC Number
+  field lists matching SCNOs after 3 digits, the full number too (`GET /api/consumers?q=`); click, or arrows + Enter, picks
+  one and fills Customer Name, Mobile Number and Village from it (still editable). Import and suggestions need a
+  lead-writer role; the table has RLS and no audit trigger.
+  Its prefix index (`text_pattern_ops`) is on the primary-key column, which `prisma migrate diff` wrongly reports as
+  missing: ignore that line (`prisma migrate deploy` is not affected).
+- **Lead form: Village comes from the BP SC Number suggestion**, not from the live location (owner decision,
+  2026-11-28). **Capture Live Location** only saves latitude / longitude / accuracy and opens the site-photo camera.
+  The old location-to-village lookup (`/api/village`, Google / OpenStreetMap / VoiceOfVillage, `VILLAGE_API_KEY`,
+  `GOOGLE_MAPS_API_KEY`) was removed.
 
 - **Call Tracker has a Planned Date column** (`app/call-tracker/page.js`): it is the lead's next follow-up (the created date for a new lead), so it moves whenever the follow-up date changes.
 
@@ -415,6 +434,32 @@ with the link"). The sheet has Who / How / When per step:
   verifying it as Done resolves the issue and returns the case to the step it was
   reported from (`issue.fromStep`), not to Login.
 
+### Issues & Problems (`/issues-problems`, common page)
+
+Built from the owner's "PMSG Issues and Problems" sheet. It is a **separate tracker** from Report Issue above: the case does
+not move and Document Receive is not involved (Report Issue / Login Hold / JE / Portal send-backs are unchanged).
+
+- **Report** (any signed-in user, **Report issue** button): BP SC Number (digits, the key; a matching case fills customer,
+  branch and dealer, but a number with no case is allowed), Customer Name, **Issue** (required), Remarks, Bank, Branch, Dealer,
+  up to 5 attachments (folder `Issues`). The date and the reporter are the server's time and the signed-in user.
+- **Step 1, assign the Responsible Person** (admin / management): planned = reported + **8 working hours**; the person is an
+  active employee (`/api/staff`); Working Remark optional. Done sets the assign actual date.
+- **Step 2, resolution** (the responsible person, or admin / management): planned = step 1 actual + **40 working hours**; the
+  Resolution Remark is required. Done moves the issue to History.
+- Working hours = the sheets' Config: **09:00-18:00 India time, Sunday off** (`lib/workingHours.js`, `addWorkingHours`).
+  Holidays are not applied (the sheet's Holidays tab is empty).
+- Pending / History tabs, search and pagination follow the table rules in section 5. Pending shows the planned date of the
+  step it waits at and an **Overdue** pill once that date has passed; the Actual date (resolved) is in History only.
+- Table **`issue_tracker`** (migration `20261130080000_issue_tracker`, model `IssueTracker`): `reported_at`, `reported_by`,
+  `bp_sc_number` (text, not unique: one consumer can have several issues), `case_id` (optional FK, SET NULL), `customer_name`,
+  `issue`, `remarks`, `files` (jsonb `[{url, name}]`), `bank`, `branch`, `dealer` (plain text, no masters), `responsible_person`,
+  `assign_planned_at` / `assigned_at` / `assigned_by` / `working_remark` (step 1), `resolve_planned_at` / `resolved_at` /
+  `resolved_by` / `resolution_remark` (step 2), `source_key` (the sheet's Key column, unique, for migrated rows). Status is
+  derived: no `assigned_at` = waiting to assign; `assigned_at` only = waiting for resolution; `resolved_at` = History. A
+  resolution without an assignment is rejected by a CHECK. Version, audit and RLS triggers like every table. Code:
+  `lib/issueTracker.js`, `app/api/issue-tracker/` (GET list / `?bp=` lookup, POST report, `[id]` PUT `assign` / `resolve`).
+  It needs the database (no JSON fallback).
+
 ### Assign work (every lead and case page)
 
 - Admin and management see a **checkbox** in the Action column of every Pending table
@@ -480,13 +525,15 @@ Every step page shows these three, per case, for **that step**:
 
 Built by the shared `components/StepPage.js`. Do not hand-roll a step table.
 
-- **Pending tab** columns: **Action**, **Timestamp**, the page's columns,
-  **Planned Date**, **Status**.
-- **History tab** columns: **Timestamp**, the page's columns, **this step's own
-  submitted data**, **Planned Date**, **Actual Date**, **Status**. History has
+- **Pending tab** columns: **Action**, **Customer**, **Case ID**, **Timestamp**, the page's columns,
+  **Assigned To**, **Assignment**, **Planned Date**, **Status**.
+- **History tab** columns: **Customer**, **Case ID**, **Timestamp**, the page's columns, **this step's own
+  submitted data**, **Assigned To**, **Assignment**, **Planned Date**, **Actual Date**, **Status**. History has
   **no Action column** and no popup.
-- Action (the **Update** button) exists only in Pending. It is the first column
-  and sticky on the left.
+- Action (the **Update** button, quiet outline) exists only in Pending. It is the first column.
+  Action and Customer are pinned on the left and the header row is pinned on top: the table
+  scrolls inside its card both ways (`components/tableStyles.js`).
+- Customer and Case ID are drawn by `StepPage` itself; a page column labelled "Customer" is ignored.
 - **Data shown in the tables** is defined in `components/stepColumns.js`:
   - `OUT[stepKey]`: what this step submitted. Shown in its own History tab.
   - `CARRY[stepKey]`: important data from earlier steps. Shown on this step's
@@ -499,18 +546,33 @@ Built by the shared `components/StepPage.js`. Do not hand-roll a step table.
 - Table has search, pagination (10 per page), loading skeleton and an empty
   state.
 - Each page passes only its own `columns` (label + `cell(row)`); optional
-  `mono: true` for IDs.
+  `mono: true` for IDs, `num: true` for amounts and counts (right-aligned, tabular digits),
+  `tone: "amber" | "red"` for warning text. The case's own fields are ready-made in `BASE`
+  (`components/stepColumns.js`).
 - No stat cards: the page is the title, the subtitle and the Pending / History table only.
-- Dates use `DateCell` (date on top, time below).
-- Keep the table fitting a 1440px screen: use two-line cells for related values
-  (e.g. Village / Branch) instead of adding wide columns.
+- Dates use `DateCell` on **one line**: `28 Nov 26, 10:15` (the time quieter).
+- **One value per column (owner decision, 2026-11-28).** Never stack two values in one cell
+  (no "Village / Branch", "Bank / Branch", "Contact / Surveyor"): each gets its own column with a
+  clear header. Related columns are written as an array in `C` / `C2` and flattened in `OUT` /
+  `CARRY`; `fieldCols(stepKey, [[label, key, kind]])` makes one column per field. A wide table
+  scrolls sideways; long text is cut on one line with the full text on hover.
+- Headers are sentence case, 12px, no uppercase or letter spacing. Empty cells show a muted `—`.
+- Lead tables (Leads, Call Tracker, Quotation history) use `components/leads/LeadTable.js` with the
+  same rules (Customer pinned, Lead ID / Mobile / Source / Agent ... in their own columns).
 
 ## 6. Design rules
 
 Light theme only (`color-scheme: light`). Clean, professional dashboard look.
 
 - **Brand teal**: `bg-brand` `#2fa89a`, `brand-dark` `#1f8579`, `brand-50`,
-  `brand-100`. Defined in `app/globals.css`. Page background `#f5f7f9`.
+  `brand-100`. Defined in `app/globals.css`. Page background `#f5f7f9`. The teal is used
+  rarely: primary buttons (`brand-dark`, so white text passes contrast), the active tab and
+  selection. Chrome stays slate grey. No gradients, glows or coloured shadows anywhere.
+- Type: weights 400 / 500 (600 at most), no bold headings, no uppercase tracked labels in the
+  shell or tables. Page title 22px semibold, subtitle slate-500. IDs (Case ID, BP SC, lead ID,
+  application no.) and the sidebar step numbers are mono: the file-register look of this app.
+- Table pages: card `rounded-xl border border-slate-200 bg-white`, no shadow. Shared classes in
+  `components/tableStyles.js` (card, tabs, toolbar, search, table, row button).
 - Cards: `rounded-2xl border border-slate-200/80 bg-white` with a very light
   shadow. Popups: `rounded-2xl`, solid dim backdrop (no blur, so it never lags while scrolling), pop-in animation; the page behind is locked and the popup body uses `overscroll-contain`.
 - Inputs use the shared `.field` class (40px high, rounded, teal focus ring).
@@ -530,7 +592,8 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
   `components/Modal.js`, `components/FileUpload.js`,
   `components/steps/shared.js` (FormActions, Label), `components/StepPage.js`.
 - Sidebar order = pipeline order, numbered, in groups (LEAD MANAGEMENT, PROCESS
-  STEPS, LOAN PROCESS, CASH PROCESS, INSTALLATION). **Settings** is at the bottom of the sidebar
+  STEPS, LOAN PROCESS, CASH PROCESS, INSTALLATION; shown in sentence case, e.g. "Loan process").
+  Rows are 32px, active row = light grey with the icon in teal. **Settings** is at the bottom of the sidebar
   (admin only). The top bar has **no breadcrumb/path**: only the date, bell, the
   signed-in user and a log out button.
 - Dropdowns are used only where the owner asked for fixed choices
@@ -571,7 +634,7 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
   (all process pages, no Settings: the old behaviour) and one role per team from the
   Process Reference "Who handles what" list: `management` (all pages), `marketing`, `crm`,
   `processing`, `login`, `documentation`, `banking`, `accounts`, `dispatch`, `service`,
-  `discom` (own pages only; Dashboard, Reports and Process Reference are common).
+  `discom` (own pages only; Dashboard, Reports, Process Reference, Assign Work and Issues & Problems are common).
   **Custom page access**: Settings > Users > Page access shows every page as a checkbox,
   pre-ticked from the role; the admin can tick/untick to give one user more or less than
   the role. Stored in `urjacon_users.pages` (jsonb, NULL = follow the role; run
@@ -659,39 +722,65 @@ No other file should need to change. If it does, the structure is wrong.
 
 - In `steps[key]` the field `status` is the pipeline result (`done`/`hold`).
   Do not name a form field `status` (Payment Work Start uses `workStatus`).
-- **Storage** has two modes, chosen by env vars (`.env.example`):
-  - **Supabase** (`SUPABASE_URL` + a key): real SQL tables with proper columns,
-    created by `supabase/schema.sql`. `lib/sql.js` maps rows <-> the same objects the
-    app always used, so API output is unchanged. Tables: `urjacon_cases` (case
-    columns), `urjacon_case_steps` (one row per submitted step; each step's form
-    answers are columns, unused ones NULL; file lists are jsonb), `urjacon_case_schedule`
-    (Timestamp / Planned / Actual per step), `urjacon_leads`, `urjacon_lead_followups`,
-    `urjacon_users`, `urjacon_masters` (one row per value). Private bucket
-    `Urjacon PMSG` (env `SUPABASE_BUCKET`) holds uploads in one folder per type (`Leads`, `Quotations`, `Documents`, `Site-Survey`, `Issues`, `Others`; the caller passes `folder` to `/api/upload`, `FileUpload` has a `folder` prop; unknown folder = `Others`). With only the anon key run `supabase/add_pmsg_bucket_policy.sql` once. The old `urjacon-uploads` bucket is still read, so old file links keep working. Each save writes only that case / lead / user.
-  - **Local JSON files** in `/data` (no env vars): dev only. On Vercel the disk is
-    read-only, so the Supabase vars are **required** there.
-- Code entry points: `lib/db.js` (connection, JSON fallback, uploads), `lib/store.js`
-  (`readCases/getCase/saveCase/removeCase`), `lib/leads.js`, `lib/users.js`,
-  `lib/masters.js`. Routes call `saveCase(row)` etc., never "write the whole list".
-  A new step field needs a column in `urjacon_case_steps` + an entry in `STEP_COLS`
-  (`lib/sql.js`); an unknown field is still kept in the row's `extra` jsonb.
-- Key: `SUPABASE_SERVICE_ROLE_KEY` is preferred (server-only, never `NEXT_PUBLIC_`).
-  The client demo runs with `SUPABASE_ANON_KEY`; `schema.sql` therefore opens the
-  tables and bucket to the anon role. **Demo only**: anyone with the URL + anon key
-  could read the tables, password hashes included. Before real use switch to the
-  service role key and run `supabase/revoke_anon_access.sql`.
-- Re-running `schema.sql` is safe. If old json-style tables exist they are renamed
-  `urjacon_*_json_old` and their data is copied into the new tables; drop the
-  `*_json_old` tables once you have checked the data.
-- Still no concurrency safety for two people editing the same record at once.
+- **Storage** (env vars in `.env.example`):
+  - **Records: Postgres tables of `prisma/schema.prisma`**. For the app, set **`APP_DATABASE_URL`** to the
+    Supabase session pooler (port 5432), with username `urjacon_runtime.<project-ref>`. Migrations create the
+    role and its grants. Set a dedicated password for this role outside migrations, for example with
+    `\password urjacon_runtime` in an owner `psql` session. URL-encode the password when building the
+    connection string. Keep owner credentials in the migration environment.
+    Idle transactions end after 60 s, queries after 30 s.
+    `lib/sql.js` maps tables to the API's existing record shapes (checked on
+    2026-11-27: the old project's 39 cases, 45 leads, 21 users, masters and default assignees read back identical).
+    Rule: a value goes to its column / `attachments` when it fits; anything else (empty text, other type, a key with no
+    column) stays exactly in the row's `extra` jsonb, with book-keeping in `extra._db`. A save writes only the parts
+    that changed (a step submit touches its page visit only); an unchanged save writes nothing and logs nothing.
+    Every write runs in one transaction and records the signed-in user for `audit_log`.
+  - **Uploads**: private bucket `Urjacon PMSG` (env `SUPABASE_URL` + key, `SUPABASE_BUCKET`), one folder per type (`Leads`, `Quotations`, `Documents`, `Site-Survey`, `Issues`, `Others`; the caller passes `folder` to `/api/upload`, `FileUpload` has a `folder` prop; unknown folder = `Others`). With only the anon key run `supabase/add_pmsg_bucket_policy.sql` once. The old `urjacon-uploads` bucket is still read.
+  - **Local JSON files** in `/data` (all three database URLs empty): dev only. On Vercel the disk is
+    read-only, so the database vars are **required** there.
+- Code entry points: `lib/pg.js` (connection, transactions), `lib/sql.js` (table mapping), `lib/db.js` (JSON
+  fallback, uploads), `lib/store.js` (`readCases/getCase/saveCase/removeCase`), `lib/leads.js`, `lib/users.js`,
+  `lib/masters.js`, `lib/assignments.js`. Routes call `saveCase(row)` etc., never "write the whole list".
+  A new step field: add its column to that page's detail model in `prisma/schema.prisma` (new migration) and the field
+  to `STEP_DETAIL` in `lib/sql.js`; until then the field is kept in `case_steps.extra`.
+- The old `urjacon_*` tables and their SQL files (`supabase/schema.sql`, `add_assignments.sql`, `add_user_pages.sql`,
+  `revoke_anon_access.sql`) are no longer used and were removed from the code.
+- Two people saving the same record at once: `version` (raised by a trigger on a real change) is in the tables, but
+  the app does not check it yet.
 
-- **Relational schema (draft, not migrated, not used by the app yet).** `prisma/schema.prisma` (Prisma 7,
-  `prisma7.config.ts`, `DATABASE_URL`) is a simple version of the data with one table per page, named after the page
-  (`leads`, `call_tracker`, `quotations`, `document_receive`, `login_pmsg`, `site_survey`, `dispatch`, `warranty`, ...).
-  Every page table has `timestamp`, `planned_date`, `actual_date` (delay = actual - planned), `status`
-  (pending / done / hold), `hold_code`, `remark`, `submitted_by`. State and Payment Mode are masters like Branch and
-  Dealer (table `masters`); roles are only admin and user. The running app still uses the `urjacon_*` tables above, so
-  output is unchanged. Migrate to Supabase only after the owner approves the schema.
+- **Relational schema (core + detail design, used by the app).** `prisma/schema.prisma` (Prisma 7,
+  `prisma7.config.ts`) in the `.env` Supabase project. Apply changes with `prisma migrate deploy --config prisma7.config.ts`
+  using `DIRECT_URL` (see `prisma/migrations/`). Tables:
+  - `steps` (master of the 38 case pages + `done`: label, sidebar group, order, **`tat_days`**, **`can_hold`**) and
+    `hold_codes` (H01..H22). `cases.stage`, `case_steps.step_key`, `issues.from_step` and `case_steps.hold_code` are
+    foreign keys to them.
+  - **`case_steps`**: one row per **visit** of a case to a page (`attempt` 1, 2, ...): `timestamp` (arrived),
+    `planned_date` (= timestamp + steps.tat_days), `actual_date` (done), `closed_at` (left without being done: issue,
+    JE reject, portal revert), `hold_code` / `hold_reason`, `retry_date`, `work_status`, `remark`, `submitted_by`, `extra`.
+    A case coming back to a page gets a **new** row, so history is never overwritten. No status column: done =
+    `actual_date`; sent back = `closed_at`; hold = `hold_reason`; pending = otherwise. A trigger allows a hold only on a page
+    with `can_hold` (Document Receive, Document Verification, Login PMSG, PHS & Loan Decision, Accounts Cash Receipt, JE,
+    Portal Approval, Balance Clearance, Warranty). TAT / delay of every page comes from this one table.
+  - **Page detail tables** (34, named after the sidebar labels: `document_receive`, `survey_list`, `bank_70_percent`, ...):
+    only the page's own fields, `case_step_id` 1:1 with the visit. Ask 90% Payment, File Submission in Bank, Meter
+    Installation and Tariff Code Check have no own field, so no detail table.
+  - **`attachments`**: every uploaded file as one row (owner lead / case / case step / quotation / issue, `kind` = the
+    form field such as `aadhaarFiles`, `position`, `path` = `/api/files/...`).
+  - `leads`, `call_tracker`, `quotation`, `cases`, `issues`, `payment_details_sent`, `assign_work`, `users`, `masters`,
+    `page_default_assignees` as before. `leads`, `quotation` and `issues` keep their own business `status`.
+  - **Strong rules**: all times `timestamptz` (UTC); dropdown fields (branch, dealer, liaisoning, route on leads / cases;
+    responsible person and route on Bank File Ready; installer on Assign Installer / Installation Pending) have a
+    `(type, value)` foreign key to `masters` (only a listed value saves; renaming a master value updates every row; a used
+    value cannot be deleted: set `masters.active = false`); CHECK constraints for every fixed choice, non-negative amounts,
+    dates in order and Subsidy Cheque only for Odisha; `version` on leads / cases / case_steps is raised by a trigger on
+    every update (optimistic lock: update `WHERE id = ? AND version = ?`); `audit_log` gets a row for every insert / update /
+    delete on every table (password hashes left out; `changed_by` = `SELECT set_config('app.user', '<name>', true)` in the
+    app's transaction); RLS on every table with no policies.
+  - `extra` jsonb still holds older / unmapped values (nothing was lost). Data: the old project's `urjacon_*` data
+    (39 cases, 45 leads, 21 users, 329 files, ...) copied on 2026-11-27; the C-0027 / C-0028 earlier visits were rebuilt
+    as attempt 1. `Route 1` and `Ravi Installer Team` were added to the masters because cases already used them.
+  - The app reads and writes these tables through `lib/sql.js` (see Storage above). Uploaded files are still in the
+    old project's bucket.
 
 ## 9. API
 
@@ -743,3 +832,15 @@ also checks.
   so, say it plainly and ask for the column names instead of guessing silently.
 - Open items: Edit/Delete of a case from the UI was removed along with the old
   Document Collection page; a "Delay" column (Planned vs Actual) is not built yet.
+
+### Issues & Problems linked with the case issue flow
+
+- A case issue (Report Issue on a step page, Login Hold, JE rejected, Portal revert) is also written to `issue_tracker`
+  (`linkCaseIssue` in `lib/issueTracker.js`): Source "Step issue", `page_key` = the page it came from, linked `case_id`
+  (column Case links to the case's current page). Fixing it in Document Receive / Verification closes the linked row
+  (`resolveLinkedCaseIssue`). The Document Receive issue popup has **Open in Issues & Problems** (`?q=<case id>`).
+- Two kinds of issue: a **page issue** (the case issue above) shows in Document Receive > Issue data **and** in Issues &
+  Problems (Source "Page issue"); a **customer issue** reported with the Issues & Problems form shows **only** there
+  (Source "Customer issue", no page, the case does not move, never in Document Receive). The form refuses the same open
+  issue for the same BP SC twice (409). Migration `20261130090000_issue_tracker_links` (page_key, case_issue_at,
+  one tracker row per case issue).

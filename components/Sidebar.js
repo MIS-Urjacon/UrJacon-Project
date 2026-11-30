@@ -2,10 +2,29 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Search, Sun, Settings } from "lucide-react";
+import { LayoutDashboard, Sun, Settings } from "lucide-react";
 import { STEPS } from "@/lib/steps";
 import { useMe } from "@/lib/useMe";
 import { canAccessPage } from "@/lib/access";
+
+// "LOAN PROCESS" -> "Loan process"
+const groupLabel = (group) => (group ? group.charAt(0) + group.slice(1).toLowerCase() : "");
+
+function NavLink({ href, active, icon: Icon, children, number }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors ${
+        active ? "bg-slate-100 font-medium text-slate-900" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+      }`}
+    >
+      <Icon size={16} strokeWidth={1.75} className={`shrink-0 ${active ? "text-brand-dark" : "text-slate-400"}`} />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {number && <span className={`font-mono text-[11px] tabular-nums ${active ? "text-slate-500" : "text-slate-300"}`}>{number}</span>}
+    </Link>
+  );
+}
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -13,103 +32,41 @@ export default function Sidebar() {
   // Only the pages this role may open; group headings follow the visible steps.
   const steps = me ? STEPS.filter((s) => canAccessPage(me, s.slug)) : STEPS;
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-      <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-6">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-dark text-white shadow-sm">
-          <Sun size={20} />
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+      <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-5">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-dark text-white">
+          <Sun size={16} strokeWidth={2} />
         </div>
         <div className="leading-tight">
-          <div className="text-[15px] font-extrabold tracking-wide">URJACON</div>
-          <div className="text-[10px] font-semibold tracking-[0.14em] text-slate-400">
-            SOLAR PROCESS
-          </div>
-        </div>
-      </div>
-
-      <div className="px-4 pt-5">
-        <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 text-slate-400 focus-within:border-brand focus-within:bg-white">
-          <Search size={15} />
-          <input
-            placeholder="Search"
-            className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
-          />
+          <div className="text-[15px] font-semibold tracking-tight text-slate-900">Urjacon</div>
+          <div className="text-[11px] text-slate-500">PM Surya Ghar process</div>
         </div>
       </div>
 
       <div className="px-3 pt-4">
-        <Link
-          href="/dashboard"
-          className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-            pathname === "/dashboard"
-              ? "bg-brand-50 font-semibold text-brand-dark"
-              : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-          }`}
-        >
-          {pathname === "/dashboard" && (
-            <span className="absolute -left-3 top-2 h-6 w-1 rounded-r-full bg-brand" />
-          )}
-          <LayoutDashboard size={18} />
-          <span className="flex-1">Dashboard</span>
-        </Link>
+        <NavLink href="/dashboard" active={pathname === "/dashboard"} icon={LayoutDashboard}>
+          Dashboard
+        </NavLink>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {steps.map((s, i) => {
-          const active = pathname === `/${s.slug}`;
-          const Icon = s.icon;
-          return (
-            <Fragment key={s.slug}>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
+        {steps.map((s, i) => (
+          <Fragment key={s.slug}>
             {s.group !== steps[i - 1]?.group && (
-              <div
-                className={`px-3 pb-2 text-[11px] font-semibold tracking-[0.12em] text-slate-400 ${
-                  i === 0 ? "pt-7" : "pt-6"
-                }`}
-              >
-                {s.group}
-              </div>
+              <div className="px-2.5 pb-1.5 pt-5 text-xs font-medium text-slate-500">{groupLabel(s.group)}</div>
             )}
-            <Link
-              href={`/${s.slug}`}
-              className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-                active
-                  ? "bg-brand-50 font-semibold text-brand-dark"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-              }`}
-            >
-              {active && (
-                <span className="absolute -left-3 top-2 h-6 w-1 rounded-r-full bg-brand" />
-              )}
-              <Icon size={18} />
-              <span className="flex-1">{s.label}</span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  active ? "text-brand-dark/70" : "text-slate-300"
-                }`}
-              >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-            </Link>
-            </Fragment>
-          );
-        })}
+            <NavLink href={`/${s.slug}`} active={pathname === `/${s.slug}`} icon={s.icon} number={String(i + 1).padStart(2, "0")}>
+              {s.label}
+            </NavLink>
+          </Fragment>
+        ))}
       </nav>
 
       {me?.role === "admin" && (
-        <div className="border-t border-slate-100 p-3">
-          <Link
-            href="/settings"
-            className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-              pathname === "/settings"
-                ? "bg-brand-50 font-semibold text-brand-dark"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-            }`}
-          >
-            {pathname === "/settings" && (
-              <span className="absolute -left-3 top-2 h-6 w-1 rounded-r-full bg-brand" />
-            )}
-            <Settings size={18} />
+        <div className="border-t border-slate-200 p-3">
+          <NavLink href="/settings" active={pathname === "/settings"} icon={Settings}>
             Settings
-          </Link>
+          </NavLink>
         </div>
       )}
     </aside>

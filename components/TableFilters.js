@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import DropSelect from "@/components/Select";
 
@@ -47,26 +47,67 @@ export function useTableFilters(defs, onChange) {
 }
 
 // Filters shown inline next to the search box: one dropdown per def (options = distinct values in `rows`), plus Clear.
-export function InlineFilters({ defs, rows, filters }) {
-  const options = useMemo(
+function FilterDropdown({ def, value, set, options, searchOptions }) {
+  const [term, setTerm] = useState("");
+  const [matches, setMatches] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const searchRef = useRef(searchOptions);
+  useEffect(() => { searchRef.current = searchOptions; }, [searchOptions]);
+
+  useEffect(() => {
+    if (!term.trim() || !searchRef.current) {
+      setMatches(null);
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      const found = await searchRef.current(def.key, term.trim()).catch(() => []);
+      if (active) {
+        setMatches(found);
+        setLoading(false);
+      }
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [def.key, term]);
+
+  const shown = matches ?? options;
+  const choices = value && !shown.includes(value) ? [value, ...shown] : shown;
+  return (
+    <div className="w-40 max-w-full">
+      <DropSelect
+        variant="dropdown"
+        searchable
+        searchValue={term}
+        onSearchChange={setTerm}
+        searchPlaceholder={`Search ${def.label}`}
+        loading={loading}
+        className="field h-9!"
+        value={value}
+        onChange={(e) => { set(def.key, e.target.value); setTerm(""); setMatches(null); }}
+      >
+        <option value="">{def.label}</option>
+        {choices.map((option) => <option key={option} value={option}>{option}</option>)}
+      </DropSelect>
+    </div>
+  );
+}
+
+export function InlineFilters({ defs, rows = [], filters, options: suppliedOptions, searchOptions }) {
+  const derivedOptions = useMemo(
     () => Object.fromEntries(defs.map((d) => [d.key, [...new Set(rows.map((r) => String(d.get(r) ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))])),
     [defs, rows]
   );
+  const options = suppliedOptions ?? derivedOptions;
   const { values, set, reset, count } = filters;
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
       {defs.map((d) => (
-        <div key={d.key} className="w-44 max-w-full">
-          <DropSelect variant="dropdown" className="field" value={values[d.key] ?? ""} onChange={(e) => set(d.key, e.target.value)}>
-            <option value="">{d.label}</option>
-            {options[d.key].map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </DropSelect>
-        </div>
+        <FilterDropdown key={d.key} def={d} value={values[d.key] ?? ""} set={set} options={options[d.key] ?? []} searchOptions={searchOptions} />
       ))}
       {count > 0 && (
-        <button type="button" onClick={reset} className="inline-flex h-10 items-center gap-1 px-2 text-xs font-semibold text-slate-500 hover:text-rose-600">
+        <button type="button" onClick={reset} className="inline-flex h-9 items-center gap-1 px-2 text-xs font-medium text-slate-500 transition-colors hover:text-rose-600">
           <X size={13} /> Clear
         </button>
       )}

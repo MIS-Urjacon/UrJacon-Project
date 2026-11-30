@@ -47,12 +47,9 @@ export default function ReportsPage() {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6">
-      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-brand-dark px-6 py-6 text-white shadow-lg sm:px-8">
-        <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/5" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div><div className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Live Operations MIS</div><h1 className="mt-2 text-3xl font-bold tracking-tight">Reports & Action Centre</h1><p className="mt-2 max-w-2xl text-sm text-slate-300">Important follow-ups, blocked cases, ageing, pending balances and stage workload from live workflow data.</p></div>
-          <button type="button" onClick={load} disabled={loading} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 text-sm font-semibold backdrop-blur hover:bg-white/15 disabled:opacity-60"><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh</button>
-        </div>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div><h1 className="text-[22px] font-semibold tracking-tight text-slate-900">Reports & Action Centre</h1><p className="mt-1 max-w-2xl text-sm text-slate-500">Follow-ups, blocked cases, ageing, pending balances and stage workload from live workflow data</p></div>
+        <button type="button" onClick={load} disabled={loading} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh</button>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

@@ -2,17 +2,9 @@
 import StepPage from "@/components/StepPage";
 import LoginForm from "@/components/steps/LoginForm";
 import LoginMisTab from "@/components/steps/LoginMisTab";
-import { CustomerCell } from "@/components/ui";
-import { Stack, OUT, CARRY } from "@/components/stepColumns";
+import { BASE, OUT, CARRY } from "@/components/stepColumns";
 
-const columns = [
-  { label: "Customer", cell: (row) => <CustomerCell row={row} /> },
-  { label: "BP SC Number", cell: (row) => row.bpScNumber, mono: true },
-  { label: "Village", cell: (row) => row.village },
-  { label: "Product Code", cell: (row) => row.productCode },
-  { label: "Branch / Route", cell: (row) => <Stack top={row.branch} bottom={row.route} /> },
-  ...CARRY.login,
-];
+const columns = [BASE.bp, BASE.village, BASE.productCode, BASE.branch, BASE.route, ...CARRY.login];
 
 export default function LoginPmsgPage() {
   return (

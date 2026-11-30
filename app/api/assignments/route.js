@@ -5,6 +5,12 @@ import { readAssignments, markAssignmentsSeen } from "@/lib/assignments";
 import { readLeads } from "@/lib/leads";
 import { readCases } from "@/lib/store";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
+import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
+
+const FILTER_FIELDS = {
+  bp: (row) => row.bpScNumber,
+  customer: (row) => row.customerName,
+};
 
 // GET /api/assignments        -> the assignment log: admin / management see all, everyone else only theirs.
 // GET /api/assignments?mine=1 -> only what was assigned to me (the bell), with the unread count.
@@ -37,7 +43,19 @@ export async function GET(request) {
     const stamp = row.page === "site-survey" ? record?.surveyAssignedAt : record?.assignedAt;
     return { ...row, status: stamp && stamp === row.assignedAt ? "Active" : "Closed" };
   });
-  return NextResponse.json({ available, unseen, all: canAssign(me), rows: withStatus });
+  const query = readTableQuery(request);
+  if (query.params.get("paginate") !== "1") return NextResponse.json({ available, unseen, all: canAssign(me), rows: withStatus });
+  const tab = query.params.get("tab") || "active";
+  const active = withStatus.filter((row) => row.status === "Active");
+  const history = withStatus.filter((row) => row.status !== "Active");
+  const scoped = tab === "history" ? history : active;
+  const filtered = applyTableQuery(scoped, query.params, query.query, FILTER_FIELDS);
+  return NextResponse.json(paginatedTable(filtered, {
+    ...query,
+    counts: { active: active.length, history: history.length },
+    filterFields: FILTER_FIELDS,
+    extra: { available, unseen, all: canAssign(me) },
+  }));
 }
 
 export async function POST(request) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readUsers, saveUser, hashPassword, publicUser } from "@/lib/users";
+import { readUsers, createUser, hashPassword, publicUser } from "@/lib/users";
 import { requireAdmin } from "@/lib/session";
 import { ROLE_KEYS, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 
@@ -47,9 +47,7 @@ export async function POST(request) {
   if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
     return NextResponse.json({ error: "This username already exists" }, { status: 409 });
   }
-  const next = Math.max(0, ...users.map((u) => Number(u.id.split("-")[1]))) + 1;
   const user = {
-    id: `U-${String(next).padStart(4, "0")}`,
     username,
     name,
     role: b.role,
@@ -59,8 +57,9 @@ export async function POST(request) {
     createdAt: new Date().toISOString(),
   };
   try {
-    await saveUser(user);
+    await createUser(user, users);
   } catch (e) {
+    if (e.code === "23505") return NextResponse.json({ error: "This username already exists" }, { status: 409 });
     // e.g. the `pages` column is missing: answer with a readable message instead of an empty 500
     return NextResponse.json({ error: e.message || "Could not save the user" }, { status: 500 });
   }

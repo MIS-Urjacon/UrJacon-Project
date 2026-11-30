@@ -8,6 +8,7 @@ import { FormActions, Label } from "@/components/steps/shared";
 import { visitHistory } from "@/lib/leadConstants";
 import QuoteButton from "@/components/steps/QuoteButton";
 import DocumentPacket, { validatePacket } from "@/components/leads/DocumentPacket";
+import { SitePhoto } from "@/components/leads/LeadTable";
 
 const LEAD_TEMPERATURES = ["Interested", "Not Interested", "Follow up Required"];
 // Document given sends the lead straight to Document Receive; quotations are made separately on the Quotation page.
@@ -100,6 +101,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
           <Item label="Quotation" value={quotationSent ? <>Sent{revision}{row.quotationSentAt ? <> · <InlineDate value={row.quotationSentAt} /></> : null}</> : "Not sent"} />
           <Item label="Last Outcome" value={row.outcome || "No interaction yet"} />
           {row.visitBy && <Item label="Visit By" value={row.visitBy} />}
+          {row.locationPhoto?.url && <Item label="Site Photo" value={<SitePhoto photo={row.locationPhoto} />} />}
         </div>
         {row.followUps?.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-3">

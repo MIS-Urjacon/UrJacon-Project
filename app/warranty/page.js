@@ -2,15 +2,9 @@
 
 import StepPage from "@/components/StepPage";
 import WarrantyForm from "@/components/steps/WarrantyForm";
-import { CustomerCell } from "@/components/ui";
-import { OUT, CARRY, Stack } from "@/components/stepColumns";
+import { BASE, OUT, CARRY } from "@/components/stepColumns";
 
-const columns = [
-  { label: "Customer", cell: (row) => <CustomerCell row={row} /> },
-  { label: "BP SC Number", cell: (row) => row.bpScNumber, mono: true },
-  { label: "Village / Product", cell: (row) => <Stack top={row.village} bottom={row.productCode} /> },
-  ...CARRY.warranty,
-];
+const columns = [BASE.bp, BASE.village, BASE.productCode, ...CARRY.warranty];
 
 export default function WarrantyPage() {
   return (

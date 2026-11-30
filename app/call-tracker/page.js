@@ -5,46 +5,52 @@ import CallTrackerForm from "@/components/leads/CallTrackerForm";
 import { visitHistory } from "@/lib/leadConstants";
 import QuoteButton from "@/components/steps/QuoteButton";
 import { DateCell } from "@/components/ui";
+import { clip, text, EMPTY } from "@/components/leads/LeadTable";
 
-const two = (top, bottom) => <div className="leading-tight"><div className="text-slate-700">{top || "-"}</div><div className="text-xs text-slate-400">{bottom || "-"}</div></div>;
+const shortDate = (value) => (value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+const visitTitle = (lead) => visitHistory(lead).map((v, i) => `${i + 1}. ${v.visitBy} · ${shortDate(v.plannedFor) || "-"} · ${v.result || "Pending"}`).join("\n");
+
 const EXTRA_COLUMNS = [
-  { key: "bp", label: "BP SC Number", render: (lead) => <span className="font-mono text-[13px] font-medium text-slate-700">{lead.bpScNumber || "-"}</span> },
+  { key: "bp", label: "BP SC Number", mono: true, render: (lead) => text(lead.bpScNumber) },
   // Planned Date follows the next follow-up: when the follow-up date changes, this changes with it (a new lead: its created date).
   { key: "planned", label: "Planned Date", render: (lead) => <DateCell value={lead.nextFollowUp || lead.timestamp} /> },
   { key: "quotation", label: "Quotation", render: (lead) => <QuotationCell lead={lead} /> },
-  { key: "location", label: "Village / State", render: (lead) => two(lead.village, lead.state) },
-  { key: "product", label: "Brand / Product", render: (lead) => two(lead.brand, [lead.productInterested, lead.pricing].filter(Boolean).join(" · ")) },
-  { key: "remark", label: "Remark / Last Outcome", render: (lead) => <div className="max-w-[200px] leading-tight"><div className="truncate text-slate-700" title={lead.remark}>{lead.remark || "-"}</div><div className="text-xs text-slate-400">{lead.outcome || "-"}</div></div> },
-  { key: "visit", label: "Visit Assigned", render: (lead) => <VisitCell lead={lead} /> },
+  { key: "village", label: "Village", render: (lead) => clip(lead.village) },
+  { key: "state", label: "State", render: (lead) => text(lead.state) },
+  { key: "brand", label: "Brand", render: (lead) => text(lead.brand) },
+  { key: "productInterested", label: "Product Interested", render: (lead) => text(lead.productInterested) },
+  { key: "pricing", label: "Pricing", render: (lead) => clip(lead.pricing) },
+  { key: "remark", label: "Remark", render: (lead) => clip(lead.remark) },
+  { key: "outcome", label: "Last Outcome", render: (lead) => clip(lead.outcome) },
+  // Who is going for the visit now (or went last), when, and the number of visits so far.
+  {
+    key: "visitBy",
+    label: "Visit By",
+    render: (lead) => {
+      const visits = visitHistory(lead);
+      if (!visits.length) return EMPTY;
+      const name = lead.visitBy || visits.at(-1).visitBy;
+      return <span className={lead.visitBy ? "font-medium text-amber-800" : "text-slate-700"} title={visitTitle(lead)}>{name}</span>;
+    },
+  },
+  {
+    key: "visitStatus",
+    label: "Visit Status",
+    render: (lead) => {
+      const visits = visitHistory(lead);
+      if (!visits.length) return EMPTY;
+      return <span className="tabular-nums" title={visitTitle(lead)}>{lead.visitBy ? `Visit ${shortDate(lead.nextFollowUp) || "pending"}` : `Last: ${visits.at(-1).result || "done"}`}</span>;
+    },
+  },
+  { key: "visits", label: "Visits", num: true, render: (lead) => visitHistory(lead).length || EMPTY },
 ];
-
-const shortDate = (value) => (value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
 // Only the quotation icon, and only once the quotation was sent: it opens the quotation (the Sent status is shown
 // inside the popup). Nothing else in Call Tracker depends on it.
 function QuotationCell({ lead }) {
-  if (lead.quotationStatus !== "sent") return null;
+  if (lead.quotationStatus !== "sent") return EMPTY;
   const revision = Number(lead.quotationRevision) > 0 ? ` (R${lead.quotationRevision})` : "";
   return <QuoteButton iconOnly row={lead} title={revision ? `Latest Quotation${revision}` : "Quotation sent"} />;
-}
-
-// Who is going for the visit now (or went last), with the number of visits so far.
-function VisitCell({ lead }) {
-  const visits = visitHistory(lead);
-  if (!visits.length) return <span className="text-slate-300">-</span>;
-  const last = visits.at(-1);
-  const open = Boolean(lead.visitBy);
-  const title = visits.map((v, i) => `${i + 1}. ${v.visitBy} · ${shortDate(v.plannedFor) || "-"} · ${v.result || "Pending"}`).join("\n");
-  return (
-    <div className="max-w-44 leading-tight" title={title}>
-      <span className={`inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${open ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
-        <span className="truncate">{open ? lead.visitBy : last.visitBy}</span>
-      </span>
-      <div className="mt-1 text-[11px] text-slate-400">
-        {open ? `Visit ${shortDate(lead.nextFollowUp) || "pending"}` : `Last: ${last.result || "done"}`} · {visits.length} visit{visits.length > 1 ? "s" : ""}
-      </div>
-    </div>
-  );
 }
 
 // Call Tracker does not show quotation state: quotations are a separate page.

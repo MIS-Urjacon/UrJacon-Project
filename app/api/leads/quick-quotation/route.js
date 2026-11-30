@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cleanLeadInput, nextLeadId, readLeads, validateLead, saveLead } from "@/lib/leads";
+import { cleanLeadInput, validateLead, createLead } from "@/lib/leads";
 import { getSession, requireLeadWriter } from "@/lib/session";
 
 // A quotation made for a client who is not a lead yet (no BP SC Number): the record is kept with status
@@ -20,7 +20,6 @@ export async function POST(request) {
   const now = new Date().toISOString();
   const user = await getSession();
   const record = {
-    id: nextLeadId(await readLeads()),
     timestamp: now,
     updatedAt: now,
     status: "quotation",
@@ -33,7 +32,7 @@ export async function POST(request) {
     agent: user?.name ?? "Unknown",
   };
   try {
-    await saveLead(record);
+    await createLead(record);
   } catch (e) {
     console.error("saveLead failed:", e);
     return NextResponse.json({ error: "Could not save the quotation. Please try again." }, { status: 500 });
