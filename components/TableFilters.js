@@ -102,7 +102,7 @@ export function InlineFilters({ defs, rows = [], filters, options: suppliedOptio
   const options = suppliedOptions ?? derivedOptions;
   const { values, set, reset, count } = filters;
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:basis-full">
       {defs.map((d) => (
         <FilterDropdown key={d.key} def={d} value={values[d.key] ?? ""} set={set} options={options[d.key] ?? []} searchOptions={searchOptions} />
       ))}

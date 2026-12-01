@@ -8,6 +8,7 @@ import DropSelect from "@/components/Select";
 import FileUpload from "@/components/FileUpload";
 import { FormActions, Label } from "@/components/steps/shared";
 import TablePagination from "@/components/TablePagination";
+import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import * as T from "@/components/tableStyles";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useMe } from "@/lib/useMe";
@@ -345,7 +346,7 @@ export default function IssuesProblemsPage() {
           <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
         </div>
         <div className={T.TABLE_WRAP}>
-          <table className={T.TABLE}>
+          <table className={`${T.TABLE} hidden md:table`}>
             <thead>
               <tr>
                 {!isHistory && <th className={`${T.TH} ${T.PIN_ACTION} ${T.ACTION_W} z-30`}>Action</th>}
@@ -386,6 +387,31 @@ export default function IssuesProblemsPage() {
               })}
             </tbody>
           </table>
+          {loading && <MobileCardSkeleton />}
+          {!loading && data.rows.length > 0 && (
+            <MobileCardList>
+              {data.rows.map((r) => {
+                const planned = r.step === "assign" ? r.assignPlannedAt : r.resolvePlannedAt;
+                const overdue = now && planned && new Date(planned).getTime() < now;
+                return (
+                  <MobileCard
+                    key={r.id}
+                    title={<span className="font-medium text-slate-900">{r.customerName || "—"}</span>}
+                    sub={<span className={T.MONO}>{issueNo(r.id)}</span>}
+                    badge={isHistory ? <Pill color="green">Completed</Pill> : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
+                    fields={[
+                      ...cols.map((c) => ({ label: c.label, value: c.cell(r), mono: c.mono })),
+                      { label: "Planned date", value: <DateCell value={isHistory ? r.resolvePlannedAt : planned} /> },
+                      ...(isHistory ? [{ label: "Actual date", value: <DateCell value={r.resolvedAt} /> }] : []),
+                    ]}
+                    footer={!isHistory ? (
+                      <button className={`${T.ROW_BUTTON} h-9 flex-1`} disabled={!canUpdate(r)} title={canUpdate(r) ? "" : "Not your step"} onClick={() => setModal(r)}>Update</button>
+                    ) : null}
+                  />
+                );
+              })}
+            </MobileCardList>
+          )}
           {!loading && data.rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
               <Inbox size={24} />

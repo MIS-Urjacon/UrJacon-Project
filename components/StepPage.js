@@ -11,6 +11,7 @@ import { InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
 import TablePagination from "@/components/TablePagination";
+import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
@@ -131,6 +132,7 @@ export default function StepPage({
         : `Submitted. Moved to ${STAGE_LABEL[j.stage]}.`
     );
     load();
+    window.dispatchEvent(new Event("urjacon:counts"));
     return null;
   }
 
@@ -155,6 +157,7 @@ export default function StepPage({
       `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. Moved to ${STAGE_LABEL.documentReceive}.${failed ? ` ${failed} failed: ${firstError}` : ""}`
     );
     load();
+    window.dispatchEvent(new Event("urjacon:counts"));
     return null;
   }
 
@@ -169,6 +172,17 @@ export default function StepPage({
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
   const colCount = (isWorkTab ? 1 : 0) + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 1 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
+  const statusPill = (r) => {
+    const e = entry(r);
+    const sch = r.schedule?.[stepKey];
+    return tab === "history" ? (
+      e?.status === "hold" ? <Pill color="red">Sent back</Pill> : <Pill color="green">Completed</Pill>
+    ) : e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt) ? (
+      <Pill color="red">{stepKey === "documentReceive" ? "Need correction" : "On hold"}</Pill>
+    ) : (
+      <Pill color="amber">Pending</Pill>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-5">
@@ -228,7 +242,7 @@ export default function StepPage({
           </div>
         </div>
         <div className={T.TABLE_WRAP}>
-          <table className={T.TABLE}>
+          <table className={`${T.TABLE} hidden md:table`}>
             <thead>
               <tr>
                 {isWorkTab && (
@@ -318,20 +332,47 @@ export default function StepPage({
                           <DateCell value={sch?.actualDate} />
                         </td>
                       )}
-                      <td className={T.TD}>
-                        {tab === "history" ? (
-                          e?.status === "hold" ? <Pill color="red">Sent back</Pill> : <Pill color="green">Completed</Pill>
-                        ) : e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt) ? (
-                          <Pill color="red">{stepKey === "documentReceive" ? "Need correction" : "On hold"}</Pill>
-                        ) : (
-                          <Pill color="amber">Pending</Pill>
-                        )}
-                      </td>
+                      <td className={T.TD}>{statusPill(r)}</td>
                     </tr>
                   );
                 })}
             </tbody>
           </table>
+
+          {loading && <MobileCardSkeleton />}
+          {!loading && shown.length > 0 && (
+            <MobileCardList>
+              {shown.map((r) => {
+                const sch = r.schedule?.[stepKey];
+                const picked = isWorkTab && sel.isChecked(r.id);
+                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
+                const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, num: c.num, mono: c.mono, tone: c.tone });
+                return (
+                  <MobileCard
+                    key={r.id}
+                    selected={picked}
+                    checkbox={isWorkTab && showBoxes ? <RowBox sel={sel} row={r} /> : null}
+                    title={<CustomerCell row={r} />}
+                    sub={<><span className={T.MONO}>{r.id}</span>{sch?.timestamp ? <> · <DateCell value={sch.timestamp} /></> : null}</>}
+                    badge={statusPill(r)}
+                    fields={[
+                      ...pageCols.map(field),
+                      ...histCols.map(field),
+                      { label: "Assigned To", value: <AssigneeCell row={who} /> },
+                      { label: "Assignment", value: <AssignmentCell row={who} /> },
+                      { label: "Planned Date", value: <DateCell value={sch?.plannedDate} /> },
+                      ...(tab === "history" ? [{ label: "Actual Date", value: <DateCell value={sch?.actualDate} /> }] : []),
+                    ]}
+                    footer={isWorkTab ? (
+                      <button onClick={() => setModal({ row: r, readOnly: false })} className={`${T.ROW_BUTTON} h-9 flex-1`}>
+                        Update
+                      </button>
+                    ) : null}
+                  />
+                );
+              })}
+            </MobileCardList>
+          )}
 
           {!loading && shown.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">

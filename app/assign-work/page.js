@@ -6,6 +6,7 @@ import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
 import { InlineFilters, useTableFilters } from "@/components/TableFilters";
 import TablePagination from "@/components/TablePagination";
+import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 const FILTERS = [
@@ -114,7 +115,7 @@ export default function AssignWorkPage() {
           </div>
         </div>
         <div className={T.TABLE_WRAP}>
-          <table className={T.TABLE}>
+          <table className={`${T.TABLE} hidden md:table`}>
             <thead>
               <tr>
                 <th className={`${th} ${T.PIN_FIRST} ${T.PIN_EDGE} z-30`}>Customer</th>
@@ -151,6 +152,29 @@ export default function AssignWorkPage() {
               ))}
             </tbody>
           </table>
+          {loading && <MobileCardSkeleton />}
+          {!loading && shown.length > 0 && (
+            <MobileCardList>
+              {shown.map((r) => (
+                <MobileCard
+                  key={r.id}
+                  title={<span className="font-medium text-slate-900">{r.customerName || "—"}</span>}
+                  sub={<span className={T.MONO}>{r.recordId || "—"}</span>}
+                  badge={<Pill color={STATUS_COLOR[r.status] ?? "gray"}>{r.status}</Pill>}
+                  fields={[
+                    { label: "Assign Date", value: shortDay(r.assignedOn), num: true },
+                    { label: "Assigned At", value: <DateCell value={r.assignedAt} /> },
+                    { label: "BP SC Number", value: r.bpScNumber || "—", mono: true },
+                    { label: "Type", value: <Pill color={r.kind === "permanent" ? "blue" : "amber"}>{r.kind === "permanent" ? "Permanent" : "Temporary"}</Pill> },
+                    { label: "Work / Page", value: r.page ? <Link href={`/${r.page}`} className="font-medium text-brand-dark hover:underline">{r.pageLabel || r.page}</Link> : "-" },
+                    { label: "Assigned To", value: r.action === "removed" ? <span className="text-slate-400">Assignment removed</span> : r.assignedToName },
+                    { label: "Assigned By", value: r.assignedByName || "-" },
+                    { label: "Message", value: r.action === "removed" ? "-" : <Pill color={r.seenAt ? "green" : "amber"}>{r.seenAt ? "Read" : "Not read"}</Pill> },
+                  ]}
+                />
+              ))}
+            </MobileCardList>
+          )}
           {!loading && shown.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
               <Inbox size={24} />

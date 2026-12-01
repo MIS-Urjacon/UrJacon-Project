@@ -3,7 +3,7 @@
 //    and the identity columns (Action, Customer) stay on the left.
 //  - Sentence-case headers, one value per cell, figures right-aligned in tabular digits.
 
-export const TABLE_WRAP = "max-h-[calc(100vh-300px)] overflow-auto border-t border-slate-200";
+export const TABLE_WRAP = "overflow-auto border-t border-slate-200 md:max-h-[calc(100vh-300px)]";
 export const TABLE = "w-full border-separate border-spacing-0 text-left text-[13px]";
 
 export const TH =
@@ -37,16 +37,16 @@ export const ROW_BUTTON =
 export const CARD = "rounded-xl border border-slate-200 bg-white";
 export const PAGE_TITLE = "text-[22px] font-semibold tracking-tight text-slate-900";
 export const PAGE_SUB = "mt-1 max-w-3xl text-sm text-slate-500";
-export const TABS = "flex gap-6 border-b border-slate-200 px-5";
+export const TABS = "flex gap-4 border-b border-slate-200 px-4 max-md:overflow-x-auto max-md:[&>*]:shrink-0 sm:gap-6 sm:px-5";
 export const tabClass = (active) =>
   `-mb-px flex h-12 items-center gap-2 border-b-2 text-sm transition-colors ${
     active ? "border-brand-dark font-medium text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"
   }`;
 export const tabCount = (active) =>
   `rounded-md px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${active ? "bg-brand-50 text-brand-dark" : "bg-slate-100 text-slate-500"}`;
-export const TOOLBAR = "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-3";
+export const TOOLBAR = "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5";
 export const SEARCH =
-  "flex h-9 w-64 max-w-full shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400 transition-colors focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(47,168,154,0.15)]";
+  "flex h-9 w-64 max-w-full shrink-0 items-center gap-2 max-md:w-full rounded-lg border border-slate-200 px-3 text-slate-400 transition-colors focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(47,168,154,0.15)]";
 export const SEARCH_INPUT = "w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400";
 export const TOOL_BUTTON =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50";

@@ -14,17 +14,36 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
-    if (res.ok) {
-      window.location.assign("/"); // full load so the app starts with the new session
-      return;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        setError((await res.json()).error ?? "Could not sign in");
+        return;
+      }
+
+      // Confirm that the browser accepted the cookie before leaving the login page.
+      // This avoids a redirect loop on mobile browsers and WebViews using a LAN IP.
+      const session = await fetch("/api/auth/me", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!session.ok) {
+        setError("Could not save the login session. Please enable cookies and try again.");
+        return;
+      }
+
+      window.location.replace("/dashboard"); // full load so the app starts with the new session
+    } catch {
+      setError("Could not connect to the server. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    setError((await res.json()).error ?? "Could not sign in");
   }
 
   return (

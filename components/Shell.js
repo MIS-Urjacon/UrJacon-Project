@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
@@ -12,16 +12,18 @@ function Frame({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const me = useMe();
+  const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
+  useEffect(() => { setNavOpen(false); }, [pathname]);
   useEffect(() => {
     const slug = slugOf(pathname);
     if (me && slug && !canAccessPage(me, slug)) router.replace("/dashboard");
   }, [me, pathname, router]);
   return (
     <>
-      <Sidebar />
+      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <main className="flex-1 p-6 lg:p-8">{children}</main>
+        <Topbar onMenu={() => setNavOpen(true)} />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </>
   );

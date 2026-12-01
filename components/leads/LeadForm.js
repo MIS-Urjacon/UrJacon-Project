@@ -53,10 +53,12 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
 
   function captureLocation() {
     setLocationError("");
-    // Open the camera right inside the click (browsers allow it only then); the location is read in parallel.
-    if (!readOnly) setCameraOpen(true);
+    // Phones show one permission prompt at a time: ask for the location first, and open the camera (its own
+    // prompt) only once the location answer is in, so neither prompt is lost.
+    const openCamera = () => { if (!readOnly) setCameraOpen(true); };
     if (!navigator.geolocation) {
       setLocationError("Live location is not supported on this device or browser");
+      openCamera();
       return;
     }
     setLocationLoading(true);
@@ -70,12 +72,16 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
           locationCapturedAt: new Date().toISOString(),
         }));
         setLocationLoading(false);
+        openCamera();
       },
       (locationFailure) => {
-        setLocationError(locationFailure.code === 1
-          ? "Location permission was denied"
+        setLocationError(!window.isSecureContext
+          ? "Live location works only on a secure (https) connection. Open the site with https"
+          : locationFailure.code === 1
+          ? "Location permission was denied. Allow Location for this site in the browser settings and try again"
           : "Current location could not be captured. Please try again");
         setLocationLoading(false);
+        openCamera();
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );

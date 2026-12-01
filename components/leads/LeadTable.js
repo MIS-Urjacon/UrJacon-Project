@@ -4,6 +4,7 @@ import { Image as ImageIcon, Inbox } from "lucide-react";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
 import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
+import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 
 // Lead tables (Leads, Call Tracker, Quotation history): one value per column, the
 // Action and Customer columns pinned on the left. Column shape: { key, label, render(lead), num?, mono? }.
@@ -65,7 +66,7 @@ export default function LeadTable({ rows, loading, columns, actionHeader, render
   const colCount = (hasAction ? 1 : 0) + 1 + columns.length;
   return (
     <div className={T.TABLE_WRAP}>
-      <table className={T.TABLE}>
+      <table className={`${T.TABLE} hidden md:table`}>
         <thead>
           <tr>
             {hasAction && (
@@ -114,6 +115,20 @@ export default function LeadTable({ rows, loading, columns, actionHeader, render
             })}
         </tbody>
       </table>
+      {loading && <MobileCardSkeleton />}
+      {!loading && rows.length > 0 && (
+        <MobileCardList>
+          {rows.map((lead) => (
+            <MobileCard
+              key={lead.id}
+              selected={isPicked(lead)}
+              title={<span className="font-medium text-slate-900">{lead.customerName || "—"}</span>}
+              fields={columns.map((c) => ({ label: c.label, value: c.render(lead) ?? EMPTY, num: c.num, mono: c.mono }))}
+              footer={hasAction ? renderAction(lead) : null}
+            />
+          ))}
+        </MobileCardList>
+      )}
       {!loading && rows.length === 0 && empty && (
         <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
           <Inbox size={24} />

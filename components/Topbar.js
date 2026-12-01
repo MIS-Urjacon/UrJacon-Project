@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ROLE_LABEL } from "@/lib/access";
-import { LogOut } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
 import { useMe } from "@/lib/useMe";
 
-export default function Topbar() {
+export default function Topbar({ onMenu }) {
   const me = useMe();
   const [today, setToday] = useState("");
   useEffect(() => {
@@ -32,10 +32,18 @@ export default function Topbar() {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-end border-b border-slate-200 bg-white px-6 lg:px-8">
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-3 sm:px-6 md:justify-end lg:px-8">
+      <button
+        type="button"
+        onClick={onMenu}
+        aria-label="Open menu"
+        className="flex h-9 w-9 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 md:hidden"
+      >
+        <Menu size={20} />
+      </button>
       <div className="flex items-center gap-3">
-        <div className="text-sm tabular-nums text-slate-500">{today || " "}</div>
-        <div className="h-5 w-px bg-slate-200" />
+        <div className="hidden text-sm tabular-nums text-slate-500 sm:block">{today || " "}</div>
+        <div className="hidden h-5 w-px bg-slate-200 sm:block" />
         <NotificationBell />
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-medium text-slate-700">

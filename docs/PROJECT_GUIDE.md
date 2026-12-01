@@ -844,3 +844,12 @@ also checks.
   (Source "Customer issue", no page, the case does not move, never in Document Receive). The form refuses the same open
   issue for the same BP SC twice (409). Migration `20261130090000_issue_tracker_links` (page_key, case_issue_at,
   one tracker row per case issue).
+
+### Mobile view (below the `md` breakpoint, 768px)
+
+- The sidebar becomes a drawer (menu button in the top bar, closes on navigation); the top bar hides the date.
+- Every data table shows **one card per row** instead of the table (`components/MobileCards.js`: title = customer, sub = case /
+  lead id, status pill, first 6 fields, **Show all details** for the rest, the Update / row action at the bottom). The table is
+  hidden there (`hidden md:table`) and the card list is `md:hidden`, so the desktop layout is unchanged. Used by `StepPage`,
+  `LeadTable` (Leads, Call Tracker, Quotation), Issues & Problems and Assign Work. A new table page should add its cards the same way.
+- The sidebar shows the Pending count of each page (`GET /api/sidebar-counts`), not the step number (not for Quotation).
