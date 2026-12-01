@@ -615,8 +615,14 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
   installation workload, holds and overdue work.
 - Recent Activity is derived from lead `updatedAt` and case step `submittedAt`;
   links open the relevant operational page.
-- Refresh reloads `/api/leads` and `/api/cases`. No separate dashboard storage
-  or manually maintained numbers exist.
+- Refresh reloads `GET /api/dashboard`: a slim slice of every visible lead and case (`lib/dashboardData.js`; from the
+  database by `queryDashboard` in `lib/pipelineQueries.js`, from the JSON files in dev), not the full `/api/leads` and
+  `/api/cases` records (those were ~4.7 MB and slow). Same visibility rules as the pages; the numbers are still counted in
+  the page (`summarize`). No separate dashboard storage or manually maintained numbers exist.
+- DB connections: the Supabase session pooler allows ~15 connections for the whole project. `lib/pg.js` keeps `max` 3 per
+  Vercel instance (5 locally, `DB_POOL_MAX` overrides) and `idle_timeout` 10 s. `EMAXCONNSESSION` in a log means every
+  slot is taken (dev server + test servers + Vercel instances): stop extra servers or raise the pool size in Supabase >
+  Database > Connection pooling. The transaction pooler (port 6543) hung on parallel queries here, so it is not used.
 
 ## 6c. Login, users and Settings
 

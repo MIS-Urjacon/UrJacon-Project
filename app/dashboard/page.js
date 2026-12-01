@@ -38,21 +38,16 @@ const CORE_FLOW = [
 ];
 
 function fetchDashboardData() {
-  return Promise.all([
-    fetch("/api/leads", { cache: "no-store" }).then((response) => {
-      if (!response.ok) throw new Error("Could not load leads");
-      return response.json();
-    }),
-    fetch("/api/cases", { cache: "no-store" }).then((response) => {
-      if (!response.ok) throw new Error("Could not load cases");
-      return response.json();
-    }),
-  ]);
+  return fetch("/api/dashboard", { cache: "no-store" }).then((response) => {
+    if (!response.ok) throw new Error("Could not load the dashboard");
+    return response.json();
+  });
 }
 
 export default function DashboardPage() {
   const [leads, setLeads] = useState([]);
   const [cases, setCases] = useState([]);
+  const [caseActivity, setCaseActivity] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -61,10 +56,11 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true;
     fetchDashboardData()
-      .then(([leadRows, caseRows]) => {
+      .then((data) => {
         if (!active) return;
-        setLeads(leadRows);
-        setCases(caseRows);
+        setLeads(data.leads);
+        setCases(data.cases);
+        setCaseActivity(data.caseActivity);
         setAsOf(Date.now());
         setLoading(false);
       })
@@ -80,9 +76,10 @@ export default function DashboardPage() {
     setRefreshing(true);
     setError("");
     try {
-      const [leadRows, caseRows] = await fetchDashboardData();
-      setLeads(leadRows);
-      setCases(caseRows);
+      const data = await fetchDashboardData();
+      setLeads(data.leads);
+      setCases(data.cases);
+      setCaseActivity(data.caseActivity);
       setAsOf(Date.now());
     } catch (loadError) {
       setError(loadError.message);
@@ -91,7 +88,7 @@ export default function DashboardPage() {
     }
   }
 
-  const dashboard = useMemo(() => summarize(leads, cases, asOf), [leads, cases, asOf]);
+  const dashboard = useMemo(() => summarize(leads, cases, caseActivity, asOf), [leads, cases, caseActivity, asOf]);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
@@ -232,7 +229,7 @@ function CoreFlow() {
   );
 }
 
-function summarize(leads, cases, asOf) {
+function summarize(leads, cases, recentCaseSteps, asOf) {
   const now = asOf ?? Number.NEGATIVE_INFINITY;
   const openLeads = leads.filter((lead) => lead.status === "open");
   const convertedLeads = leads.filter((lead) => lead.status === "converted");
@@ -272,7 +269,7 @@ function summarize(leads, cases, asOf) {
   ].sort((a, b) => new Date(a.time || 0) - new Date(b.time || 0));
 
   const leadActivity = leads.map((lead) => ({ key: `lead-${lead.id}-${lead.updatedAt}`, title: lead.status === "converted" ? "Lead converted to case" : lead.status === "lost" ? "Lead marked lost" : "Lead updated", detail: lead.status === "open" ? leadStageLabel(lead) : lead.status, customer: lead.customerName, reference: lead.id, owner: lead.updatedBy || lead.createdBy, time: lead.updatedAt || lead.timestamp, href: "/leads" }));
-  const caseActivity = cases.flatMap((row) => Object.entries(row.steps ?? {}).filter(([, entry]) => entry?.submittedAt && !entry.derived).map(([step, entry]) => ({ key: `${row.id}-${step}-${entry.submittedAt}`, title: `${STAGE_LABEL[step] ?? step} completed`, detail: entry.status === "hold" ? "Saved on hold" : "Moved to next stage", customer: row.customerName, reference: row.id, owner: entry.submittedBy, time: entry.submittedAt, href: stageHref(step) })));
+  const caseActivity = recentCaseSteps.map((entry) => ({ key: `${entry.caseId}-${entry.step}-${entry.at}`, title: `${STAGE_LABEL[entry.step] ?? entry.step} completed`, detail: entry.status === "hold" ? "Saved on hold" : "Moved to next stage", customer: entry.customerName, reference: entry.caseId, owner: entry.by, time: entry.at, href: stageHref(entry.step) }));
   const recentActivity = [...leadActivity, ...caseActivity].filter((item) => item.time).sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 8);
   const conversionRate = leads.length ? Math.round((convertedLeads.length / leads.length) * 100) : 0;
   const totalLiveWork = openLeads.length + activeCases.length;
