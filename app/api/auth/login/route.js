@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { COOKIE_NAME, SESSION_SECONDS, createSession } from "@/lib/auth";
+import { COOKIE_NAME, SESSION_SECONDS, createSession, sessionCookieOptions } from "@/lib/auth";
 import { readUsers, verifyPassword, publicUser } from "@/lib/users";
 
 export async function POST(request) {
@@ -22,12 +22,6 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid username or password" }, { status: 401 });
   }
   const res = NextResponse.json(publicUser(user));
-  res.cookies.set(COOKIE_NAME, await createSession(user), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: request.nextUrl.protocol === "https:",
-    path: "/",
-    maxAge: SESSION_SECONDS,
-  });
+  res.cookies.set(COOKIE_NAME, await createSession(user), sessionCookieOptions(request, { maxAge: SESSION_SECONDS }));
   return res;
 }
