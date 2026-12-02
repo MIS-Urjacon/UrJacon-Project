@@ -67,6 +67,7 @@ export default function AssigneesTab() {
     if (!res.ok) return setError(j.error ?? "Could not save");
     setDefaults(j);
     setEditing(null);
+    window.dispatchEvent(new Event("urjacon:counts"));
     setToast("Permanent assignees saved");
     setTimeout(() => setToast(""), 2400);
   }

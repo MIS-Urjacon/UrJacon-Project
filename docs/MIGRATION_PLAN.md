@@ -10,6 +10,37 @@ both Loan and Cash; sheet times are IST; Loan Issue step only for loan cases tha
 have (Agreement, JanSamarth, Cash Receipt, Bill & DCR, Portal, JE, closure steps) are not invented. Case id C-0001.. by
 Timestamp, lead id L-0001.. The build script is `c:\tmp\urjacon-migration\build.py`.
 
+**Lead decision changed (2026-12-02, owner):** the sheets have no lead system, so data starts at Document Receive, not at a lead.
+The 343 old-sheet leads were reviewed: 332 had at least one step done in the sheets and became **cases C-0995..C-1326**
+(Document Receive done, plus the sheet's step history, same rules as above; their lead rows were removed). Only the 11
+"Deal lost" rows with no step in any sheet stay as lost leads (L-0318, 0319, 0331, 0333..0336, 0339..0342). The system has no
+lost status on a case, so converted "Deal lost" / "Deal on Hold" cases wait at the step where the sheet stopped. The original
+Bitrix stage is kept in `cases.extra.migration`. Also, the 47 cases that were pending at Document Verification with no documents
+in the system (Name Check not done in the sheet) now wait at **Document Receive** (their Name Check visit is closed, like the app
+does when a case leaves a page; 18 had a Document Receive marked done only by the migration, reopened). Backup before this change:
+`c:\tmp\urjacon-backup-20261202` (all tables the app login can read).
+
+**Cleared for a new migration (2026-12-02, owner):** all pipeline data was deleted (cases, leads, all step / page rows,
+issue_tracker, issues, assign work, call tracker, quotation, attachments) so a new sheet can be migrated. Kept: `login_mis`
+(1,156 uploaded MIS rows), `masters`, `users`, `suggestion_data`, `page_default_assignees`, `steps`, `hold_codes`. Full backup of
+the data before the clear: `c:\tmp\urjacon-backup-20261202b`. The notes below describe the earlier migration that is now deleted.
+
+**Document Receive migrated from `Transfter Data.xlsx` (2026-12-02).** Tab "Document Received" (1,360 rows) became **1,342 cases
+C-0001..C-1342** (workflow_version 1, stage Document Receive, one open Document Receive visit, nothing marked done: the tab has only
+an arrival Timestamp) and **11 lost leads** (Deal lost with no step in any sheet). Skipped: 2 invalid rows (empty row 1017, row 1250
+"sc number pending"); 5 duplicate BP SC kept once (last row). Checked against the Login FMS sheet: every timestamp matches after
+fixing the **265 Excel date cells whose day and month were swapped** (a d/m text read as m/d, e.g. 2025-01-08 is 1 Aug 2025; rule:
+datetime cell with day <= 12 -> swap), and name, village, branch, product code, route and deal amount (within Rs 1) match. Two
+customer names differ in the Loan sheet (1004765411, 1003243438): the Transfer file's name is used. Masters: 3 dealers added (Shasti,
+Sameer rana, Bhojraj Nayak); typos mapped (Ofiice -> Office, Saranagrh -> Sarangarh). Bitrix stage / remark / responsible are kept in
+`cases.extra.migration`. Still to migrate from the file: tab "Login" (planned / actual / status) and later pages.
+
+**Issues sheet (2026-12-02):** `issue_tracker` holds all 49 sheet rows (46 imported on 2026-11-30, 3 new + 1 assignment
+added on 2026-12-02, matched on the sheet's Key). Row `k1796043040798` (BP SC 1003944562) is pending at assign: the sheet shows its
+resolution Done before it was reported and with no assignment, so that date was not imported. A recheck of the 5 process sheets
+on 2026-12-02 found the database identical to the build output; the sheets have new data since the build (16 new BP SC in Login,
+~28 step dates, a few branch / deal edits) that is not synced yet.
+
 Source: the 6 Google Sheets (Login PMSG, Site Survey PMSG, Loan & Dispatch, Cash & Dispatch, Installation PMSG,
 PMSG Issues and Problems), read as xlsx exports on 2026-11-30. Nothing was written to the database yet.
 

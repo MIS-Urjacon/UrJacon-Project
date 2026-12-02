@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { canAssign } from "@/lib/assign";
-import { readAssignments, markAssignmentsSeen } from "@/lib/assignments";
+import { readAssignments, readMineAssignments, markAssignmentsSeen } from "@/lib/assignments";
 import { readLeads } from "@/lib/leads";
 import { readCases } from "@/lib/store";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
@@ -19,10 +19,10 @@ export async function GET(request) {
   const me = await getSession();
   if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const mine = new URL(request.url).searchParams.get("mine") === "1";
+  if (mine) return NextResponse.json(await readMineAssignments(me.id));
   const { rows, available } = await readAssignments();
   const forMe = rows.filter((row) => row.assignedToId === me.id && row.action === "assigned");
   const unseen = forMe.filter((row) => !row.seenAt).length;
-  if (mine) return NextResponse.json({ available, unseen, rows: forMe.slice(0, 8) });
 
   const visible = canAssign(me) ? rows : forMe;
   // Active = the work still carries this very assignment; once it moved on (or was reassigned) it is closed.

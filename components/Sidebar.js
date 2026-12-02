@@ -1,11 +1,12 @@
 "use client";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Sun, Settings } from "lucide-react";
 import { STEPS } from "@/lib/steps";
 import { useMe } from "@/lib/useMe";
 import { canAccessPage } from "@/lib/access";
+import { refreshSidebarCounts, useSidebarCounts } from "@/lib/shellData";
 
 // "LOAN PROCESS" -> "Loan process"
 const groupLabel = (group) => (group ? group.charAt(0) + group.slice(1).toLowerCase() : "");
@@ -31,35 +32,24 @@ function NavLink({ href, active, icon: Icon, children, count, onNavigate }) {
   );
 }
 
-// Pending records per page ({ slug: number }): reloaded on every page change, when the tab is focused again,
-// every minute and right after a submit (StepPage fires "urjacon:counts").
-function usePendingCounts(pathname, signedIn) {
-  const [counts, setCounts] = useState({});
+// Pending records per page ({ slug: number }). The shell store loads once per browser refresh;
+// successful submissions explicitly fire "urjacon:counts" to refresh it.
+function usePendingCounts(signedIn) {
+  const counts = useSidebarCounts(signedIn);
   useEffect(() => {
     if (!signedIn) return undefined;
-    let stopped = false;
-    const load = () => fetch("/api/sidebar-counts", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (j && !stopped) setCounts(j); })
-      .catch(() => {});
-    load();
-    const timer = setInterval(load, 60000);
-    window.addEventListener("focus", load);
-    window.addEventListener("urjacon:counts", load);
+    window.addEventListener("urjacon:counts", refreshSidebarCounts);
     return () => {
-      stopped = true;
-      clearInterval(timer);
-      window.removeEventListener("focus", load);
-      window.removeEventListener("urjacon:counts", load);
+      window.removeEventListener("urjacon:counts", refreshSidebarCounts);
     };
-  }, [pathname, signedIn]);
+  }, [signedIn]);
   return counts;
 }
 
 export default function Sidebar({ open = false, onClose }) {
   const pathname = usePathname();
   const me = useMe();
-  const counts = usePendingCounts(pathname, Boolean(me));
+  const counts = usePendingCounts(Boolean(me));
   // Only the pages this role may open; group headings follow the visible steps.
   const steps = me ? STEPS.filter((s) => canAccessPage(me, s.slug)) : STEPS;
   return (

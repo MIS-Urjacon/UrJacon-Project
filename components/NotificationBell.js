@@ -1,25 +1,27 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { useMe } from "@/lib/useMe";
+import {
+  clearAssignmentUnseen,
+  refreshAssignmentNotifications,
+  useAssignmentNotifications,
+} from "@/lib/shellData";
 
 // The bell in the top bar: work assigned to me. A red dot shows while there is something unread;
 // opening the list marks it as read.
 export default function NotificationBell() {
-  const [data, setData] = useState({ unseen: 0, rows: [] });
+  const me = useMe();
+  const data = useAssignmentNotifications(Boolean(me));
   const [open, setOpen] = useState(false);
   const box = useRef(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/assignments?mine=1", { cache: "no-store" }).catch(() => null);
-    if (res?.ok) setData(await res.json());
-  }, []);
-
   useEffect(() => {
-    load();
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
-  }, [load]);
+    if (!me) return undefined;
+    window.addEventListener("urjacon:counts", refreshAssignmentNotifications);
+    return () => window.removeEventListener("urjacon:counts", refreshAssignmentNotifications);
+  }, [me]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -31,12 +33,9 @@ export default function NotificationBell() {
   async function toggle() {
     const next = !open;
     setOpen(next);
-    if (next) {
-      await load();
-      if (data.unseen > 0) {
-        await fetch("/api/assignments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "seen" }) });
-        setData((current) => ({ ...current, unseen: 0 }));
-      }
+    if (next && data.unseen > 0) {
+      await fetch("/api/assignments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "seen" }) });
+      clearAssignmentUnseen();
     }
   }
 

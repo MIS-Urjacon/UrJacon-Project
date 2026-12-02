@@ -121,11 +121,26 @@ complete rule/hold/role/document glossary is visible in the app at
   table in the Dispatch popups and used as the editable Material List text.
 
 - **Login PMSG > Upload MIS tab** (`components/steps/LoginMisTab.js`, file reading in `lib/misFile.js`, tab hook `extraTab`
-  in `StepPage`): **Export Template** downloads `login-mis-template.csv` (BP SC Number, Login Status, Application No., Login Date,
-  Remark); the user uploads that file as .csv or .xlsx (no library: CSV is parsed in the page, .xlsx with the browser's
-  DecompressionStream; old .xls is not supported). Each BP SC number is matched with the cases and shown as Logged in /
+  in `StepPage`): **Export Template** downloads `login-mis-template.csv` (the portal MIS header: Application Number, Discom Name,
+  Circle Name, Division Name, Sub Division Name, **Consumer Number (= the BP SC Number)**, Consumer Name, Mobile No., Proposed Capacity
+  (kWp), Status, Submitted On, Reverification, Duplicate Sr. No.; headers are found by name, the old "BP SC Number" header still
+  works); the user uploads that file as .csv or .xlsx (no library: CSV is parsed in the page, .xlsx with the browser's
+  DecompressionStream; old .xls is not supported). Each Consumer Number is matched with the cases and shown as Logged in /
   Not logged in / Not in the system, with the system's own login status and a Check column, plus the cases pending at Login that
-  the file does not mention. It only reads the file; no case is changed.
+  the file does not mention. No case is changed. **The uploaded rows are also saved** in table **`login_mis`** (migrations
+  `20261202100000_login_mis` + `20261202110000_login_mis_portal_columns`, model `LoginMis`, `lib/loginMis.js`, `POST /api/login-mis`; needs the database; Login PMSG page access):
+  one row per BP SC Number (every column of the MIS above as text, `logged_in` from Status, file name, uploaded by, first / last
+  upload, `upload_count`). Every later upload is checked against the saved rows: **New** (inserted), **Changed** (values differ:
+  updated, `upload_count` + 1; the tooltip shows the earlier values) or **Already saved** (same values: not written). The tab shows
+  these in a **Saved MIS** column and a summary line; if saving fails the check still shows. A BP SC repeated in one file keeps
+  its last row.
+  Below the upload result the tab always shows the **Saved MIS** table (`components/steps/SavedMisTable.js`): every saved row with
+  every MIS column, the matching case (customer, case ID) and its System Status, **server-side pagination** (100 / 500 / 1000 rows,
+  `GET /api/login-mis?list=1&page=&pageSize=&q=&group=all|in|out`, `listMis` in `lib/loginMis.js`), search over the MIS columns and
+  the customer, filters All / In the system / Not in the system, phone cards. It reads again after each upload. The portal's Status
+  is the stage of an application that already exists ("Installation (Pending)", "Subsidy Disbursal (Disbursed)" ...), so
+  `misLoggedIn` counts any status as logged in unless it clearly says not logged in / rejected / cancelled; `login_mis.logged_in`
+  follows the same rule.
 
 - **Short choice lists are tick boxes, long ones stay dropdowns.** The shared `components/Select.js` (`DropSelect`, used by every
   popup form) shows a field with 2 to 4 options as round **radio buttons** (one answer only; real checkboxes stay square) and keeps
