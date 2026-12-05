@@ -4,37 +4,30 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  ArrowRight,
   BadgeIndianRupee,
   CheckCircle2,
   Clock3,
   Flame,
   FolderKanban,
   Landmark,
+  MapPinned,
   RefreshCw,
   TriangleAlert,
   UsersRound,
   Wrench,
 } from "lucide-react";
 import { DateCell, Pill } from "@/components/ui";
-import { CASH_FLOW, CLOSURE_FLOW, FLOW, agreementFirst, INSTALL_FLOW, LOAN_FLOW, STAGE_LABEL, TAT_DAYS } from "@/lib/workflow";
-import { leadStageLabel } from "@/lib/leadConstants";
+import { STAGE_LABEL } from "@/lib/workflow";
+import { GROUP_STAGES } from "@/lib/dashboardSummary";
 import { STEPS } from "@/lib/steps";
 
 const GROUPS = [
-  { key: "process", label: "Core process", hint: "Documents → PMSG → survey → payment", stages: [...FLOW, "documentReceive", "nameCorrection", "ownerChange"], icon: FolderKanban, color: "bg-sky-500" },
-  { key: "loan", label: "Loan process", hint: "Bank file to dispatch", stages: LOAN_FLOW, icon: Landmark, color: "bg-indigo-500" },
-  { key: "cash", label: "Cash process", hint: "Payment collection and approval", stages: CASH_FLOW.filter((stage) => stage !== "cashReceipt"), icon: BadgeIndianRupee, color: "bg-amber-500" },
-  { key: "payment", label: "Payment gate", hint: "Cheque documents and signed receipt", stages: ["subsidyChequeReady", "cashReceipt"], icon: BadgeIndianRupee, color: "bg-orange-500" },
-  { key: "installation", label: "Installation", hint: "Installer to tariff check", stages: INSTALL_FLOW, icon: Wrench, color: "bg-violet-500" },
-  { key: "closure", label: "Closure", hint: "Warranty and final handover", stages: CLOSURE_FLOW, icon: CheckCircle2, color: "bg-emerald-500" },
-];
-
-const CORE_FLOW = [
-  { label: "Document Verification", note: "All documents proper", href: "/name-check" },
-  { label: "Login PMSG", note: "Login completed", href: "/login-pmsg" },
-  { label: "Survey List", note: "Site and contact captured", href: "/site-survey" },
-  { label: "Payment Work Start", note: "Cash or Loan selected", href: "/payment-work-start" },
+  { key: "process", label: "Core process", hint: "Documents → PMSG → survey → payment", stages: GROUP_STAGES.process, icon: FolderKanban, color: "bg-sky-500" },
+  { key: "loan", label: "Loan process", hint: "Bank file to dispatch", stages: GROUP_STAGES.loan, icon: Landmark, color: "bg-indigo-500" },
+  { key: "cash", label: "Cash process", hint: "Payment collection and approval", stages: GROUP_STAGES.cash, icon: BadgeIndianRupee, color: "bg-amber-500" },
+  { key: "payment", label: "Payment gate", hint: "Cheque documents and signed receipt", stages: GROUP_STAGES.payment, icon: BadgeIndianRupee, color: "bg-orange-500" },
+  { key: "installation", label: "Installation", hint: "Installer to tariff check", stages: GROUP_STAGES.installation, icon: Wrench, color: "bg-violet-500" },
+  { key: "closure", label: "Closure", hint: "Warranty and final handover", stages: GROUP_STAGES.closure, icon: CheckCircle2, color: "bg-emerald-500" },
 ];
 
 function fetchDashboardData() {
@@ -45,9 +38,7 @@ function fetchDashboardData() {
 }
 
 export default function DashboardPage() {
-  const [leads, setLeads] = useState([]);
-  const [cases, setCases] = useState([]);
-  const [caseActivity, setCaseActivity] = useState([]);
+  const [summary, setSummary] = useState(null); // counts + top priorities + recent activity, worked out by GET /api/dashboard
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -58,9 +49,7 @@ export default function DashboardPage() {
     fetchDashboardData()
       .then((data) => {
         if (!active) return;
-        setLeads(data.leads);
-        setCases(data.cases);
-        setCaseActivity(data.caseActivity);
+        setSummary(data);
         setAsOf(Date.now());
         setLoading(false);
       })
@@ -77,9 +66,7 @@ export default function DashboardPage() {
     setError("");
     try {
       const data = await fetchDashboardData();
-      setLeads(data.leads);
-      setCases(data.cases);
-      setCaseActivity(data.caseActivity);
+      setSummary(data);
       setAsOf(Date.now());
     } catch (loadError) {
       setError(loadError.message);
@@ -88,7 +75,7 @@ export default function DashboardPage() {
     }
   }
 
-  const dashboard = useMemo(() => summarize(leads, cases, caseActivity, asOf), [leads, cases, caseActivity, asOf]);
+  const dashboard = useMemo(() => dashboardView(summary), [summary]);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
@@ -112,10 +99,10 @@ export default function DashboardPage() {
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard loading={loading} icon={UsersRound} label="Open Leads" value={dashboard.openLeads.length} sub={`${dashboard.interestedLeads.length} interested · ${dashboard.dueLeads.length} follow-ups due`} accent="brand" href="/leads" />
-        <MetricCard loading={loading} icon={FolderKanban} label="Active Cases" value={dashboard.activeCases.length} sub={`${dashboard.activeLoanCases.length} loan · ${dashboard.activeCashCases.length} cash`} accent="blue" href="/name-check" />
-        <MetricCard loading={loading} icon={TriangleAlert} label="Needs Attention" value={dashboard.attentionCount} sub={`${dashboard.holdCases.length} on hold · ${dashboard.overdueCases.length} overdue`} accent="rose" href="#priority-queue" />
-        <MetricCard loading={loading} icon={CheckCircle2} label="Completed" value={dashboard.completedCases.length} sub={`${dashboard.conversionRate}% lead conversion`} accent="green" />
+        <MetricCard loading={loading} icon={UsersRound} label="Open Leads" value={dashboard.openLeads} sub={`${dashboard.interestedLeads} interested · ${dashboard.dueLeads} follow-ups due`} accent="brand" href="/leads" />
+        <MetricCard loading={loading} icon={FolderKanban} label="Active Cases" value={dashboard.activeCases} sub={`${dashboard.activeLoanCases} loan · ${dashboard.activeCashCases} cash`} accent="blue" href="/name-check" />
+        <MetricCard loading={loading} icon={TriangleAlert} label="Needs Attention" value={dashboard.attentionCount} sub={`${dashboard.holdCases} on hold · ${dashboard.overdueCases} overdue`} accent="rose" href="#priority-queue" />
+        <MetricCard loading={loading} icon={CheckCircle2} label="Completed" value={dashboard.completedCases} sub={`${dashboard.conversionRate}% lead conversion`} accent="green" />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[1.55fr_0.95fr]">
@@ -127,9 +114,8 @@ export default function DashboardPage() {
             </div>
             <Pill color="blue">{dashboard.totalLiveWork} live items</Pill>
           </div>
-          <CoreFlow />
           <div className="mt-6 space-y-5">
-            <PipelineRow icon={UsersRound} label="Lead qualification" hint="Open leads before confirmation" count={dashboard.openLeads.length} total={dashboard.totalLiveWork} color="bg-brand" href="/leads" />
+            <PipelineRow icon={UsersRound} label="Lead qualification" hint="Open leads before confirmation" count={dashboard.openLeads} total={dashboard.totalLiveWork} color="bg-brand" href="/leads" />
             {GROUPS.map((group) => (
               <PipelineRow key={group.key} icon={group.icon} label={group.label} hint={group.hint} count={dashboard.groupCounts[group.key]} total={dashboard.totalLiveWork} color={group.color} href={groupHref(group)} />
             ))}
@@ -149,39 +135,69 @@ export default function DashboardPage() {
           </div>
           <div className="divide-y divide-slate-100">
             {loading && Array.from({ length: 4 }).map((_, index) => <div key={index} className="px-6 py-4"><div className="skeleton h-10 w-full" /></div>)}
-            {!loading && dashboard.priorities.slice(0, 6).map((item) => <PriorityItem key={item.key} item={item} />)}
-            {!loading && dashboard.priorities.length === 0 && (
+            {!loading && dashboard.priorities.map((item) => <PriorityItem key={item.key} item={item} />)}
+            {!loading && dashboard.attentionCount === 0 && (
               <div className="flex flex-col items-center px-6 py-12 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={22} /></span><div className="mt-3 font-semibold text-slate-700">Nothing urgent</div><p className="mt-1 text-sm text-slate-400">No overdue work, holds or due follow-ups.</p></div>
             )}
           </div>
-          {dashboard.priorities.length > 6 && <div className="border-t border-slate-100 px-6 py-3 text-center text-xs font-medium text-slate-400">+{dashboard.priorities.length - 6} more attention items</div>}
+          {dashboard.attentionCount > 6 && <div className="border-t border-slate-100 px-6 py-3 text-center text-xs font-medium text-slate-400">+{dashboard.attentionCount - 6} more attention items</div>}
         </section>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[0.9fr_0.9fr_1.2fr]">
         <BreakdownCard title="Lead health" subtitle="Open lead status mix">
-          <DonutSummary total={dashboard.openLeads.length} centerLabel="open" segments={[
+          <DonutSummary total={dashboard.openLeads} centerLabel="open" segments={[
             { label: "Interested", value: dashboard.temperatureCounts.Interested, color: "#10b981" },
             { label: "Follow up Required", value: dashboard.temperatureCounts["Follow up Required"], color: "#f59e0b" },
             { label: "Not Interested", value: dashboard.temperatureCounts["Not Interested"], color: "#f43f5e" },
           ]} />
         </BreakdownCard>
         <BreakdownCard title="Payment mode" subtitle="Cases after payment decision">
-          <DonutSummary total={dashboard.loanCases.length + dashboard.cashCases.length} centerLabel="decided" segments={[
-            { label: "Loan", value: dashboard.loanCases.length, color: "#6366f1" },
-            { label: "Cash", value: dashboard.cashCases.length, color: "#2fa89a" },
+          <DonutSummary total={dashboard.loanCases + dashboard.cashCases} centerLabel="decided" segments={[
+            { label: "Loan", value: dashboard.loanCases, color: "#6366f1" },
+            { label: "Cash", value: dashboard.cashCases, color: "#2fa89a" },
           ]} />
         </BreakdownCard>
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <div className="flex items-start justify-between"><div><h2 className="font-bold text-slate-900">Delivery health</h2><p className="mt-1 text-sm text-slate-500">Progress and completion indicators.</p></div><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-dark"><Wrench size={18} /></span></div>
           <div className="mt-6 space-y-5">
-            <HealthBar label="Lead conversion" value={dashboard.convertedLeads.length} total={leads.length} color="bg-brand" />
-            <HealthBar label="Cases completed" value={dashboard.completedCases.length} total={cases.length} color="bg-emerald-500" />
-            <HealthBar label="Installation workload" value={dashboard.groupCounts.installation} total={dashboard.activeCases.length} color="bg-violet-500" />
+            <HealthBar label="Lead conversion" value={dashboard.convertedLeads} total={dashboard.totalLeads} color="bg-brand" />
+            <HealthBar label="Cases completed" value={dashboard.completedCases} total={dashboard.totalCases} color="bg-emerald-500" />
+            <HealthBar label="Installation workload" value={dashboard.groupCounts.installation} total={dashboard.activeCases} color="bg-violet-500" />
           </div>
           <div className="mt-6 rounded-xl bg-slate-50 p-4">
-            <div className="flex items-center justify-between text-sm"><span className="text-slate-500">Cases on hold</span><span className="font-bold text-slate-800">{dashboard.holdCases.length}</span></div>
-            <div className="mt-3 flex items-center justify-between text-sm"><span className="text-slate-500">Past planned date</span><span className="font-bold text-slate-800">{dashboard.overdueCases.length}</span></div>
+            <div className="flex items-center justify-between text-sm"><span className="text-slate-500">Cases on hold</span><span className="font-bold text-slate-800">{dashboard.holdCases}</span></div>
+            <div className="mt-3 flex items-center justify-between text-sm"><span className="text-slate-500">Past planned date</span><span className="font-bold text-slate-800">{dashboard.overdueCases}</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5"><div><h2 className="font-bold text-slate-900">Balance collection</h2><p className="mt-1 text-sm text-slate-500">Warranty stays blocked until the remaining balance is zero.</p></div><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><BadgeIndianRupee size={18} /></span></div>
+          <div className="grid grid-cols-2 gap-3 px-6 pt-5">
+            <MiniMetric label={`Pending balance · ${dashboard.balance.count} cases`} value={loading ? "..." : money(dashboard.balance.remaining)} />
+            <MiniMetric label="Cases with balance" value={dashboard.balance.count} />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="mt-3 w-full min-w-[420px] text-left text-[13px]">
+              <thead><tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-6 py-3">Case</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Received</th><th className="px-6 py-3 text-right">Remaining</th></tr></thead>
+              <tbody>
+                {!loading && dashboard.balance.rows.map((row) => (
+                  <tr key={row.id}><td className="border-t border-slate-100 px-6 py-3"><Link href="/balance-clearance" className="font-mono text-xs font-bold text-brand-dark hover:underline">{row.id}</Link><div className="font-medium text-slate-700">{row.customer}</div></td><td className="border-t border-slate-100 px-4 py-3 text-right text-slate-600">{money(row.total)}</td><td className="border-t border-slate-100 px-4 py-3 text-right font-medium text-emerald-700">{money(row.received)}</td><td className="border-t border-slate-100 px-6 py-3 text-right font-bold text-rose-600">{money(row.remaining)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            {!loading && dashboard.balance.rows.length === 0 && <div className="py-10 text-center text-sm text-slate-400">No pending balance</div>}
+          </div>
+          {dashboard.balance.count > dashboard.balance.rows.length && <div className="border-t border-slate-100 px-6 py-3 text-center text-xs font-medium text-slate-400">+{dashboard.balance.count - dashboard.balance.rows.length} more cases</div>}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div className="flex items-start justify-between"><div><h2 className="font-bold text-slate-900">State workload</h2><p className="mt-1 text-sm text-slate-500">Active cases by state.</p></div><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600"><MapPinned size={18} /></span></div>
+          <div className="mt-6 space-y-4">
+            {dashboard.stateCounts.map((row) => <HealthBar key={row.label} label={row.label} value={row.count} total={dashboard.activeCases} color="bg-brand" />)}
+            {!loading && dashboard.stateCounts.length === 0 && <div className="py-8 text-center text-sm text-slate-400">No active cases</div>}
           </div>
         </section>
       </div>
@@ -205,76 +221,25 @@ export default function DashboardPage() {
   );
 }
 
-function CoreFlow() {
-  return (
-    <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50/50 p-3">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-sky-700">Required core handoff</div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-        {CORE_FLOW.map((item, index) => (
-          <div key={item.href} className="contents">
-            <Link href={item.href} className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2.5 ring-1 ring-sky-100 transition hover:ring-sky-300">
-              <div className="text-xs font-semibold text-slate-700">{index + 1}. {item.label}</div>
-              <div className="mt-0.5 text-[11px] text-slate-400">{item.note}</div>
-            </Link>
-            {index < CORE_FLOW.length - 1 && (
-              <span className="flex items-center justify-center text-sky-400" aria-hidden="true">
-                <ArrowRight size={16} className="rotate-90 sm:rotate-0" />
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 text-xs text-sky-700">Survey List details continue with the case and are shown again at Dispatch.</div>
-    </div>
-  );
-}
-
-function summarize(leads, cases, recentCaseSteps, asOf) {
-  const now = asOf ?? Number.NEGATIVE_INFINITY;
-  const openLeads = leads.filter((lead) => lead.status === "open");
-  const convertedLeads = leads.filter((lead) => lead.status === "converted");
-  const activeCases = cases.filter((row) => row.stage !== "done");
-  const completedCases = cases.filter((row) => row.stage === "done");
-  const dueLeads = openLeads.filter((lead) => lead.nextFollowUp && new Date(lead.nextFollowUp).getTime() <= now);
-  const interestedLeads = openLeads.filter((lead) => lead.temperature === "Interested");
-  const holdCases = activeCases.filter((row) => row.steps?.[row.stage]?.status === "hold");
-  const overdueCases = activeCases.filter((row) => {
-    const planned = row.schedule?.[row.stage]?.plannedDate;
-    return TAT_DAYS[row.stage] > 0 && planned && new Date(planned).getTime() < now;
-  });
-  const paymentMode = (row) => row.steps?.paymentWorkStart?.cashOrLoan || row.preferredPaymentMode;
-  const loanCases = cases.filter((row) => paymentMode(row) === "Loan");
-  const cashCases = cases.filter((row) => paymentMode(row) === "Cash");
-  const activeLoanCases = activeCases.filter((row) => paymentMode(row) === "Loan");
-  const activeCashCases = activeCases.filter((row) => paymentMode(row) === "Cash");
-  const groupCounts = Object.fromEntries(GROUPS.map((group) => [group.key, activeCases.filter((row) => (row.stage === "agreementUpload" && agreementFirst(row) ? group.key === "process" : group.stages.includes(row.stage))).length]));
-  // A sent quotation returns the lead to Call Tracker, so "Quotation sent" counts by quotation status;
-  // leads still awaiting or revising a quotation stay under "Contacted".
-  const quotationSent = (lead) => lead.quotationStatus === "sent" && ["contacted", "quotation"].includes(lead.leadStage);
-  const leadStageCounts = {
-    new: openLeads.filter((lead) => lead.leadStage === "new").length,
-    contacted: openLeads.filter((lead) => ["contacted", "quotation"].includes(lead.leadStage) && !quotationSent(lead)).length,
-    quotation: openLeads.filter(quotationSent).length,
-    documentsReady: openLeads.filter((lead) => lead.leadStage === "documentsReady").length,
+// The server's answer, with every number present (zero until it arrives) and each row's link worked out.
+const EMPTY_COUNTS = {
+  openLeads: 0, convertedLeads: 0, activeCases: 0, completedCases: 0, dueLeads: 0, interestedLeads: 0, holdCases: 0, overdueCases: 0,
+  loanCases: 0, cashCases: 0, activeLoanCases: 0, activeCashCases: 0, totalLeads: 0, totalCases: 0, conversionRate: 0, totalLiveWork: 0, attentionCount: 0,
+  groupCounts: Object.fromEntries(GROUPS.map((group) => [group.key, 0])),
+  leadStageCounts: { new: 0, contacted: 0, quotation: 0, documentsReady: 0 },
+  temperatureCounts: { Interested: 0, "Follow up Required": 0, "Not Interested": 0 },
+};
+const EMPTY_BALANCE = { count: 0, remaining: 0, rows: [] };
+const rowHref = (item) => (item.stage ? stageHref(item.stage) : "/leads");
+function dashboardView(summary) {
+  const counts = summary?.counts ?? EMPTY_COUNTS;
+  return {
+    ...counts,
+    balance: summary?.balance ?? EMPTY_BALANCE,
+    stateCounts: summary?.stateCounts ?? [],
+    priorities: (summary?.priorities ?? []).map((item) => ({ ...item, href: rowHref(item) })),
+    recentActivity: (summary?.recentActivity ?? []).map((item) => ({ ...item, href: rowHref(item) })),
   };
-  const temperatureCounts = Object.fromEntries(["Interested", "Follow up Required", "Not Interested"].map((temperature) => [temperature, openLeads.filter((lead) => lead.temperature === temperature).length]));
-
-  // A reported issue sits at Document Verification; it is listed once, as an issue.
-  const hasOpenIssue = (row) => Boolean(row.issue?.open);
-  const priorities = [
-    ...dueLeads.map((lead) => ({ key: `lead-${lead.id}`, type: "Follow-up due", color: "rose", title: lead.customerName, meta: `${lead.id} · ${lead.mobile}`, time: lead.nextFollowUp, href: "/leads" })),
-    ...activeCases.filter(hasOpenIssue).map((row) => ({ key: `issue-${row.id}`, type: "Open issue", color: "rose", title: row.customerName, meta: `${row.id} · ${row.issue.type} · from ${row.issue.fromLabel}`, time: row.issue.reportedAt, href: stageHref("documentReceive") })),
-    ...holdCases.filter((row) => !hasOpenIssue(row)).map((row) => ({ key: `hold-${row.id}`, type: "On hold", color: "amber", title: row.customerName, meta: `${row.id} · ${STAGE_LABEL[row.stage]}`, time: row.steps?.[row.stage]?.submittedAt, href: stageHref(row.stage) })),
-    ...overdueCases.filter((row) => !hasOpenIssue(row) && !holdCases.some((hold) => hold.id === row.id)).map((row) => ({ key: `overdue-${row.id}`, type: "Past planned date", color: "red", title: row.customerName, meta: `${row.id} · ${STAGE_LABEL[row.stage]}`, time: row.schedule?.[row.stage]?.plannedDate, href: stageHref(row.stage) })),
-  ].sort((a, b) => new Date(a.time || 0) - new Date(b.time || 0));
-
-  const leadActivity = leads.map((lead) => ({ key: `lead-${lead.id}-${lead.updatedAt}`, title: lead.status === "converted" ? "Lead converted to case" : lead.status === "lost" ? "Lead marked lost" : "Lead updated", detail: lead.status === "open" ? leadStageLabel(lead) : lead.status, customer: lead.customerName, reference: lead.id, owner: lead.updatedBy || lead.createdBy, time: lead.updatedAt || lead.timestamp, href: "/leads" }));
-  const caseActivity = recentCaseSteps.map((entry) => ({ key: `${entry.caseId}-${entry.step}-${entry.at}`, title: `${STAGE_LABEL[entry.step] ?? entry.step} completed`, detail: entry.status === "hold" ? "Saved on hold" : "Moved to next stage", customer: entry.customerName, reference: entry.caseId, owner: entry.by, time: entry.at, href: stageHref(entry.step) }));
-  const recentActivity = [...leadActivity, ...caseActivity].filter((item) => item.time).sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 8);
-  const conversionRate = leads.length ? Math.round((convertedLeads.length / leads.length) * 100) : 0;
-  const totalLiveWork = openLeads.length + activeCases.length;
-
-  return { openLeads, convertedLeads, activeCases, completedCases, dueLeads, interestedLeads, holdCases, overdueCases, loanCases, cashCases, activeLoanCases, activeCashCases, groupCounts, leadStageCounts, temperatureCounts, priorities, recentActivity, conversionRate, totalLiveWork, attentionCount: priorities.length };
 }
 
 function MetricCard({ loading, icon: Icon, label, value, sub, accent, href }) {
@@ -305,4 +270,5 @@ function HealthBar({ label, value, total, color }) { const percentage = total ? 
 
 function stageHref(stage) { const step = STEPS.find((item) => item.slug !== "leads" && item.title === STAGE_LABEL[stage]); return step ? `/${step.slug}` : "/dashboard"; }
 function groupHref(group) { return stageHref(group.stages[0]); }
+function money(value) { return `₹${Number(value || 0).toLocaleString("en-IN")}`; }
 function formatDateTime(value) { return new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }

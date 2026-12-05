@@ -1,4 +1,5 @@
 "use client";
+import "@/lib/authFetch"; // refreshes the 15-minute access token behind the scenes (see lib/authFetch.js)
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";

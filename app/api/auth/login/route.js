@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { COOKIE_NAME, SESSION_SECONDS, createSession, sessionCookieOptions } from "@/lib/auth";
 import { readUsers, verifyPassword, publicUser } from "@/lib/users";
+import { issueRefreshToken, requestMeta } from "@/lib/refreshTokens";
+import { setAuthCookies } from "@/lib/authCookies";
 
 export async function POST(request) {
   const { username, password } = await request.json().catch(() => ({}));
@@ -13,7 +14,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "The server could not reach the database. Check APP_DATABASE_URL in the environment variables." }, { status: 503 });
   }
   const user = users.find(
-    (u) => u.active && u.username.toLowerCase() === String(username ?? "").trim().toLowerCase()
+    (u) => u.active && u.username === String(username ?? "").trim()
   );
   const ok = user && verifyPassword(String(password ?? ""), user.passwordHash);
   if (!ok) {
@@ -21,7 +22,12 @@ export async function POST(request) {
     await new Promise((r) => setTimeout(r, 400));
     return NextResponse.json({ error: "Invalid username or password" }, { status: 401 });
   }
-  const res = NextResponse.json(publicUser(user));
-  res.cookies.set(COOKIE_NAME, await createSession(user), sessionCookieOptions(request, { maxAge: SESSION_SECONDS }));
-  return res;
+  let refresh;
+  try {
+    refresh = await issueRefreshToken(user.id, requestMeta(request));
+  } catch (error) {
+    console.error("Login: could not create the refresh token", error);
+    return NextResponse.json({ error: "Could not start the session. Check the refresh_tokens table (run the 20261204100000_refresh_tokens migration) and REFRESH_TOKEN_SECRET." }, { status: 503 });
+  }
+  return setAuthCookies(NextResponse.json(publicUser(user)), request, user, refresh.token);
 }

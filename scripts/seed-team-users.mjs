@@ -1,4 +1,4 @@
-// Creates one login per responsible person from /process-reference.
+// Creates one login per responsible person.
 // Run:  node --env-file=.env scripts/seed-team-users.mjs
 // Safe to re-run: existing usernames are skipped. Works with the database (DATABASE_URL) or data/users.json.
 import { scryptSync, randomBytes } from "crypto";

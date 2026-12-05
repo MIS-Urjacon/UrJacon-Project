@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCase, saveCase } from "@/lib/store";
+import { readTatConfig } from "@/lib/tatConfig";
 import { ALL_STEPS, STAGE_LABEL, newSchedule } from "@/lib/workflow";
 import { ISSUE_TYPES, issueFilePattern } from "@/lib/issues";
 import { getSession } from "@/lib/session";
@@ -52,7 +53,7 @@ export async function POST(request, { params }) {
   row.issues = [...(row.issues ?? []), issue];
   row.stage = "documentReceive";
   if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
-  row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now) };
+  row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, await readTatConfig()) };
   await saveCase(row);
   if (useDb) await linkCaseIssue(row, issue, me);
   return NextResponse.json(row);

@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { canAssign } from "@/lib/assign";
-import { readAssignments, readMineAssignments, markAssignmentsSeen } from "@/lib/assignments";
-import { readLeads } from "@/lib/leads";
-import { readCases } from "@/lib/store";
-import { readAssigneeDefaults } from "@/lib/defaultAssignees";
+import { readVisibleAssignments, readMineAssignments, markAssignmentsSeen } from "@/lib/assignments";
 import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
 
 const FILTER_FIELDS = {
@@ -20,41 +16,19 @@ export async function GET(request) {
   if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const mine = new URL(request.url).searchParams.get("mine") === "1";
   if (mine) return NextResponse.json(await readMineAssignments(me.id));
-  const { rows, available } = await readAssignments();
-  const forMe = rows.filter((row) => row.assignedToId === me.id && row.action === "assigned");
-  const unseen = forMe.filter((row) => !row.seenAt).length;
-
-  const visible = canAssign(me) ? rows : forMe;
-  // Active = the work still carries this very assignment; once it moved on (or was reassigned) it is closed.
-  const [leads, cases] = await Promise.all([readLeads(), readCases()]);
-  const records = new Map([...leads, ...cases].map((record) => [record.id, record]));
-  // A permanent (Settings) assignment is active while the person is still a default assignee of that page
-  // and no newer permanent row for the same person and page replaced it.
-  const defaults = await readAssigneeDefaults();
-  const latest = new Map();
-  for (const row of rows) if (row.kind === "permanent" && !latest.has(`${row.page}|${row.assignedToId}`)) latest.set(`${row.page}|${row.assignedToId}`, row.id);
-  const withStatus = visible.map((row) => {
-    if (row.action === "removed") return { ...row, status: "Removed" };
-    if (row.kind === "permanent") {
-      const current = latest.get(`${row.page}|${row.assignedToId}`) === row.id && (defaults[row.page] ?? []).includes(row.assignedToId);
-      return { ...row, status: current ? "Active" : "Closed" };
-    }
-    const record = records.get(row.recordId);
-    const stamp = row.page === "site-survey" ? record?.surveyAssignedAt : record?.assignedAt;
-    return { ...row, status: stamp && stamp === row.assignedAt ? "Active" : "Closed" };
-  });
+  const { available, unseen, all, rows } = await readVisibleAssignments(me);
   const query = readTableQuery(request);
-  if (query.params.get("paginate") !== "1") return NextResponse.json({ available, unseen, all: canAssign(me), rows: withStatus });
+  if (query.params.get("paginate") !== "1") return NextResponse.json({ available, unseen, all, rows });
   const tab = query.params.get("tab") || "active";
-  const active = withStatus.filter((row) => row.status === "Active");
-  const history = withStatus.filter((row) => row.status !== "Active");
+  const active = rows.filter((row) => row.status === "Active");
+  const history = rows.filter((row) => row.status !== "Active");
   const scoped = tab === "history" ? history : active;
   const filtered = applyTableQuery(scoped, query.params, query.query, FILTER_FIELDS);
   return NextResponse.json(paginatedTable(filtered, {
     ...query,
     counts: { active: active.length, history: history.length },
     filterFields: FILTER_FIELDS,
-    extra: { available, unseen, all: canAssign(me) },
+    extra: { available, unseen, all },
   }));
 }
 

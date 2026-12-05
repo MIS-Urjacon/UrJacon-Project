@@ -68,9 +68,8 @@ not hard-code the next step. The current sequence is:
 
 Site Survey is deliberately before Payment Work Start, and its material/report
 data is carried forward to Dispatch. The payment, dispatch, installation,
-inspection and closure gates follow the design reference business rules. The
-complete rule/hold/role/document glossary is visible in the app at
-`/process-reference`; live operational summaries are at `/reports`.
+inspection and closure gates follow the design reference business rules. (The Process Reference and Reports pages were removed
+from the system; the rules stay in this guide and in `lib/workflow.js`.)
 
 ### Latest flow decisions (override older text below where they differ)
 
@@ -485,22 +484,24 @@ not move and Document Receive is not involved (Report Issue / Login Hold / JE / 
 - `POST /api/assign` stores `assignedTo` (user id), `assignedToName`, `assignedBy`,
   `assignedAt` on the lead / case (`extra` jsonb, no new column). `GET /api/assignees`
   lists employees (admin / management only).
-- **Automatic assignment**: work with no explicit assignee belongs to every employee who has
-  access to the page it is on (role pages / custom Page access), so all of them see it and the
-  "Assigned To" column shows them as "Auto · page access".
+- **Authorization rule (owner decision, 2026-12-04): admin has full authority; a user sees only the pages given to them
+  (role / Settings > Users > Page access) and, on those pages, only the work assigned to them.** Work with no explicit or
+  default assignee is seen by admin / management only (the "Assigned To" column shows —) until someone assigns it. Exception: a lead
+  a user just added stays visible to its creator while it is still on the Leads page. (The old "every employee with page
+  access sees unassigned work / Auto · page access" rule was removed.) Management keeps its full visibility and assign right.
 - **Default assignees** (Settings > Assignees, admin only): each page can have default employees
   (`lib/defaultAssignees.js`, `/api/assignee-defaults`, stored in `urjacon_masters` as type
   `assignee:<page slug>`, no new table). Work with no explicit assignee that is on such a page belongs
   to them however it got there (new, next step, or back from an issue); only they, admin and management
-  see it. No default = the automatic rule. Changing the tab applies at once. Inactive users are ignored.
+  see it. No default = nobody but admin / management sees it. Changing the tab applies at once. Inactive users are ignored.
 - **Explicit assignment**: admin / management can tick **one or several** employees in the
   Assign dialog (`assignedToIds`). Only those employees, admin and management see the work.
-  Ticking nobody returns to automatic. When the work moves to its next step (step submit,
+  Ticking nobody returns to the page's default assignees. When the work moves to its next step (step submit,
   Report Issue, lead stage change, quotation send / revise) the explicit assignment is cleared
-  and the automatic rule applies again. A converted lead's case starts automatic.
+  and the page's default assignees apply again. A converted lead's case starts unassigned.
 - **Visibility** (`lib/assign.js`: `canAssign`, `canSee`, `withAssignees`): admin and management
-  see everything. Enforced in `GET /api/cases`, `GET /api/leads` (so Dashboard and Reports
-  follow) and in the step submit, issue and lead write routes.
+  see everything. Enforced in `GET /api/cases`, `GET /api/leads` (so the Dashboard
+  follows) and in the step submit, issue and lead write routes.
 
 - **Assignment log + message.** Every assign (and every take-back) is logged in table `urjacon_assignments`
   (`supabase/add_assignments.sql`, also in `schema.sql`; dev without Supabase uses `data/assignments.json`): one row per
@@ -513,7 +514,7 @@ not move and Document Receive is not involved (Report Issue / Login Hold / JE / 
   future, until the admin changes it. Saving it logs who got the page (and who lost it) with the assign date and sends the
   bell message. The assign date is simply the day it is assigned (set by the server, no date input in the dialogs). The Assign Work page shows the Type of every row.
 
-- **Assign Work page** (`/assign-work`, common page like Reports): Active / History tabs with Assign Date, Assigned At,
+- **Assign Work page** (`/assign-work`, common page like the Dashboard): Active / History tabs with Assign Date, Assigned At,
   customer, BP SC number, page, assigned to / by, Read status and Active / Closed / Removed. Admin and management see
   all; everyone else sees only the work assigned to them. Active = the record still carries that assignment.
 
@@ -532,9 +533,29 @@ Every step page shows these three, per case, for **that step**:
 - TAT lives in `TAT_DAYS` in `lib/workflow.js`. All are `0` for now, so Planned
   Date equals Timestamp. When a TAT is decided, change the number there. It only
   affects cases that arrive at the step afterwards.
+- **TAT is set in Settings > TAT (admin)** as rules: **Add TAT rule** opens a popup (System name, Page / section, TAT type,
+  Start from = previous stage completed, TAT value, live preview); each rule has Edit and Remove (Remove = no TAT).
+  `TAT_DAYS` is only the default for a page with no rule. The engine is `lib/tat.js` (`plannedDateFor`);
+  `newSchedule(step, timestamp, tat)` takes the config from `readTatConfig()` (`lib/tatConfig.js`, `GET/PUT /api/tat`).
+  Three types (minutes were removed): **TAT in Days** (calendar days), **TAT in Hours (timestamp inside the working hours)**
+  and **TAT in Hours (timestamp outside the working hours)**. Hours count working time only, so under both hours types a
+  case that arrives at night or on a Sunday starts at the next opening. Working hours (default 09:00-18:00 India time,
+  Sunday off) are set on the same tab. Value 0 = no TAT (Planned Date = Timestamp, no overdue alert, `hasTat`). A rule applies
+  to cases that reach the page afterwards (submit, Report Issue, convert). Storage: `steps.tat_unit` / `tat_mode` /
+  `tat_value` + table `working_hours` (migrations `20261205100000_tat_settings` and `20261205110000_tat_steps_write_access`, which lets the
+  runtime login UPDATE only those three `steps` columns; both applied). Dev without a database:
+  `data/tat-config.json`. The legacy repair in `lib/store.js` still uses the defaults. Issues & Problems keeps its own
+  fixed 8 / 40 working hours.
 - Stored per case in `schedule[stepKey] = { timestamp, plannedDate, actualDate }`.
 - Planned vs Actual difference (delay) is computed from these two fields.
-- **Actual Date column is shown in the History tab only**, never in Pending.
+- **Planned Date is in both tabs; Actual Date and Delay are in the History tab only** (owner decision, 2026-12-05: a pending
+  case has no actual date, so Pending shows neither). `lib/tatTiming.js` (`scheduleTiming`, `formatDelay`, hook `lib/useTat.js`): a waiting case's Planned Date is
+  worked out live from its Timestamp and the page's current TAT rule; a finished page keeps the Planned Date saved then.
+  **Delay** (History) = Actual Date minus Planned Date: red
+  "Delayed 3h 5m", blue "Early 1h 20m", green "On time" (within a minute), muted "No TAT" when the page has no rule. A page
+  finished before its rule existed is compared with the current rule applied to its Timestamp. Hours rules count only
+  working time, days rules calendar time. The Dashboard's
+  overdue alert uses the same live Planned Date.
 
 ## 5. Table rules (every step page)
 
@@ -543,7 +564,7 @@ Built by the shared `components/StepPage.js`. Do not hand-roll a step table.
 - **Pending tab** columns: **Action**, **Customer**, **Case ID**, **Timestamp**, the page's columns,
   **Assigned To**, **Assignment**, **Planned Date**, **Status**.
 - **History tab** columns: **Customer**, **Case ID**, **Timestamp**, the page's columns, **this step's own
-  submitted data**, **Assigned To**, **Assignment**, **Planned Date**, **Actual Date**, **Status**. History has
+  submitted data**, **Assigned To**, **Assignment**, **Planned Date**, **Actual Date**, **Delay**, **Status**. History has
   **no Action column** and no popup.
 - Action (the **Update** button, quiet outline) exists only in Pending. It is the first column.
   Action and Customer are pinned on the left and the header row is pinned on top: the table
@@ -616,11 +637,13 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
 
 ## 6b. Dashboard
 
-- `/dashboard` is the default route after sign-in and appears above the numbered
+- `/dashboard` is the default route after sign-in (`/` is redirected to it by `redirects()` in `next.config.mjs`; there is no
+  `app/page.js`, because `redirect()` there threw NEXT_REDIRECT during prerender and the dev server logged an "instant" error) and appears above the numbered
   workflow in the sidebar. Leads remain workflow item 01.
 - KPI cards show Open Leads, Active Cases, Needs Attention and Completed Cases.
 - Operational pipeline groups live work into Lead Qualification, Core Process,
   Loan, Cash, Installation and Closure using each record's current stage.
+- **Balance collection** (pending balance total + the 6 largest cases, from Balance Clearance) and **State workload** (active cases by state) sit above Recent activity; both come from `GET /api/dashboard` (`balance`, `stateCounts`). The Operational pipeline has no "Required core handoff" strip.
 - Priority Queue combines due lead follow-ups, cases saved on hold and cases
   past their planned date. A case is considered overdue only when that step has
   a non-zero configured TAT; the current placeholder `TAT_DAYS = 0` does not
@@ -630,10 +653,13 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
   installation workload, holds and overdue work.
 - Recent Activity is derived from lead `updatedAt` and case step `submittedAt`;
   links open the relevant operational page.
-- Refresh reloads `GET /api/dashboard`: a slim slice of every visible lead and case (`lib/dashboardData.js`; from the
-  database by `queryDashboard` in `lib/pipelineQueries.js`, from the JSON files in dev), not the full `/api/leads` and
-  `/api/cases` records (those were ~4.7 MB and slow). Same visibility rules as the pages; the numbers are still counted in
-  the page (`summarize`). No separate dashboard storage or manually maintained numbers exist.
+- Refresh reloads `GET /api/dashboard`, which now returns only the **counts** (`lib/dashboardSummary.js`, `summarizeDashboard`:
+  open leads, active / completed cases, hold, overdue, loan / cash, pipeline groups, lead stages, lead temperature, conversion),
+  the top 6 Priority queue rows (with the total in `attentionCount`) and the 8 Recent activity rows: about 3 KB, was about 317 KB
+  (one record per lead and case). The slice each count is made from (`lib/dashboardData.js`; from the database by `queryDashboard`
+  in `lib/pipelineQueries.js`, from the JSON files in dev) stays on the server. Same visibility rules as the pages; rows carry
+  `stage` and the page turns it into a link. `app/dashboard/page.js` only shows the numbers. No separate dashboard storage or
+  manually maintained numbers exist.
 - DB connections: the Supabase session pooler allows ~15 connections for the whole project. `lib/pg.js` keeps `max` 3 per
   Vercel instance (5 locally, `DB_POOL_MAX` overrides) and `idle_timeout` 10 s. `EMAXCONNSESSION` in a log means every
   slot is taken (dev server + test servers + Vercel instances): stop extra servers or raise the pool size in Supabase >
@@ -644,23 +670,46 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
 - **Sign in** is `/login` (no sidebar). Dummy account: username `admin`, password
   `admin123` (seeded into `data/users.json` on first run, stored as a salted
   scrypt hash). Change it for anything real.
-- Session = signed HttpOnly cookie `urjacon_session` (7 days), `lib/auth.js`. Set
-  `AUTH_SECRET` in the environment; the built-in default is for dummy use only.
-- **`proxy.js`** (Next 16 name for middleware) sends every page to `/login` and
-  returns 401 for every API call without a valid cookie. Only `/login` and
-  `/api/auth/login` are public. `/settings` is admin-only. Route handlers
+- **Login tokens: access token + refresh token** (`lib/auth.js`, `lib/refreshTokens.js`, `lib/authCookies.js`, `lib/authFetch.js`).
+  - **Access token** = signed HttpOnly cookie `urjacon_session`, life **`ACCESS_TOKEN_TTL_MINUTES` (15)**. `proxy.js` and
+    the routes read who the user is from it. Signed with `ACCESS_TOKEN_SECRET` (`AUTH_SECRET` is the older name and is
+    only read when it is empty).
+  - **Refresh token** = random 256-bit value in the HttpOnly cookie `urjacon_refresh` (sent only to `/api/auth`), life
+    **`REFRESH_TOKEN_TTL_DAYS` (7)**. The database (table **`refresh_tokens`**, migration `20261204100000_refresh_tokens`,
+    model `RefreshToken`) keeps only its HMAC, keyed with `REFRESH_TOKEN_SECRET`. Every refresh **rotates** it (old row
+    `rotated_at`; a 30 s grace covers two tabs). Using a rotated token after the grace = copied token: all tokens of that
+    user are revoked. Logout, a password change, and the admin deactivating / deleting / changing the password of a user
+    revoke the tokens (`revoked_at`), so the session really ends. Local dev without a database uses `data/refreshTokens.json`.
+  - **How it runs**: `POST /api/auth/login` sets both cookies. When the access token is missing / expired,
+    `proxy.js` sends a **page** through `GET /api/auth/refresh?next=<page>` (new tokens, back to the page, or `/login`) and
+    answers an **API call** with 401 `{ code: "token_expired" }`; `lib/authFetch.js` (installed by `components/Shell.js`)
+    then calls `POST /api/auth/refresh` once and repeats the call, so the person never notices. `/api/auth/login`,
+    `/refresh` and `/logout` are public in `proxy.js`; `/api/auth/me` only re-issues the access token (same expiry) when
+    the role or page access changed.
+  - **Values live in `.env`** (never in code; same names in Vercel > Environment Variables; see `.env.example`):
+    `ACCESS_TOKEN_SECRET`, `ACCESS_TOKEN_TTL_MINUTES`, `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_TTL_DAYS`. Generate a secret with
+    `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. In production the app refuses to sign
+    or read tokens when a secret is missing; only local dev falls back to a dummy secret.
+- **Change password** lives only in **Settings > Users > Edit user** (admin only; there is no key icon in the top bar and
+  no "current password", because a user who forgot it could never give it). The popup's *Change password* panel (New +
+  Confirm) calls `POST /api/users/[id]/password` `{ password }`. Rule (`lib/passwordPolicy.js`): at least 8 characters, a
+  letter and a number, not containing the username. The hash is saved and every session of that user ends (refresh tokens
+  revoked). When the admin changes their own password, other devices are signed out but this browser gets a fresh token pair.
+- **`proxy.js`** (Next 16 name for middleware) sends every page to refresh / `/login` and
+  returns 401 for every API call without a valid access token. Only `/login`, `/api/auth/login`, `/api/auth/refresh` and
+  `/api/auth/logout` are public. `/settings` is admin-only. Route handlers
   re-check the user from the file (`lib/session.js`: `getSession`,
   `requireAdmin`), so a deactivated or deleted user loses access immediately.
 - **Roles and page access** (`lib/access.js`): `admin` (all pages + Settings), `user`
-  (all process pages, no Settings: the old behaviour) and one role per team from the
-  Process Reference "Who handles what" list: `management` (all pages), `marketing`, `crm`,
+  (all process pages, no Settings: the old behaviour) and one role per team:
+  `management` (all pages), `marketing`, `crm`,
   `processing`, `login`, `documentation`, `banking`, `accounts`, `dispatch`, `service`,
-  `discom` (own pages only; Dashboard, Reports, Process Reference, Assign Work and Issues & Problems are common).
+  `discom` (own pages only; Dashboard, Assign Work and Issues & Problems are common).
   **Custom page access**: Settings > Users > Page access shows every page as a checkbox,
   pre-ticked from the role; the admin can tick/untick to give one user more or less than
   the role. Stored in `urjacon_users.pages` (jsonb, NULL = follow the role; run
   `supabase/add_user_pages.sql` once on an existing database). `canAccessPage(user, slug)`
-  takes `{ role, pages }`. `/api/auth/me` re-issues the cookie so changes reach `proxy.js`.
+  takes `{ role, pages }`. `/api/auth/me` re-issues the access token (same expiry) when the role / pages changed, so changes reach `proxy.js`.
   Enforced in `proxy.js` (pages), the Sidebar (menu), `/api/cases/[id]/submit` (step) and
   the lead write APIs (`requireLeadWriter`). To change who sees what, edit `TEAMS` there.
   Team logins are created by `node --env-file=.env scripts/seed-team-users.mjs`
@@ -670,6 +719,8 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
   remain.
 - **Settings** (`/settings`, admin only):
   - _User Management_: add, edit (name, role, password, active) and delete users.
+    Passwords are stored hashed, so nobody can read them. A user who forgot theirs gets a new one through *Change password*
+    in this popup (no temporary-password feature, owner decision 2026-12-04). The Password field exists only when adding a user.
   - _System Masters_: lists of values: Branch, Dealer, Liaisoning, Product Code,
     Bank, Responsible Person, Installer (`lib/masterTypes.js`, stored in
     `data/masters.json`). Branch, Dealer, Liaisoning and Product Code feed the
@@ -816,7 +867,10 @@ No other file should need to change. If it does, the structure is wrong.
 | POST                      | `/api/cases`                          | Disabled: returns an error directing the user to confirm a lead      |
 | PUT / DELETE              | `/api/cases/[id]`                     | Edit / delete a case (no UI uses these right now)                    |
 | POST                      | `/api/cases/[id]/submit`              | Submit a step: `{ step, data }`. 409 if the case is not at that step |
-| POST                      | `/api/auth/login`, `/api/auth/logout` | Sign in / out (login is public)                                      |
+| POST                      | `/api/auth/login`                     | Sign in: sets the access + refresh cookies (public)                  |
+| POST / GET                | `/api/auth/refresh`                   | New access + refresh token from the refresh cookie (public)          |
+| POST                      | `/api/auth/logout`                    | Revoke the refresh token, clear both cookies (public)                |
+| POST                      | `/api/users/[id]/password`            | Admin: set a user's password (no current password); user signed out |
 | GET                       | `/api/auth/me`                        | Signed-in user (401 if the session ended)                            |
 | GET / POST / PUT / DELETE | `/api/users`, `/api/users/[id]`       | User management (admin only)                                         |
 | GET                       | `/api/masters`                        | All masters (any signed-in user)                                     |

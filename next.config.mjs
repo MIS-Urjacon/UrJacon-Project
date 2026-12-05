@@ -5,6 +5,11 @@ const nextConfig = {
   // dev assets (JS chunks, HMR) for any host not listed here, so the page loads but React never starts (login seems stuck).
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   cacheComponents: true,
+  // The home page is the dashboard. A config redirect, not redirect() in app/page.js: that throws NEXT_REDIRECT while the
+  // route is prerendered and the dev server logged "Could not validate `instant`" for "/" (same result for the user).
+  async redirects() {
+    return [{ source: "/", destination: "/dashboard", permanent: false }];
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

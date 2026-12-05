@@ -43,8 +43,9 @@ model User {
   passwordHash String   @map("password_hash") // salted scrypt, never plain text
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  defaultPages PageDefaultAssignee[]
-  assignments  Assignment[]
+  defaultPages  PageDefaultAssignee[]
+  assignments   Assignment[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
 }
@@ -94,7 +95,10 @@ model Step {
   label     String
   groupName String  @map("group_name") // sidebar group
   sortOrder Int     @map("sort_order")
-  tatDays   Decimal @default(0) @map("tat_days") @db.Decimal(6, 2) // planned_date = timestamp + tat_days
+  tatDays   Decimal @default(0) @map("tat_days") @db.Decimal(6, 2) // old; the app reads tat_unit + tat_value
+  tatUnit   String  @default("days") @map("tat_unit") // days | hours (Settings > TAT)
+  tatMode   String  @default("inside") @map("tat_mode") // hours only: timestamp inside | outside the working hours
+  tatValue  Decimal @default(0) @map("tat_value") @db.Decimal(8, 2) // planned_date = timestamp + tat_value tat_unit
   canHold   Boolean @default(false) @map("can_hold") // only these pages may save a hold
 
   caseSteps CaseStep[]
@@ -483,6 +487,25 @@ model IssueTracker {
   @@index([caseId])
   @@index([resolvedAt, reportedAt(sort: Desc)], map: "issue_tracker_open_idx")
   @@map("issue_tracker")
+}
+
+// Login refresh tokens (7 days, rotated on every refresh). Only the keyed hash of the token is stored.
+model RefreshToken {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique @map("token_hash")
+  userId     String    @map("user_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  rotatedAt  DateTime? @map("rotated_at") @db.Timestamptz(3) // replaced by a new token
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3) // logout / password change / deactivated
+  userAgent  String    @default("") @map("user_agent")
+  ip         String    @default("")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 // Login PMSG > Upload MIS: one row per BP SC Number of every uploaded MIS file (later uploads update it).
@@ -1042,4 +1065,14 @@ model SuggestionData {
 
   @@index([bpScNumber(ops: raw("text_pattern_ops"))], map: "suggestion_data_bp_prefix_idx")
   @@map("suggestion_data")
+}
+
+// Settings > TAT: the working-hours clock for hours / minutes TAT (one row, id = 1). Minutes after midnight, India time.
+model WorkingHours {
+  id          Int     @id @default(1)
+  openMinute  Int     @default(540) @map("open_minute")
+  closeMinute Int     @default(1080) @map("close_minute")
+  sundayOff   Boolean @default(true) @map("sunday_off")
+
+  @@map("working_hours")
 }

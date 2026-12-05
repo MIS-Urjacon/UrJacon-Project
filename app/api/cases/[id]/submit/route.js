@@ -8,6 +8,7 @@ import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { documentIssueReturnStep } from "@/lib/issues";
 import { useDb } from "@/lib/pg";
+import { readTatConfig } from "@/lib/tatConfig";
 import { linkCaseIssue, resolveLinkedCaseIssue } from "@/lib/issueTracker";
 
 // Submit one pipeline step for a case. On success the case moves to the next
@@ -40,6 +41,7 @@ export async function POST(request, { params }) {
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
 
   const now = new Date().toISOString();
+  const tat = await readTatConfig(); // Settings > TAT
   let resolvedIssue = null; // a case issue fixed by this submit
   let openedIssue = null; // a case issue opened by this submit (Login Hold, JE reject, Portal revert)
   // Document Receive sets the case price (price list, subsidy, system) that every later step reads.
@@ -67,7 +69,7 @@ export async function POST(request, { params }) {
     },
   };
   if (!result.hold && parallelSurvey) {
-    row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now)), actualDate: now } };
+    row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now, tat)), actualDate: now } };
   } else if (!result.hold) {
     // Actual Date for this step; Timestamp + Planned Date for the next one.
     let next = nextStage(step, row);
@@ -84,10 +86,10 @@ export async function POST(request, { params }) {
     row.schedule = { ...row.schedule, [step]: { ...row.schedule?.[step], actualDate: now } };
     row.stage = next;
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT); // next step: back to automatic
-    if (next in TAT_DAYS) row.schedule[next] = newSchedule(next, now);
+    if (next in TAT_DAYS) row.schedule[next] = newSchedule(next, now, tat);
     // Login done also opens Site Survey (parallel to Payment Work Start).
     if (((step === "login" && !agreementFirst(row)) || (step === "agreementUpload" && agreementFirst(row))) && row.steps.siteSurvey?.status !== "done") {
-      row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now);
+      row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now, tat);
     }
   }
   // Login Hold: the case goes back to Document Receive (like a reported issue) and returns to Login PMSG
@@ -110,7 +112,7 @@ export async function POST(request, { params }) {
     row.issues = [...(row.issues ?? []), issue];
     row.stage = "documentReceive";
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
-    row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now) };
+    row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
   // A rejected JE inspection or reverted portal approval goes back to Document Receive.
   const RETURN_ISSUE = {
@@ -134,7 +136,7 @@ export async function POST(request, { params }) {
     row.issues = [...(row.issues ?? []), issue];
     row.stage = "documentReceive";
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
-    row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now) };
+    row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
   await saveCase(row);
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);

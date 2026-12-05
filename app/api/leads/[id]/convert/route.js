@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readCases, saveCase } from "@/lib/store";
+import { readTatConfig } from "@/lib/tatConfig";
 import { buildCaseRecord } from "@/lib/caseRecord";
 import { getLead, saveLead } from "@/lib/leads";
 import { requireLeadWriter } from "@/lib/session";
@@ -14,6 +15,7 @@ export async function POST(_request, { params }) {
   const { id } = await params;
   const defaults = await readAssigneeDefaults();
   const updatedBy = guard.user.name ?? "Unknown";
+  const tat = await readTatConfig(); // Settings > TAT
   const prepare = (lead, cases) => {
     if (!lead || !canSee(guard.user, lead, defaults)) return { error: "Lead not found", status: 404 };
     if (lead.status === "converted") return { error: "This lead is already converted", status: 409 };
@@ -23,7 +25,7 @@ export async function POST(_request, { params }) {
     if (lead.source === "Agent" && !(Number(lead.commission) > 0)) {
       return { error: "Agent Commission is required for an agent case", status: 400 };
     }
-    return { ...buildCaseRecord(cases, lead, { leadId: lead.id }), updatedBy };
+    return { ...buildCaseRecord(cases, lead, { leadId: lead.id, tat }), updatedBy };
   };
   let result;
   if (useDb) {

@@ -2,13 +2,18 @@ import { NextResponse } from "next/server";
 import { COOKIE_NAME, readSession } from "@/lib/auth";
 import { canAccessPage, slugOf } from "@/lib/access";
 
-// First line of defence: everything except the login page and login API needs a
-// valid session cookie. Route handlers re-check the user where it matters
-// (see lib/session.js). Settings is admin-only.
-const PUBLIC = ["/login", "/api/auth/login"];
+// First line of defence: everything except the login page and the auth endpoints needs a valid ACCESS token
+// (short life, 15 minutes by default). Route handlers re-check the user where it matters (see lib/session.js).
+// Settings is admin-only.
+//
+// When the access token is missing or expired:
+//   - a page is sent through /api/auth/refresh?next=<page>, which uses the 7-day refresh cookie to issue new tokens
+//     and comes straight back (or goes to /login when the refresh token is gone / revoked);
+//   - an API call gets 401 with code "token_expired"; the browser (lib/authFetch.js) refreshes and repeats the call.
+const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout"];
 
 export async function proxy(request) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const session = await readSession(request.cookies.get(COOKIE_NAME)?.value);
   const isApi = pathname.startsWith("/api/");
 
@@ -19,9 +24,10 @@ export async function proxy(request) {
     return NextResponse.next();
   }
   if (!session) {
-    return isApi
-      ? NextResponse.json({ error: "Not signed in" }, { status: 401 })
-      : NextResponse.redirect(new URL("/login", request.url));
+    if (isApi) return NextResponse.json({ error: "Not signed in", code: "token_expired" }, { status: 401 });
+    const refresh = new URL("/api/auth/refresh", request.url);
+    refresh.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(refresh);
   }
   if (pathname.startsWith("/settings") && session.r !== "admin") {
     return NextResponse.redirect(new URL("/", request.url));

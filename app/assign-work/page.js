@@ -64,6 +64,7 @@ export default function AssignWorkPage() {
   }, [tab, page, pageSize, debouncedQuery, filters.values]);
 
   const cur = data.page || 1;
+  const rowOffset = (cur - 1) * pageSize;
   const shown = data.rows;
   const tabs = [["active", "Active", data.counts?.active ?? 0], ["history", "History", data.counts?.history ?? 0]];
 
@@ -118,6 +119,7 @@ export default function AssignWorkPage() {
           <table className={`${T.TABLE} hidden md:table`}>
             <thead>
               <tr>
+                <th scope="col" className={`${th} ${T.NUM}`}>No.</th>
                 <th className={`${th} ${T.PIN_FIRST} ${T.PIN_EDGE} z-30`}>Customer</th>
                 <th className={th}>Record ID</th>
                 <th className={th}>Assign Date</th>
@@ -133,10 +135,11 @@ export default function AssignWorkPage() {
             </thead>
             <tbody>
               {loading && Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i}><td colSpan={11} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
+                <tr key={i}><td colSpan={12} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
               ))}
-              {!loading && shown.map((r) => (
+              {!loading && shown.map((r, i) => (
                 <tr key={r.id} className={T.ROW}>
+                  <td className={`${td} ${T.NUM}`}>{rowOffset + i + 1}</td>
                   <td className={`${td} ${T.PIN_FIRST} ${T.PIN_EDGE} z-10 ${T.PIN_BG}`}><span className="font-medium text-slate-900">{r.customerName || "—"}</span></td>
                   <td className={`${td} ${T.MONO}`}>{r.recordId || "—"}</td>
                   <td className={`${td} tabular-nums`}>{shortDay(r.assignedOn)}</td>
@@ -155,11 +158,11 @@ export default function AssignWorkPage() {
           {loading && <MobileCardSkeleton />}
           {!loading && shown.length > 0 && (
             <MobileCardList>
-              {shown.map((r) => (
+              {shown.map((r, i) => (
                 <MobileCard
                   key={r.id}
                   title={<span className="font-medium text-slate-900">{r.customerName || "—"}</span>}
-                  sub={<span className={T.MONO}>{r.recordId || "—"}</span>}
+                  sub={<><span className="mr-2 tabular-nums">No. {rowOffset + i + 1}</span><span className={T.MONO}>{r.recordId || "—"}</span></>}
                   badge={<Pill color={STATUS_COLOR[r.status] ?? "gray"}>{r.status}</Pill>}
                   fields={[
                     { label: "Assign Date", value: shortDay(r.assignedOn), num: true },

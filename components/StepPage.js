@@ -8,7 +8,9 @@ import IssueReportForm from "@/components/steps/IssueReportForm";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
 import { InlineFilters, useTableFilters } from "@/components/TableFilters";
-import { STAGE_LABEL } from "@/lib/workflow";
+import { STAGE_LABEL, tatFor } from "@/lib/workflow";
+import { formatDelay, scheduleTiming } from "@/lib/tatTiming";
+import { useTat } from "@/lib/useTat";
 import { STEP_PAGE } from "@/lib/access";
 import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
@@ -98,6 +100,15 @@ export default function StepPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab]);
 
+  const { tat, now } = useTat(); // Settings > TAT: Planned / Actual / Delay
+  const timing = (r) => scheduleTiming(r.schedule?.[stepKey], stepKey, tat, now);
+  const delayCell = (t) => {
+    const unit = tatFor(stepKey, tat).unit;
+    if (t.status === "late") return <span className="whitespace-nowrap font-medium tabular-nums text-rose-600">Delayed {formatDelay(t.delayMs, unit)}</span>;
+    if (t.status === "early") return <span className="whitespace-nowrap font-medium tabular-nums text-sky-700">Early {formatDelay(t.delayMs, unit)}</span>;
+    if (t.status === "ontime") return <span className="whitespace-nowrap font-medium text-emerald-700">On time</span>;
+    return <span className="whitespace-nowrap text-xs text-slate-400">No TAT</span>;
+  };
   const entry = (r) => r.steps?.[stepKey];
   const isIssueTab = tab === "issues";
   const isWorkTab = tab === "pending" || isIssueTab;
@@ -170,7 +181,7 @@ export default function StepPage({
 
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 1 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 2 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
   const statusPill = (r) => {
     const e = entry(r);
@@ -270,6 +281,7 @@ export default function StepPage({
                 <th className={T.TH}>Assignment</th>
                 <th className={T.TH}>Planned Date</th>
                 {tab === "history" && <th className={T.TH}>Actual Date</th>}
+                {tab === "history" && <th className={T.TH}>Delay</th>}
                 <th className={T.TH}>Status</th>
               </tr>
             </thead>
@@ -286,6 +298,7 @@ export default function StepPage({
                 shown.map((r) => {
                   const e = entry(r);
                   const sch = r.schedule?.[stepKey];
+                  const t = timing(r);
                   const picked = isWorkTab && sel.isChecked(r.id);
                   const pinBg = picked ? T.PIN_BG_SELECTED : T.PIN_BG;
                   const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
@@ -325,12 +338,15 @@ export default function StepPage({
                         <AssignmentCell row={who} />
                       </td>
                       <td className={T.TD}>
-                        <DateCell value={sch?.plannedDate} />
+                        <DateCell value={t.planned} />
                       </td>
                       {tab === "history" && (
-                        <td className={T.TD}>
-                          <DateCell value={sch?.actualDate} />
-                        </td>
+                        <>
+                          <td className={T.TD}>
+                            <DateCell value={t.actual} />
+                          </td>
+                          <td className={T.TD}>{delayCell(t)}</td>
+                        </>
                       )}
                       <td className={T.TD}>{statusPill(r)}</td>
                     </tr>
@@ -344,6 +360,7 @@ export default function StepPage({
             <MobileCardList>
               {shown.map((r) => {
                 const sch = r.schedule?.[stepKey];
+                const t = timing(r);
                 const picked = isWorkTab && sel.isChecked(r.id);
                 const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
                 const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, num: c.num, mono: c.mono, tone: c.tone });
@@ -360,8 +377,11 @@ export default function StepPage({
                       ...histCols.map(field),
                       { label: "Assigned To", value: <AssigneeCell row={who} /> },
                       { label: "Assignment", value: <AssignmentCell row={who} /> },
-                      { label: "Planned Date", value: <DateCell value={sch?.plannedDate} /> },
-                      ...(tab === "history" ? [{ label: "Actual Date", value: <DateCell value={sch?.actualDate} /> }] : []),
+                      { label: "Planned Date", value: <DateCell value={t.planned} /> },
+                      ...(tab === "history" ? [
+                        { label: "Actual Date", value: <DateCell value={t.actual} /> },
+                        { label: "Delay", value: delayCell(t) },
+                      ] : []),
                     ]}
                     footer={isWorkTab ? (
                       <button onClick={() => setModal({ row: r, readOnly: false })} className={`${T.ROW_BUTTON} h-9 flex-1`}>

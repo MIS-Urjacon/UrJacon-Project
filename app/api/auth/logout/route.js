@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
-import { COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
+import { REFRESH_COOKIE_NAME } from "@/lib/auth";
+import { revokeRefreshToken } from "@/lib/refreshTokens";
+import { clearAuthCookies } from "@/lib/authCookies";
 
+// Public in proxy.js so logging out also works when the access token has already expired.
+// The refresh token is revoked in the database, so it cannot be used again even if someone copied it.
 export async function POST(request) {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(COOKIE_NAME, "", sessionCookieOptions(request, { maxAge: 0 }));
-  return res;
+  await revokeRefreshToken(request.cookies.get(REFRESH_COOKIE_NAME)?.value).catch((error) => console.error("Logout: could not revoke", error));
+  return clearAuthCookies(NextResponse.json({ ok: true }), request);
 }

@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import DropSelect from "@/components/Select";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, KeyRound } from "lucide-react";
 import Modal from "@/components/Modal";
 import { Avatar, Button, Pill, Toast } from "@/components/ui";
 import { FormActions, Label } from "@/components/steps/shared";
 import { useMe } from "@/lib/useMe";
 import { ROLE_LABEL, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 import { STEPS } from "@/lib/steps";
+import { passwordProblem } from "@/lib/passwordPolicy";
 
 const EMPTY = { name: "", username: "", role: "user", password: "", active: true, pages: defaultPages("user") };
 // Grantable pages grouped for the checkbox list, in sidebar order.
@@ -28,6 +29,8 @@ export default function UsersTab() {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
+  // Edit popup > Change password (no current password needed): { next, again, busy, error }
+  const [pw, setPw] = useState({ next: "", again: "", busy: false, error: "" });
 
   async function load() {
     const res = await fetch("/api/users", { cache: "no-store" });
@@ -46,11 +49,13 @@ export default function UsersTab() {
   function openAdd() {
     setForm(EMPTY);
     setErr("");
+    setPw({ next: "", again: "", busy: false, error: "" });
     setModal({ mode: "add" });
   }
   function openEdit(u) {
     setForm({ name: u.name, username: u.username, role: u.role, password: "", active: u.active, pages: u.pages ?? defaultPages(u.role) });
     setErr("");
+    setPw({ next: "", again: "", busy: false, error: "" });
     setModal({ mode: "edit", user: u });
   }
 
@@ -69,6 +74,27 @@ export default function UsersTab() {
     setModal(null);
     notify(editing ? "User updated" : "User added");
     load();
+  }
+
+  // Change password: the admin types the new password for this user. It needs no current password.
+  async function changePassword() {
+    const problem = passwordProblem(pw.next, "", modal.user.username);
+    if (problem) return setPw({ ...pw, error: problem });
+    if (pw.next !== pw.again) return setPw({ ...pw, error: "The two passwords do not match" });
+    setPw({ ...pw, busy: true, error: "" });
+    try {
+      const res = await fetch(`/api/users/${modal.user.id}/password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw.next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setPw({ ...pw, busy: false, error: data.error || "Could not change the password" });
+      setPw({ next: "", again: "", busy: false, error: "" });
+      notify(isSelf ? "Your password was changed" : `Password changed. ${modal.user.name} is signed out on every device.`);
+    } catch {
+      setPw({ ...pw, busy: false, error: "Could not connect to the server" });
+    }
   }
 
   async function remove() {
@@ -191,6 +217,7 @@ export default function UsersTab() {
                     ))}
                 </DropSelect>
               </label>
+              {!editing && (
               <label className="block">
                 <Label required={!editing}>Password</Label>
                 <input className="field" type="password" autoComplete="new-password" required={!editing}
@@ -199,6 +226,7 @@ export default function UsersTab() {
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </label>
+              )}
               {editing && (
                 <label className="flex items-center gap-2.5 text-sm sm:col-span-2">
                   <input type="checkbox" className="h-4 w-4 accent-[var(--color-brand)]" disabled={isSelf}
@@ -209,6 +237,33 @@ export default function UsersTab() {
                 </label>
               )}
             </div>
+            {editing && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><KeyRound size={15} /> Change password</div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Passwords are stored hashed, so nobody can view them. Set a new password for {isSelf ? "your account" : modal.user.name}:
+                  at least 8 characters with a letter and a number. No current password is needed.
+                  {isSelf ? " Your other devices are signed out." : " They are signed out on every device."}
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                  <label className="block">
+                    <Label>New password</Label>
+                    <input className="field" type="password" autoComplete="new-password" value={pw.next}
+                      onChange={(e) => setPw({ ...pw, next: e.target.value, error: "" })} />
+                  </label>
+                  <label className="block">
+                    <Label>Confirm new password</Label>
+                    <input className="field" type="password" autoComplete="new-password" value={pw.again}
+                      onChange={(e) => setPw({ ...pw, again: e.target.value, error: "" })} />
+                  </label>
+                  <button type="button" onClick={changePassword} disabled={pw.busy || !pw.next}
+                    className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-dark px-4 text-sm font-medium text-white transition-colors hover:bg-[#186e64] disabled:opacity-60">
+                    {pw.busy ? "Saving..." : "Change password"}
+                  </button>
+                </div>
+                {pw.error && <div className="mt-2 text-sm text-rose-600">{pw.error}</div>}
+              </div>
+            )}
             {form.role !== "admin" && (
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -227,7 +282,7 @@ export default function UsersTab() {
                 </div>
                 <p className="mb-3 text-xs text-slate-400">
                   Ticked pages are checked from the role. Tick or untick to give this user more or less access.
-                  Dashboard, Reports and Process Reference are always available.
+                  Dashboard is always available.
                 </p>
                 <div className="max-h-72 space-y-4 overflow-y-auto rounded-xl border border-slate-200 p-4">
                   {Object.entries(PAGE_GROUPS).map(([group, items]) => (

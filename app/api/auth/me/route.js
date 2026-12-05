@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { COOKIE_NAME, SESSION_SECONDS, createSession, sessionCookieOptions } from "@/lib/auth";
+import { COOKIE_NAME, createSession, readSession, sessionCookieOptions } from "@/lib/auth";
 import { getSession } from "@/lib/session";
 import { GRANTABLE_PAGES } from "@/lib/access";
 import { canManagePageAssignment } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
+import { clearAuthCookies } from "@/lib/authCookies";
 
 export async function GET(request) {
   const user = await getSession();
@@ -13,13 +14,15 @@ export async function GET(request) {
       ...user,
       assignmentPages: GRANTABLE_PAGES.filter((slug) => canManagePageAssignment(user, slug, defaults)),
     };
-    // Re-issue the cookie so role / page-access changes reach proxy.js without a new sign-in.
     const res = NextResponse.json(publicUser);
-    res.cookies.set(COOKIE_NAME, await createSession(user), sessionCookieOptions(request, { maxAge: SESSION_SECONDS }));
+    // A changed role / page access reaches proxy.js without a new sign-in: the access token is re-issued, with the
+    // SAME expiry (this call never makes a session longer; only the refresh token does that).
+    const token = await readSession(request.cookies.get(COOKIE_NAME)?.value);
+    if (token && (token.r !== user.role || JSON.stringify(token.p ?? null) !== JSON.stringify(user.pages ?? null))) {
+      res.cookies.set(COOKIE_NAME, await createSession(user, { exp: token.exp }), sessionCookieOptions(request, { maxAge: Math.max(1, Math.floor((token.exp - Date.now()) / 1000)) }));
+    }
     return res;
   }
-  // Cookie is valid but the user was removed or deactivated: clear it so /login opens.
-  const res = NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  res.cookies.set(COOKIE_NAME, "", sessionCookieOptions(request, { maxAge: 0 }));
-  return res;
+  // Token is valid but the user was removed or deactivated: clear the cookies so /login opens.
+  return clearAuthCookies(NextResponse.json({ error: "Not signed in" }, { status: 401 }), request);
 }

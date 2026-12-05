@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readUsers, saveUser, removeUser, hashPassword, publicUser } from "@/lib/users";
 import { requireAdmin } from "@/lib/session";
+import { revokeUserTokens } from "@/lib/refreshTokens";
 import { ROLE_KEYS, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 
 const ROLES = ROLE_KEYS;
@@ -52,6 +53,8 @@ export async function PUT(request, { params }) {
     // e.g. the `pages` column is missing: answer with a readable message instead of an empty 500
     return NextResponse.json({ error: e.message || "Could not save the user" }, { status: 500 });
   }
+  // A new password by the admin, or a deactivated user: every session of that user ends (their refresh tokens stop working).
+  if (b.password || !user.active) await revokeUserTokens(id).catch((error) => console.error("Could not revoke the tokens", error));
   return NextResponse.json(publicUser(user));
 }
 
@@ -63,6 +66,7 @@ export async function DELETE(_request, { params }) {
   const users = await readUsers();
   const rest = users.filter((u) => u.id !== id);
   if (activeAdmins(rest) < 1) return bad("At least one active admin is required");
+  await revokeUserTokens(id).catch((error) => console.error("Could not revoke the tokens", error));
   await removeUser(id);
   return NextResponse.json({ ok: true });
 }

@@ -35,6 +35,25 @@ customer names differ in the Loan sheet (1004765411, 1003243438): the Transfer f
 Sameer rana, Bhojraj Nayak); typos mapped (Ofiice -> Office, Saranagrh -> Sarangarh). Bitrix stage / remark / responsible are kept in
 `cases.extra.migration`. Still to migrate from the file: tab "Login" (planned / actual / status) and later pages.
 
+**Page by page from the Google Sheet `135WhRS5DyBpHq6Y3hARquOQ5hLbGrytE9Uz55EXEW9A` and `Transfter Data.xlsx` (2026-12-02).** Only rows
+that are Done in the sheet move on; the rest stay pending. Planned Date = Timestamp on every visit for now (temporary, until data
+comes through the normal flow). Excel date cells have day and month swapped (swap when day <= 12); a sheet date earlier than the
+case's arrival at that page is set to the arrival time.
+- Document Receive: all 1,342 done (actual = sheet Timestamp). Document Verification: all 1,342 done (actual = tab "Name Check"
+  Actual; 83 cases absent from the tab use the arrival time; Yes = four documents ticked Verified; No = done with a remark).
+- Login PMSG (tab "Login" of Transfter Data): 1,260 Done, 82 pending. Done cases are on Payment Work Start and Survey List.
+- Payment Work Start (tab "Payment Work Start"; its column order is BP SC, Cash or Loan, Planned, Actual, Status, Time Delay,
+  Corridor): 912 Done (727 Loan -> JanSamarth, 185 Cash -> Ask 90% Payment), 348 pending; VIP corridor = Special.
+- Name Correction: the 186 BP SC with Name Check = No were moved back to Name Correction (124 pending) and the 62 whose "Get Name Correct"
+  is Done went on to Make Agreement (Name Correction done, actual = sheet date). These 186 cases got workflow_version 3
+  (Login -> Name Correction -> Agreement -> Survey / Payment); their earlier done visits stay as history.
+
+- Make Agreement: the 62 cases that finished Name Correction were marked done (no agreement data in the sheets: actual = arrival
+  time) and sent on: 50 Loan -> JanSamarth and 3 Cash -> Ask 90% Payment (their Payment Work Start is Done in the sheet), 9 ->
+  Payment Work Start. Rule agreed with the owner: only Name Check = Yes, or No -> Name Correction (Get Name Correct Done) -> Make
+  Agreement, may show on later pages. The 82 BP SC missing from the "Name Check" tab and 1 with a blank Yes / No went back to
+  Document Verification (pending); the 124 whose Get Name Correct is not done wait at Name Correction.
+
 **Issues sheet (2026-12-02):** `issue_tracker` holds all 49 sheet rows (46 imported on 2026-11-30, 3 new + 1 assignment
 added on 2026-12-02, matched on the sheet's Key). Row `k1796043040798` (BP SC 1003944562) is pending at assign: the sheet shows its
 resolution Done before it was reported and with no assignment, so that date was not imported. A recheck of the 5 process sheets
