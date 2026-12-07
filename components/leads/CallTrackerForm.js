@@ -20,6 +20,8 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
   const [contactType, setContactType] = useState(row.visitBy ? "Visit" : "Call");
   const [visitBy, setVisitBy] = useState("");
   const [staff, setStaff] = useState([]);
+  const [offices, setOffices] = useState([]); // Settings > System Masters > Office: [{ code, address }]
+  const [officeCode, setOfficeCode] = useState("");
   const [response, setResponse] = useState("");
   const [nextFollowUp, setNextFollowUp] = useState(row.nextFollowUp ?? "");
   const [temperature, setTemperature] = useState(LEAD_TEMPERATURES.includes(row.temperature) ? row.temperature : "");
@@ -37,6 +39,10 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
   }, []);
 
   useEffect(() => {
+    fetch("/api/offices").then((r) => (r.ok ? r.json() : [])).then((list) => setOffices(Array.isArray(list) ? list : [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     fetch("/api/masters").then((r) => r.ok ? r.json() : {}).then(setMasters).catch(() => {});
   }, []);
 
@@ -45,6 +51,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
     if (response === "Call back later" && !nextFollowUp) return setError("Choose the next call date and time");
     if (response === "Visit required" && !nextFollowUp) return setError("Choose the visit date and time");
     if (response === "Visit required" && !visitBy) return setError("Select who is going for the visit");
+    if (response === "Visit required" && offices.length > 0 && !officeCode) return setError("Select the office for the visit");
     if (response === "Not interested" && !remark.trim()) return setError("Record the reason the customer is not interested");
     const givesDocuments = response === "Document given";
     if (givesDocuments) {
@@ -60,17 +67,24 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
       // Not asked when the documents are given: the lead keeps its last temperature.
       temperature: givesDocuments ? (temperature || row.temperature || "") : temperature, outcome: response,
       visitBy: response === "Visit required" ? visitBy : "",
-      followUp: { type: contactType, outcome: response, remark, ...(response === "Visit required" ? { visitBy } : {}) },
+      followUp: { type: contactType, outcome: response, remark, ...(response === "Visit required" ? { visitBy, officeCode } : {}) },
     };
-    const apiResponse = await fetch(`/api/leads/${row.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const result = await apiResponse.json();
-    if (!apiResponse.ok) { setSaving(false); return setError(result.error ?? "Could not update the call"); }
-    if (givesDocuments) {
-      const conversion = await fetch(`/api/leads/${row.id}/convert`, { method: "POST" });
-      const converted = await conversion.json();
+    // An answer that is not JSON (a server error page) must still stop the spinner and show a message.
+    const readJson = (response) => response.json().catch(() => ({}));
+    try {
+      const apiResponse = await fetch(`/api/leads/${row.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const result = await readJson(apiResponse);
+      if (!apiResponse.ok) { setSaving(false); return setError(result.error ?? "Could not update the call"); }
+      if (givesDocuments) {
+        const conversion = await fetch(`/api/leads/${row.id}/convert`, { method: "POST" });
+        const converted = await readJson(conversion);
+        setSaving(false);
+        if (!conversion.ok) return setError(converted.error ?? "Could not send the record to Document Receive. The call is saved; submit again to retry.");
+        return onComplete(`${row.id} confirmed. Case ${converted.case.id} is now in Document Receive.`);
+      }
+    } catch {
       setSaving(false);
-      if (!conversion.ok) return setError(converted.error ?? "Could not send the record to Document Verification");
-      return onComplete(`${row.id} confirmed. Case ${converted.case.id} is now in Document Receive.`);
+      return setError("Could not reach the server. Check the connection and submit again.");
     }
     setSaving(false);
     onComplete(action === "lost" ? `${row.id} marked as lost.` : `Follow-up saved for ${row.id}.`);
@@ -110,7 +124,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
               {[...row.followUps].reverse().map((item, index) => (
                 <li key={`${item.at}-${index}`} className="flex items-baseline gap-2 text-xs text-slate-500">
                   <span className="h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full bg-brand" />
-                  <span className="font-semibold text-slate-700">{item.type}{item.outcome ? ` · ${item.outcome}` : ""}{item.visitBy ? ` · Visit by ${item.visitBy}` : ""}</span>
+                  <span className="font-semibold text-slate-700">{item.type}{item.outcome ? ` · ${item.outcome}` : ""}{item.visitBy ? ` · Visit by ${item.visitBy}` : ""}{item.officeCode ? ` · Office ${item.officeCode}` : ""}</span>
                   <span className="text-slate-400">{item.by ? `${item.by} · ` : ""}<InlineDate value={item.at} /></span>
                   {item.remark && <span className="min-w-0 truncate" title={item.remark}>{item.remark}</span>}
                 </li>
@@ -123,12 +137,12 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
             <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-dark"><MapPin size={12} />Visit history ({visitHistory(row).length})</div>
             <div className="max-h-44 overflow-auto rounded-lg border border-slate-200">
               <table className="w-full min-w-[560px] text-left text-xs">
-                <thead><tr className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-2">#</th><th className="px-3 py-2">Visit By</th><th className="px-3 py-2">Planned For</th><th className="px-3 py-2">Assigned</th><th className="px-3 py-2">Result</th></tr></thead>
+                <thead><tr className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-2">#</th><th className="px-3 py-2">Visit By</th>{visitHistory(row).some((visit) => visit.officeCode) && <th className="px-3 py-2">Office</th>}<th className="px-3 py-2">Planned For</th><th className="px-3 py-2">Assigned</th><th className="px-3 py-2">Result</th></tr></thead>
                 <tbody>
                   {[...visitHistory(row)].reverse().map((visit, index, all) => (
                     <tr key={`${visit.assignedAt}-${index}`} className="border-t border-slate-100 text-slate-600">
                       <td className="px-3 py-2 text-slate-400">{all.length - index}</td>
-                      <td className="px-3 py-2 font-semibold text-slate-800">{visit.visitBy}</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">{visit.visitBy}</td>{visitHistory(row).some((item) => item.officeCode) && <td className="px-3 py-2" title={visit.officeAddress}>{visit.officeCode ? <><span className="font-semibold text-slate-700">{visit.officeCode}</span>{visit.officeAddress ? <span className="text-slate-400"> · {visit.officeAddress}</span> : null}</> : "-"}</td>}
                       <td className="px-3 py-2"><InlineDate value={visit.plannedFor} /></td>
                       <td className="px-3 py-2">{visit.assignedBy ? `${visit.assignedBy} · ` : ""}<InlineDate value={visit.assignedAt} /></td>
                       <td className="px-3 py-2">{visit.result ? <span title={visit.resultRemark}><span className="font-semibold text-slate-700">{visit.result}</span>{visit.resultRemark ? ` · ${visit.resultRemark}` : ""}</span> : <span className="font-semibold text-amber-700">Pending</span>}</td>
@@ -157,6 +171,8 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
           <Select label="Customer Response" required value={response} options={RESPONSES} onChange={setResponse} />
           {response !== "Document given" && <Select label="Lead Temperature" required value={temperature} options={LEAD_TEMPERATURES} onChange={setTemperature} />}
           {response === "Visit required" && <Select label="Visit By (who is going)" required value={visitBy} options={staff.map((person) => person.name)} onChange={setVisitBy} />}
+          {response === "Visit required" && <Select label="Office Code" required={offices.length > 0} variant="dropdown" value={officeCode} options={offices.map((office) => office.code)} onChange={setOfficeCode} />}
+          {response === "Visit required" && <label className="block"><Label>Office Address</Label><input className="field bg-slate-50" readOnly value={offices.find((office) => office.code === officeCode)?.address ?? ""} placeholder={offices.length ? "Shown when you select the office" : "No office added yet (Settings > System Masters > Office)"} /></label>}
           {(response === "Call back later" || response === "Visit required") && <Field label={response === "Visit required" ? "Visit Date & Time" : "Next Call Date & Time"} required type="datetime-local" value={nextFollowUp} onChange={setNextFollowUp} />}
           <TextArea className={response === "Call back later" || response === "Visit required" ? "sm:col-span-1 lg:col-span-2" : "sm:col-span-2 lg:col-span-3"} label={response === "Not interested" ? "Lost Reason" : "Conversation Remark"} required={response === "Not interested"} value={remark} onChange={setRemark} />
         </div>
@@ -191,6 +207,6 @@ function TextArea({ className = "", label, required, value, onChange }) {
   return <label className={`block ${className}`}><Label required={required}>{label}</Label><textarea className="field min-h-24 resize-y bg-white" required={required} value={value} placeholder="Write the important points discussed with the customer..." onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
-function Select({ label, required, value, options, onChange }) {
-  return <label className="block"><Label required={required}>{label}</Label><DropSelect className="field bg-white" required={required} value={value} onChange={(event) => onChange(event.target.value)}><option value="">Select</option>{options.map((option) => <option key={option}>{option}</option>)}</DropSelect></label>;
+function Select({ label, required, value, options, onChange, variant }) {
+  return <label className="block"><Label required={required}>{label}</Label><DropSelect variant={variant} className="field bg-white" required={required} value={value} onChange={(event) => onChange(event.target.value)}><option value="">Select</option>{options.map((option) => <option key={option}>{option}</option>)}</DropSelect></label>;
 }

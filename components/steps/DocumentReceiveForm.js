@@ -9,6 +9,7 @@ import { NAME_DOCS, STAGE_LABEL, normName } from "@/lib/workflow";
 import { documentIssueReturnStep } from "@/lib/issues";
 import QuoteButton from "@/components/steps/QuoteButton";
 import DocumentPricing from "@/components/steps/DocumentPricing";
+import BpScField from "@/components/leads/BpScField";
 
 export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel }) {
   const prev = row.steps?.documentReceive;
@@ -16,13 +17,15 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     Object.fromEntries(
       NAME_DOCS.map(([k]) => [k, {
         name: prev?.[k]?.name ?? "",
-        files: prev?.[k]?.files ?? [],
+        files: k === "aadhaar" ? (prev?.[k]?.files ?? []).slice(0, 1) : prev?.[k]?.files ?? [],
         reviewStatus: prev?.[k]?.reviewStatus
           ?? prev?.documentReviews?.[k]
           ?? (prev?.[k] ? (prev[k].matched ? "Proper" : "Correction Required") : ""),
       }])
     )
   );
+  const [aadhaarBackFiles, setAadhaarBackFiles] = useState(() => (prev?.aadhaar?.files ?? []).slice(1, 2));
+  const [aadhaarUploads, setAadhaarUploads] = useState(0);
   const [systemType, setSystemType] = useState(prev?.systemType ?? "");
   const [correctionType, setCorrectionType] = useState(prev?.correctionType ?? "");
   const [correctionReason, setCorrectionReason] = useState(prev?.correctionReason ?? "");
@@ -32,6 +35,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   // Cash / Loan chosen here is picked up by Payment Work Start (which keeps its own field).
   const [paymentMode, setPaymentMode] = useState(prev?.paymentMode ?? row.preferredPaymentMode ?? "");
   const [terracePhoto, setTerracePhoto] = useState(prev?.terracePhotoFiles ?? []);
+  const [ownership, setOwnership] = useState(prev?.ownershipFiles ?? []); // Ownership Doc / Salary Slip
   // The case price comes from the price list here (not from a quotation).
   const [pricing, setPricing] = useState(() => ({
     kw: prev?.pricing?.kw ?? row.kwWanted ?? "",
@@ -47,7 +51,12 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   const [lead, setLead] = useState(null);
   useEffect(() => {
     if (!row.leadId) return;
-    fetch("/api/leads").then((r) => (r.ok ? r.json() : [])).then((list) => setLead(list.find((l) => l.id === row.leadId) ?? null)).catch(() => {});
+    const controller = new AbortController();
+    fetch(`/api/leads/${encodeURIComponent(row.leadId)}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setLead)
+      .catch(() => {});
+    return () => controller.abort();
   }, [row.leadId]);
   const pick = (key) => row[key] || lead?.[key];
   // Already filled on the Lead page: not asked again here.
@@ -57,6 +66,8 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     panelBrand: pick("brand") || "",
     gridType: pick("productInterested") === "Hybrid" ? "Hybrid" : pick("productInterested") === "On-grid" ? "On-grid" : "",
   };
+  const [remark, setRemark] = useState(prev?.remark ?? "");
+  const [bpSc, setBpSc] = useState(row.bpScNumber ?? ""); // mandatory here: a lead may not have it yet
   const [receivedDate, setReceivedDate] = useState(prev?.receivedDate ?? new Date().toISOString().slice(0, 10));
 
   const ref = normName(row.customerName);
@@ -71,7 +82,8 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   const anyCorrection = NAME_DOCS.some(([k]) => needsCorrection(k));
   const correctionDocuments = NAME_DOCS.filter(([k]) => needsCorrection(k)).map(([, label]) => label);
 
-  const set = (k, patch) => setDocs({ ...docs, [k]: { ...docs[k], ...patch } });
+  const set = (k, patch) => setDocs((current) => ({ ...current, [k]: { ...current[k], ...patch } }));
+  const trackAadhaarUpload = (uploading) => setAadhaarUploads((count) => count + (uploading ? 1 : -1));
 
   // Put the customer's name in every document field (keeps uploaded files).
   const fillSameName = () =>
@@ -84,10 +96,12 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   async function submit(e) {
     e.preventDefault();
     setErr("");
+    if (aadhaarUploads > 0) return setErr("Wait for the Aadhaar upload to finish");
+    if (!/^\d{6,15}$/.test(bpSc.replace(/\s+/g, ""))) return setErr("Enter the BP SC Number (digits only)");
     const missing = NAME_DOCS.find(([k]) => state(k) === "empty");
     if (missing) return setErr(`Enter the name on the ${missing[1]}`);
     const missingFile = NAME_DOCS.find(([k]) => docs[k].files.length === 0);
-    if (missingFile) return setErr(`Upload the received ${missingFile[1]}`);
+    if (missingFile) return setErr(missingFile[0] === "aadhaar" ? "Upload the Aadhaar Card front side" : `Upload the received ${missingFile[1]}`);
     const unreviewed = NAME_DOCS.find(([k]) => !docs[k].reviewStatus);
     if (unreviewed) return setErr(`Mark the ${unreviewed[1]} as proper or correction required`);
     if (!receivedThrough) return setErr("Select how the documents were received");
@@ -100,11 +114,15 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     setSaving(true);
     const msg = await onSubmit({
       ...docs,
+      aadhaar: { ...docs.aadhaar, files: [...docs.aadhaar.files, ...aadhaarBackFiles] },
+      bpScNumber: bpSc.replace(/\s+/g, ""),
+      remark,
       receivedThrough,
       receivedDate,
       systemType,
       paymentMode,
       terracePhotoFiles: terracePhoto,
+      ownershipFiles: ownership,
       pricing: { ...pricing, kw: pricing.kw || known.kw, productCode: pricing.productCode || known.productCode, panelBrand: pricing.panelBrand || known.panelBrand, gridType: known.gridType || pricing.gridType },
       correctionType: anyCorrection ? correctionType : "",
       correctionReason: anyCorrection ? correctionReason : "",
@@ -117,9 +135,14 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     <form onSubmit={submit} className="space-y-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1 [&>div]:mb-0">
-          <CaseSummary row={row} />
+          <CaseSummary row={row} hide={["Product Code"]} />
         </div>
         <QuoteButton row={row} />
+      </div>
+      <div className={`rounded-xl border p-4 ${bpSc.trim() ? "border-slate-200 bg-slate-50" : "border-amber-200 bg-amber-50/60"}`}>
+        {/* Suggestions from the imported consumer data (Leads > Import), same as the Lead form; picking one fills only the number. */}
+        <BpScField required optional={false} disabled={readOnly} className="field bg-white font-mono" placeholder="Enter the BP SC Number received from the customer" value={bpSc} onChange={(value) => setBpSc(value.replace(/[^\d\s]/g, ""))} onPick={(consumer) => setBpSc(consumer.bpScNumber)} />
+        <span className="mt-1.5 block text-xs text-slate-500">Required. A lead may not have it yet, so it is confirmed here and saved on the case when you submit.</span>
       </div>
       {row.issue?.open && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -237,7 +260,20 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
                   value={docs[k].name}
                   onChange={(e) => set(k, { name: e.target.value })}
                 />
-                <FileUpload files={docs[k].files} onChange={(files) => set(k, { files })} max={1} readOnly={readOnly} compact folder="Documents" />
+                {k === "aadhaar" ? (
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <div className="min-w-0" role="group" aria-label="Aadhaar Card Front (required)">
+                      <Label required>Front</Label>
+                      <FileUpload files={docs.aadhaar.files} onChange={(files) => set("aadhaar", { files })} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload folder="Documents" />
+                    </div>
+                    <div className="min-w-0" role="group" aria-label="Aadhaar Card Back (optional)">
+                      <Label>Back</Label>
+                      <FileUpload files={aadhaarBackFiles} onChange={setAadhaarBackFiles} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload folder="Documents" />
+                    </div>
+                  </div>
+                ) : (
+                  <FileUpload files={docs[k].files} onChange={(files) => set(k, { files })} max={1} readOnly={readOnly} compact showDownload folder="Documents" />
+                )}
                 <fieldset disabled={readOnly} className="flex h-10 overflow-hidden rounded-lg border border-slate-200 bg-white text-xs font-semibold">
                   {["Proper", "Correction Required"].map((value) => (
                     <label
@@ -269,12 +305,21 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
         </div>
       </section>
 
-      <section>
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+      <section className="min-w-0">
         <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Terrace geotag photo (optional)</div>
         <div className="rounded-xl border border-slate-200 px-4 py-3">
-          <FileUpload files={terracePhoto} onChange={setTerracePhoto} max={1} readOnly={readOnly} compact folder="Documents" />
+          <FileUpload files={terracePhoto} onChange={setTerracePhoto} max={1} readOnly={readOnly} compact showDownload folder="Documents" />
         </div>
       </section>
+
+      <section className="min-w-0">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Ownership Doc / Salary Slip (optional)</div>
+        <div className="rounded-xl border border-slate-200 px-4 py-3">
+          <FileUpload files={ownership} onChange={setOwnership} max={3} readOnly={readOnly} compact showDownload folder="Documents" />
+        </div>
+      </section>
+      </div>
 
       {anyCorrection && (
         <fieldset disabled={readOnly} className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
@@ -303,6 +348,13 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
           </p>
         </fieldset>
       )}
+
+      <fieldset disabled={readOnly}>
+        <label className="block">
+          <Label>Remark</Label>
+          <textarea className="field min-h-20 resize-y" maxLength={1000} placeholder="Optional: anything the next team should know about these documents" value={remark} onChange={(event) => setRemark(event.target.value)} />
+        </label>
+      </fieldset>
 
       {!readOnly && (
         <div

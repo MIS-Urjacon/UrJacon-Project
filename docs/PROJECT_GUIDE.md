@@ -81,8 +81,11 @@ from the system; the rules stay in this guide and in `lib/workflow.js`.)
   the lead or changes the response options. The Call Tracker popup shows the same status ("Quotation sent (R1)" or "Quotation not sent", the sent date and the icon).
 - **Quotation is standalone** (`/quotation`): choose a BP SC Number, fill the 11-page proposal (UrjaCon Proposal
   Studio format: `components/leads/ProposalBuilder.js` + `ProposalFrame.js`, engine in `lib/proposal/engine.js`),
-  Submit sends it. It never changes the lead's stage, outcome or follow-ups. BP SC Number is mandatory for a new lead
-  (first field of Add Lead, checked in `POST /api/leads`).
+  Submit sends it. It never changes the lead's stage, outcome or follow-ups. **BP SC Number is optional on a lead** (owner decision, 2026-12-07: the real number often arrives with the documents).
+  Add Lead / Update lead and the Call Tracker handover leave it empty if unknown; it is then **mandatory at Document Receive**
+  (an input always shown in the popup, pre-filled when the lead had it, required and editable, with the same consumer-data suggestions as the Lead form (`components/leads/BpScField.js`, picking one fills only the number); `documentReceive` validator in `lib/validate.js`; `/api/cases/[id]/submit` saves it on
+  the case, rejects a number already on another case). Quotation > "Lead with BP SC Number" lists only leads that have one (a lead
+  without it can use "New client").
 - **The case price is set at Document Receive** with plain inputs (`components/steps/DocumentPricing.js`): System
   Size (kW), System Price incl. GST, Central / State subsidy, Product Code, System Type, Panel, Brand. The server
   cleans them (`pricingFromInput` in `lib/proposal/lead.js`, called by the `documentReceive` validator) and writes
@@ -93,7 +96,9 @@ from the system; the rules stay in this guide and in `lib/workflow.js`.)
   popup has Submit, Name Correction, Owner Change and Cancel. Submit sends the case to the **Agreement** page
   (`agreementUpload`, now in the main flow for every payment mode). Name Correction / Owner Change (`/name-correction`,
   `/owner-change`, `nameCorrection` / `ownerChange` in `PROCESS_CONFIG`) need a remark on Login, and after them the case
-  goes to the Agreement. Only after the Agreement is the case on Site Survey and Payment Work Start (`surveyOpen`).
+  goes to the Agreement. **Survey List opens as soon as Login PMSG is done** (owner decision, 2026-12-08; `surveyOpen` in `lib/workflow.js`, the same rule in
+`lib/pipelineQueries.js`) and runs in parallel with the corrections, the Agreement and Payment Work Start; it sits right after Login PMSG in the sidebar. Payment
+Work Start still follows the Agreement, and Dispatch stays blocked until the Survey List is done. The Survey List table and popup show the **Login Remark**.
   Loan cases then start at JanSamarth (no second agreement). Cases made before this keep the old order
   (`agreementFirst(row)` in `lib/workflow.js`); a case that has not logged in yet is upgraded when Login is submitted.
 
@@ -174,9 +179,34 @@ from the system; the rules stay in this guide and in `lib/workflow.js`.)
 
 - **Call Tracker has a Planned Date column** (`app/call-tracker/page.js`): it is the lead's next follow-up (the created date for a new lead), so it moves whenever the follow-up date changes.
 
-- **Call Tracker "Document given" has no document tick boxes** (Aadhaar, PAN, ...): Document Receive receives and checks them. The handover only asks BP SC Number, Branch, Dealer, Liaisoning, Route (+ Ownership Document for Odisha), state and email.
+- **Call Tracker "Document given" has no document tick boxes** (Aadhaar, PAN, ...): Document Receive receives and checks them. The handover asks BP SC Number (optional), Branch, Dealer, Liaisoning, Route (+ Ownership Document for Odisha), state and email.
 
 - **Quotation without a BP SC Number (new client).** The Quotation page has two choices: **Lead with BP SC Number** (as before) and **New client (no BP SC Number)**. The second one opens the same proposal builder with nothing chosen; customer name, mobile and address are typed in the proposal, and Submit calls `POST /api/leads/quick-quotation`, which keeps the record with `status: "quotation"` (source "Direct quotation") and then sends it like any quotation. Because its status is not `open`, it never shows in Leads, Call Tracker, Dashboard or Reports; it appears only in Quotation > History, where View and Revise work as usual (the send, revise and update routes accept status `quotation`). Mobile is optional for it.
+
+- **Document Receive has an optional Remark** (saved as the step's `remark`, shown in its History and in the Document Verification popup).
+  **Received documents can be seen, downloaded and printed** (`components/steps/CaseDocuments.js`): pictures of Aadhaar, PAN, Passbook,
+  Bijli Bill, the terrace photo and the Ownership Doc / Salary Slip (new optional upload in the Document Receive popup, up to 3 files,
+  saved as `ownershipFiles`) are shown as **icons only**: click the icon to open the file, with Download and Print beside it, plus
+  Print all (one picture per page; a PDF opens in its own tab). Document Verification shows it open; Login PMSG, Name Correction, Owner Change, Make Agreement, JanSamarth, Bank File Ready and File
+  Submission show it collapsed under Important details (`DOCUMENT_STEPS`). Nothing appears for a case with no documents.
+- **Name Correction / Owner Change** (owner decision, 2026-12-08): the popup (`components/steps/CorrectionFileForm.js`) first prepares the file
+  (corrected name / new owner, document, remark) and **Mark File Ready**: only the status becomes "File Ready" and the case stays on the page
+  (`row.correctionFile`, action `file-ready` of `/api/cases/[id]/submit`). Then **Assign** on the list shows **every active employee** (the
+  normal dialog); assigning does **not** move the case: it stays in Pending for admin and the chosen employee ("Assigned for Completion"),
+  who opens it and presses **Complete & Send to Make Agreement** (action `submit`; allowed for the assigned employee or admin / management, only
+  after an assignment made after File Ready). Only then the case moves to Make Agreement and this page's History.
+- **Owner Change renames the case** (owner decision, 2026-12-08): when it is completed, `cases.customer_name` becomes the **new owner's name**
+  (every page shows it) and the earlier name is kept: `owner_change.previous_owner_name` (History columns **Old Owner Name** / **New Owner Name**)
+  and the case's `previousCustomerNames` (in `extra`). Popups show "Old name: ..." under the Customer in the summary strip, tables show it
+  as a tooltip on the customer name (one value per column). Migration `20261208100000_owner_change_previous_name`.
+- **Document Receive popup** hides **Product Code** in its top summary strip (`CaseSummary hide={["Product Code"]}`; other popups keep it):
+  the code is picked in the pricing block of the same popup (`DocumentPricing`, shown there only when the lead did not already have one).
+- **Call Tracker "Visit required" asks the Office** (owner decision, 2026-12-07): an **Office Code** dropdown and a read-only **Office Address**.
+  The list is **Settings > System Masters > Office** (code + address; add, edit, remove; table `offices`, `lib/offices.js`,
+  `GET / POST / DELETE /api/offices`, `components/settings/OfficesPanel.js`; migration `20261207110000_offices_and_visit_office`). The choice
+  is kept with that interaction (`call_tracker.office_code` / `office_address`, follow-up keys `officeCode` / `officeAddress`; the server takes
+  the address from the master) and shown in the interaction history and, when any visit has one, an Office column in Visit history.
+  Required only while at least one office exists.
 
 - Call Tracker's "Document given" **Branch, Dealer, Liaisoning and Route are real dropdowns** (System Masters lists, `Pick` in `components/leads/DocumentPacket.js`); the Document Receive popup's Lead details also shows **Liaisoning**.
 
@@ -254,8 +284,8 @@ receiving a BP / SC Number or entering operations.
   Cancel leaves the sent quotation unchanged. Every sent version stays in revision history.
 - **Lost:** A reason is compulsory. Lost leads stay in history and can be
   reopened.
-- **Handover to Document Verification & Name Check:** Quotation reference, BP / SC Number, Cash/Loan mode
-  are compulsory. The handover document checkboxes (Aadhaar, PAN, Passbook, Electricity Bill, Terrace Geotag) are optional; Document Receive collects them. Handover links
+- **Handover to Document Verification & Name Check:** Quotation reference and Cash/Loan mode
+  are compulsory (BP / SC Number is optional until Document Receive). The handover document checkboxes (Aadhaar, PAN, Passbook, Electricity Bill, Terrace Geotag) are optional; Document Receive collects them. Handover links
   a new case through `leadId`; the case starts at Name Check. The expected
   payment mode is carried as a preference and pre-selected at Payment Work
   Start, where it can still be corrected.
@@ -518,7 +548,11 @@ not move and Document Receive is not involved (Report Issue / Login Hold / JE / 
   customer, BP SC number, page, assigned to / by, Read status and Active / Closed / Removed. Admin and management see
   all; everyone else sees only the work assigned to them. Active = the record still carries that assignment.
 
-BP SC Number remains unique across all converted cases.
+BP SC Number remains unique across all cases. `cases.bp_sc_number` is nullable (a case without one stores NULL; migration
+`20261207100000_case_bp_optional_and_sequence_fix`). That migration also moved `case_number_seq` past the highest migrated case
+(C-1342): it had been left at 999, so confirming a lead tried to create the existing C-1000 and failed with a duplicate key.
+`nextRecordId` (`lib/sql.js`) now also skips any number that already exists, and the convert route always answers with JSON. `columnMeta()` (`lib/pg.js`) renews its column cache every minute: a server started before a migration kept
+the old `NOT NULL` rule and wrote `''` into `cases.bp_sc_number` ("cases_bp_sc_chk" error "Could not create the case").
 
 ## 4. Dates: Timestamp, Planned Date, Actual Date
 

@@ -4,6 +4,25 @@ import { getSession, requireAdmin } from "@/lib/session";
 import { requireLeadWriter } from "@/lib/session";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
+import { readOffices } from "@/lib/offices";
+
+// Document Receive only needs these fields from its linked lead.
+const DOCUMENT_CONTEXT_FIELDS = [
+  "kwWanted", "productCode", "brand", "quotationPanelBrand", "productInterested",
+  "pricing", "paymentMode", "preferredPaymentMode", "leadSource", "source",
+  "dealer", "liaisoning", "branch", "route", "mobile", "email", "state", "remark",
+];
+
+export async function GET(_request, { params }) {
+  const me = await getSession();
+  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  const { id } = await params;
+  const lead = await getLead(id);
+  if (!lead || !(await canSeeRecord(me, lead))) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+  return NextResponse.json(Object.fromEntries(DOCUMENT_CONTEXT_FIELDS.map((key) => [key, lead[key]])), {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
 
 export async function PUT(request, { params }) {
   const guard = await requireLeadWriter();
@@ -37,6 +56,14 @@ export async function PUT(request, { params }) {
     value?.toString().trim()
   );
   const followUps = [...(current.followUps ?? [])];
+  // Visit required: the office (code + address) the visit is for, from Settings > System Masters > Office.
+  let office = null;
+  if (hasFollowUp && followUp.outcome === "Visit required") {
+    const offices = await readOffices();
+    const code = (followUp.officeCode ?? "").toString().trim();
+    office = offices.find((item) => item.code === code) ?? null;
+    if (offices.length && !office) return NextResponse.json({ error: "Select the office for the visit" }, { status: 400 });
+  }
   if (hasFollowUp) {
     followUps.push({
       at: now,
@@ -45,6 +72,7 @@ export async function PUT(request, { params }) {
       nextFollowUp: input.nextFollowUp,
       remark: (followUp.remark ?? "").toString().trim(),
       ...(followUp.visitBy ? { visitBy: followUp.visitBy.toString().trim().slice(0, 120) } : {}),
+      ...(office ? { officeCode: office.code, officeAddress: office.address } : {}),
       by: user?.name ?? "Unknown",
     });
   }

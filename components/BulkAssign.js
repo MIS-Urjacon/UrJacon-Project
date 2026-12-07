@@ -4,6 +4,8 @@ import { UserPlus } from "lucide-react";
 import AssignDialog from "@/components/AssignDialog";
 import { useMe } from "@/lib/useMe";
 import { canManagePageAssignment, assigneeIdsForPage } from "@/lib/assign";
+import { STEP_PAGE } from "@/lib/access";
+import { correctionFileFor } from "@/lib/correctionFile";
 
 // Checkbox selection + bulk "Assign" for a table. Admin, management, and the
 // page's normal assignees get the assignment controls.
@@ -58,6 +60,8 @@ export function BulkAssign({ type, page, sel, onDone }) {
   const [open, setOpen] = useState(false);
   const count = sel.selected.length;
   const first = sel.selected[0];
+  // A Name Correction / Owner Change case whose file is ready moves to Make Agreement as soon as it is assigned.
+  const movesOn = type === "case" && sel.selected.some((row) => STEP_PAGE[row.stage] === page && correctionFileFor(row, row.stage)?.readyAt);
   return (
     <>
       {count > 0 && (
@@ -76,6 +80,7 @@ export function BulkAssign({ type, page, sel, onDone }) {
         page={page}
         ids={sel.selected.map((row) => row.id)}
         current={count === 1 ? assigneeIdsForPage(first, page) : []}
+        note={movesOn ? "File ready: choose the employee who will complete this case. It stays here for them and admin; after they complete it, it moves to Make Agreement." : ""}
         onClose={() => setOpen(false)}
         onDone={(message) => {
           setOpen(false);

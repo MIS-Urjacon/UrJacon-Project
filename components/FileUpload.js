@@ -1,12 +1,24 @@
 "use client";
 import { useRef, useState } from "react";
-import { UploadCloud, X, FileText, Loader2 } from "lucide-react";
+import { Download, UploadCloud, X, FileText, Loader2 } from "lucide-react";
+
+const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,image/gif,application/pdf";
+const IMAGE_URL = /\.(jpg|png|webp|gif)$/i;
 
 // Uploads to /api/upload and keeps a list of { url, name }.
-export default function FileUpload({ files = [], onChange, max = 1, readOnly = false, compact = false, folder = "Others" }) {
+export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+
+  function downloadLink(file) {
+    if (!showDownload || !IMAGE_URL.test(file.url)) return null;
+    return (
+      <a href={file.url} download={file.name || true} aria-label={`Download ${file.name || "image"}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-dark hover:underline">
+        <Download size={14} aria-hidden="true" /> Download
+      </a>
+    );
+  }
 
   async function pick(e) {
     const list = [...e.target.files].slice(0, max - files.length);
@@ -14,21 +26,28 @@ export default function FileUpload({ files = [], onChange, max = 1, readOnly = f
     if (!list.length) return;
     setErr("");
     setBusy(true);
+    onUploadingChange?.(true);
     const added = [];
-    for (const f of list) {
-      const fd = new FormData();
-      fd.append("file", f);
-      fd.append("folder", folder);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const j = await res.json();
-      if (!res.ok) {
-        setErr(j.error);
-        break;
+    try {
+      for (const f of list) {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("folder", folder);
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const j = await res.json();
+        if (!res.ok) {
+          setErr(j.error || "Could not upload the file. Please try again.");
+          break;
+        }
+        added.push(j);
       }
-      added.push(j);
+    } catch {
+      setErr("Could not upload the file. Please try again.");
+    } finally {
+      if (added.length) onChange([...files, ...added]);
+      setBusy(false);
+      onUploadingChange?.(false);
     }
-    setBusy(false);
-    if (added.length) onChange([...files, ...added]);
   }
 
   if (readOnly && files.length === 0) {
@@ -41,16 +60,17 @@ export default function FileUpload({ files = [], onChange, max = 1, readOnly = f
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           {files.map((f, i) => (
-            <span key={f.url} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white py-1 pl-1 pr-2">
+            <span key={f.url} className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white py-1 pl-1 pr-2 ${showDownload ? "flex-wrap" : ""}`}>
               <a href={f.url} target="_blank" rel="noreferrer" title={f.name} className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-50">
                 {f.url.endsWith(".pdf") ? (
                   <FileText size={16} className="text-slate-400" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.url} alt={f.name} className="h-full w-full object-cover" />
+                  <img src={f.url} alt={f.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 )}
               </a>
               <a href={f.url} target="_blank" rel="noreferrer" className="truncate text-xs font-medium text-slate-600 hover:text-brand-dark">{f.name || "View file"}</a>
+              {downloadLink(f)}
               {!readOnly && (
                 <button type="button" aria-label="Remove file" onClick={() => onChange(files.filter((_, j) => j !== i))} className="shrink-0 text-slate-400 hover:text-rose-600">
                   <X size={14} />
@@ -71,7 +91,7 @@ export default function FileUpload({ files = [], onChange, max = 1, readOnly = f
             </button>
           )}
         </div>
-        <input ref={ref} type="file" hidden multiple={max > 1} accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={pick} />
+        <input ref={ref} type="file" hidden multiple={max > 1} accept={ACCEPTED_TYPES} onChange={pick} />
         {err && <div className="mt-1 text-xs font-medium text-rose-600">{err}</div>}
       </div>
     );
@@ -94,9 +114,10 @@ export default function FileUpload({ files = [], onChange, max = 1, readOnly = f
                   <FileText size={28} className="text-slate-400" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.url} alt={f.name} className="h-full w-full object-cover" />
+                  <img src={f.url} alt={f.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 )}
               </a>
+              {downloadLink(f)}
               {!readOnly && (
                 <button
                   type="button"
@@ -127,7 +148,7 @@ export default function FileUpload({ files = [], onChange, max = 1, readOnly = f
             type="file"
             hidden
             multiple={max > 1}
-            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+            accept={ACCEPTED_TYPES}
             onChange={pick}
           />
           <div className="mt-1.5 text-xs text-slate-400">JPG, PNG, WEBP, GIF or PDF, max 5 MB each</div>

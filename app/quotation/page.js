@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { FileText } from "lucide-react";
+import { FileImage, FileText } from "lucide-react";
 import LeadPipelinePage from "@/components/leads/LeadPipelinePage";
 import QuotationForm from "@/components/leads/QuotationForm";
 import QuotationWorkspace from "@/components/leads/QuotationWorkspace";
@@ -18,10 +18,9 @@ const HISTORY_COLUMNS = [
 
 function QuotationFile({ file }) {
   if (!file) return <span className="text-slate-400">Not uploaded</span>;
-  return <a href={file.url} target="_blank" rel="noreferrer" title={file.name} className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-500 transition-colors hover:border-brand">{file.url.endsWith(".pdf") ? <FileText size={16} /> : (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={file.url} alt={file.name || "Quotation"} className="h-full w-full object-cover" />
-  )}</a>;
+  return <a href={file.url} target="_blank" rel="noreferrer" title={file.name || "Open quotation"} aria-label={file.name ? `Open ${file.name}` : "Open quotation"} className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-500 transition-colors hover:border-brand">
+    {file.url.endsWith(".pdf") ? <FileText size={16} /> : <FileImage size={16} />}
+  </a>;
 }
 
 export default function QuotationPage() {

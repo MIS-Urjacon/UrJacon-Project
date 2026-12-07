@@ -6,6 +6,7 @@ import { CaseSummary } from "@/components/ui";
 import { Button } from "@/components/ui";
 import { FormActions, Label } from "./shared";
 import CaseDetails from "@/components/steps/CaseDetails";
+import CaseDocuments from "@/components/steps/CaseDocuments";
 import { importantDetails } from "@/lib/caseDetails";
 
 export default function LoginForm({ row, readOnly, onSubmit, onCancel }) {
@@ -44,6 +45,7 @@ export default function LoginForm({ row, readOnly, onSubmit, onCancel }) {
     <form onSubmit={submit} className="space-y-5">
       <CaseSummary row={row} />
       <CaseDetails items={importantDetails(row, "login")} />
+      <CaseDocuments row={row} />
       {prev?.status === "hold" && !readOnly && (
         <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Previously put on hold: {prev.remark}

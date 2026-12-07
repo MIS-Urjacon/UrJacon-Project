@@ -4,6 +4,7 @@ import DropSelect from "@/components/Select";
 import { CaseSummary } from "@/components/ui";
 import FileUpload from "@/components/FileUpload";
 import CaseDetails from "@/components/steps/CaseDetails";
+import CaseDocuments, { DOCUMENT_STEPS } from "@/components/steps/CaseDocuments";
 import { importantDetails } from "@/lib/caseDetails";
 import SendPaymentDetails from "@/components/steps/SendPaymentDetails";
 import { FormActions, Label } from "./shared";
@@ -55,6 +56,7 @@ export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remark
       <form onSubmit={submit} className="space-y-6">
         <CaseSummary row={row} />
         <CaseDetails items={importantDetails(row, stepKey)} />
+        {DOCUMENT_STEPS.includes(stepKey) && <CaseDocuments row={row} />}
         {stepKey === "cashAskPayment" && <SendPaymentDetails row={row} readOnly={readOnly} />}
         <div className="grid gap-4 sm:grid-cols-2">
           {withAmount && (

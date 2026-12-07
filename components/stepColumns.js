@@ -1,5 +1,5 @@
 "use client";
-import { Paperclip, FileText } from "lucide-react";
+import { Paperclip, FileImage, FileText } from "lucide-react";
 import { Pill, RoutePill } from "@/components/ui";
 import { NAME_DOCS, docData } from "@/lib/workflow";
 import { PROCESS_CONFIG } from "@/lib/processConfig";
@@ -44,7 +44,7 @@ function Clip({ text, className = "" }) {
   );
 }
 
-// Uploaded files as small thumbnails / PDF icons that open the file.
+// File links on lists load the original only when opened.
 function FileLinks({ files, size = "sm" }) {
   const list = Array.isArray(files) ? files.filter((f) => f?.url) : [];
   if (list.length === 0) return dash;
@@ -57,14 +57,14 @@ function FileLinks({ files, size = "sm" }) {
           href={f.url}
           target="_blank"
           rel="noreferrer"
-          title={f.name}
+          title={f.name || "Open file"}
+          aria-label={f.name ? `Open ${f.name}` : "Open file"}
           className={`flex ${box} items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-brand`}
         >
           {f.url.endsWith(".pdf") ? (
             <FileText size={14} className="text-slate-400" />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={f.url} alt={f.name || "File"} className="h-full w-full object-cover" />
+            <FileImage size={14} className="text-slate-400" />
           )}
         </a>
       ))}
@@ -361,6 +361,7 @@ const C2 = {
   docPricing: docPricingCols,
   systemType: textCol("Tata / Non-Tata", (r) => step(r, "documentReceive")?.systemType),
   terrace: filesCol("Terrace Geotag", (r) => step(r, "documentReceive")?.terracePhotoFiles),
+  ownershipDoc: filesCol("Ownership Doc / Salary Slip", (r) => step(r, "documentReceive")?.ownershipFiles),
   // Document Verification: which documents were ticked
   verifiedDocs: verifiedDocCols,
   // Survey List
@@ -400,7 +401,7 @@ const C2 = {
     ["Tentative Install Date", "installationDate", "date"],
   ]),
   surveyPhotos: [
-    filesCol("Survey Photos", (r) => step(r, "siteSurvey")?.photoPdf),
+    filesCol("Survey Photos", (r) => [...(step(r, "siteSurvey")?.photoPdf ?? []), ...Object.values(step(r, "siteSurvey")?.photoItemFiles ?? {}).flat()]),
     col("Photo Points", (r) => (Array.isArray(step(r, "siteSurvey")?.photosTaken) ? step(r, "siteSurvey").photosTaken.length : dash), { num: true }),
     textCol("Surveyor Remarks", (r) => step(r, "siteSurvey")?.surveyorRemarks),
   ],
@@ -489,7 +490,8 @@ const C2 = {
 const addOut = (key, ...cols) => {
   OUT[key] = [...(OUT[key] ?? []), ...cols];
 };
-addOut("documentReceive", C2.docReview, C2.paymentMode, C2.docPricing, C2.terrace);
+addOut("documentReceive", C2.docReview, C2.paymentMode, C2.docPricing, C2.terrace, C2.ownershipDoc, remarkCol("documentReceive"));
+addOut("ownerChange", textCol("Old Owner Name", (r) => step(r, "ownerChange")?.previousOwnerName));
 addOut("login", C2.loginHold);
 addOut("nameCheck", C2.verifiedDocs);
 addOut("siteSurvey", C2.surveyMeter, C2.surveyElectrical, C2.surveyRoof, C2.surveyCables, C2.surveyLogistics, C2.surveyPhotos);
@@ -506,7 +508,7 @@ for (const key of Object.keys(PROCESS_CONFIG)) {
 const addCarry = (key, ...cols) => {
   CARRY[key] = [...(CARRY[key] ?? []), ...cols];
 };
-addCarry("siteSurvey", C2.paymentMode, C2.systemType, C2.docPricing);
+addCarry("siteSurvey", loginRemarkCol, C2.paymentMode, C2.systemType, C2.docPricing);
 addCarry("agreementUpload", C.pmsgNumber, C.routeAmount);
 addCarry("nameCorrection", C.pmsgNumber);
 addCarry("ownerChange", C.pmsgNumber);

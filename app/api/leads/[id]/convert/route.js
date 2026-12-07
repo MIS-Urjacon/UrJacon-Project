@@ -20,7 +20,6 @@ export async function POST(_request, { params }) {
     if (!lead || !canSee(guard.user, lead, defaults)) return { error: "Lead not found", status: 404 };
     if (lead.status === "converted") return { error: "This lead is already converted", status: 409 };
     if (lead.leadStage !== "documentsReady") return { error: "Complete the handover packet before Document Receive", status: 400 };
-    if (!lead.bpScNumber) return { error: "BP SC Number is required before confirmation", status: 400 };
     if (!lead.state || !lead.email) return { error: "State and Email are required in the handover packet", status: 400 };
     if (lead.source === "Agent" && !(Number(lead.commission) > 0)) {
       return { error: "Agent Commission is required for an agent case", status: 400 };
@@ -38,7 +37,10 @@ export async function POST(_request, { params }) {
       if (error.code === "23505" && error.constraint_name === "cases_lead_id_key") {
         return NextResponse.json({ error: "This lead already has a case" }, { status: 409 });
       }
-      throw error;
+      // Always answer with JSON, so the Call Tracker popup can show the reason instead of waiting forever.
+      console.error("Lead conversion failed:", error);
+      const reason = error.constraint_name || error.code || "";
+      return NextResponse.json({ error: `Could not create the case${reason ? ` (${reason})` : ""}. Please try again.` }, { status: 500 });
     }
   } else {
     const lead = await getLead(id);

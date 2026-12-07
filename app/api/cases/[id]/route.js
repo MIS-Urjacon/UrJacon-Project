@@ -4,6 +4,7 @@ import { getSession, requireAdmin } from "@/lib/session";
 import { canAssign } from "@/lib/assign";
 import { useDb } from "@/lib/pg";
 import { sqlCaseNumberExists } from "@/lib/sql";
+import { CORRECTION_FILE_FIELDS } from "@/lib/correctionFile";
 
 const FIELDS = [
   "bpScNumber",
@@ -43,8 +44,9 @@ export async function PUT(request, { params }) {
   for (const f of FIELDS) updated[f] = (body[f] ?? "").toString().trim();
   updated.dealAmount = Number(body.dealAmount) || 0;
   try {
-    await saveCase(updated);
+    await saveCase(updated, { checkRevision: Boolean(CORRECTION_FILE_FIELDS[current.stage]) });
   } catch (error) {
+    if (error.code === "CASE_CHANGED") return NextResponse.json({ error: error.message }, { status: 409 });
     if (error.code === "23505" && error.constraint_name === "cases_bp_sc_number_key") {
       return NextResponse.json({ error: "This BP SC Number already exists" }, { status: 409 });
     }

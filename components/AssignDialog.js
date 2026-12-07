@@ -6,7 +6,7 @@ import { ROLE_LABEL } from "@/lib/access";
 
 // Pick one or several employees for a lead / case. With nobody ticked, the work is automatic:
 // everyone who has access to the page it is on can see it. `ids` can hold several records.
-export default function AssignDialog({ open, type, page, ids, current = [], onClose, onDone }) {
+export default function AssignDialog({ open, type, page, ids, current = [], note = "", onClose, onDone }) {
   const [users, setUsers] = useState([]);
   const [selected, setSelected] = useState(current);
   const [saving, setSaving] = useState(false);
@@ -75,6 +75,7 @@ export default function AssignDialog({ open, type, page, ids, current = [], onCl
             </label>
           ))}
         </div>
+        {note && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{note}</p>}
         <p className="text-xs text-slate-500">
           <b>Temporary assignment:</b> only these employees (plus admin and management) get this work, until it moves to
           its next step. For all work on a page, permanently, use Settings &gt; Assignees. Nobody ticked = the page&apos;s

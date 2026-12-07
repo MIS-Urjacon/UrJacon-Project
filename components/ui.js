@@ -83,23 +83,28 @@ export function DateCell({ value }) {
 
 // Customer name only; the case / lead ID has its own column.
 export function CustomerCell({ row }) {
-  return <span className="font-medium text-slate-900">{row.customerName || "—"}</span>;
+  // After an Owner Change the case carries the new name; hovering shows the earlier name(s).
+  const earlier = (row.previousCustomerNames ?? []).map((item) => item?.name).filter(Boolean);
+  return <span className="font-medium text-slate-900" title={earlier.length ? `Old name: ${earlier.join(" → ")}` : undefined}>{row.customerName || "—"}</span>;
 }
 
 // Read-only strip shown at the top of step popups so the user knows which case it is.
-export function CaseSummary({ row }) {
+export function CaseSummary({ row, hide = [] }) {
   const items = [
     ["BP SC Number", row.bpScNumber],
     ["Customer", row.customerName],
     ["Village", row.village],
     ["Product Code", row.productCode],
-  ];
+  ].filter(([label]) => !hide.includes(label));
   return (
-    <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-4">
+    <div className={`mb-6 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 ${items.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
       {items.map(([k, v]) => (
         <div key={k}>
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{k}</div>
           <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{v || "-"}</div>
+          {k === "Customer" && row.previousCustomerNames?.length > 0 && (
+            <div className="truncate text-xs font-normal text-slate-400" title={row.previousCustomerNames.map((item) => item.name).join(" → ")}>Old name: {row.previousCustomerNames[row.previousCustomerNames.length - 1].name}</div>
+          )}
         </div>
       ))}
     </div>

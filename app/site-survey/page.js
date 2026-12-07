@@ -1,10 +1,15 @@
 "use client";
 import StepPage from "@/components/StepPage";
+import { Pill } from "@/components/ui";
 import SiteSurveyForm from "@/components/steps/SiteSurveyForm";
 import { BASE, OUT, CARRY } from "@/components/stepColumns";
 import { surveyOpen } from "@/lib/workflow";
 
 const columns = [BASE.bp, BASE.village, BASE.productCode, ...CARRY.siteSurvey];
+
+// A survey saved with "Smart Meter Present? No" stays in Pending until the smart meter is installed.
+const smartMeterWaiting = (row) => row.steps?.siteSurvey?.status === "hold" && row.steps.siteSurvey.smartMeterPresent === "No";
+const pendingStatus = (row) => (smartMeterWaiting(row) ? <Pill color="amber">Smart meter needed</Pill> : <Pill color="amber">Pending</Pill>);
 
 export default function SiteSurveyPage() {
   return (
@@ -17,6 +22,8 @@ export default function SiteSurveyPage() {
       Form={SiteSurveyForm}
       modalTitle="Survey List"
       isPending={surveyOpen}
+      pendingStatus={pendingStatus}
+      statusFirst
     />
   );
 }

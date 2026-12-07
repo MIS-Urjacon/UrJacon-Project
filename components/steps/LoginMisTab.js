@@ -44,7 +44,7 @@ async function saveToDatabase(fileName, items) {
 }
 
 // Is the case logged in as far as this system knows? Login done, or the case is already past Login PMSG.
-const systemLoggedIn = (row) => row.steps?.login?.status === "done" || !["documentReceive", "nameCheck", "login"].includes(row.stage);
+const systemLoggedIn = (row) => row.loginDone || !["documentReceive", "nameCheck", "login"].includes(row.stage);
 
 // What the system itself knows about a case's login.
 function systemLogin(row) {
@@ -55,7 +55,7 @@ function systemLogin(row) {
 
 // Login page > Upload MIS: upload the MIS file (csv / xlsx, from the template) and see which BP SC numbers
 // are logged in and which are not. It only reads the file; nothing in the cases is changed.
-export default function LoginMisTab({ rows }) {
+export default function LoginMisTab() {
   const input = useRef(null);
   const [result, setResult] = useState(null); // { fileName, items }
   const [error, setError] = useState("");
@@ -72,7 +72,10 @@ export default function LoginMisTab({ rows }) {
     setBusy(true);
     try {
       const items = await readMisFile(file);
-      setResult({ fileName: file.name, items, saved: await saveToDatabase(file.name, items) });
+      const cases = await fetch("/api/cases?view=login-mis", { cache: "no-store" });
+      if (!cases.ok) throw new Error("Could not load cases for the MIS comparison. Please try again.");
+      const rows = await cases.json();
+      setResult({ fileName: file.name, items, rows, saved: await saveToDatabase(file.name, items) });
       setFilter("all");
       setRefresh((n) => n + 1);
     } catch (e) {
@@ -84,6 +87,7 @@ export default function LoginMisTab({ rows }) {
 
   const analysis = useMemo(() => {
     if (!result) return null;
+    const { rows } = result;
     const byBp = new Map(rows.map((row) => [norm(row.bpScNumber), row]));
     const inFile = new Set();
     const lines = result.items.map((item, index) => {
@@ -106,7 +110,7 @@ export default function LoginMisTab({ rows }) {
     const pendingButLoggedIn = lines.filter((l) => l.row && l.loggedIn && l.row.stage === "login");
     const notInFile = rows.filter((row) => row.stage === "login" && !inFile.has(norm(row.bpScNumber)));
     return { lines, notInFile, pendingButLoggedIn };
-  }, [result, rows]);
+  }, [result]);
 
   const counts = analysis ? {
     in: analysis.lines.filter((l) => l.group === "in").length,

@@ -5,10 +5,11 @@ import { ALL_STEPS, STAGE_LABEL, newSchedule } from "@/lib/workflow";
 import { ISSUE_TYPES, issueFilePattern } from "@/lib/issues";
 import { getSession } from "@/lib/session";
 import { canSubmitStep } from "@/lib/access";
-import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
+import { assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { useDb } from "@/lib/pg";
 import { linkCaseIssue } from "@/lib/issueTracker";
+import { CORRECTION_FILE_FIELDS } from "@/lib/correctionFile";
 
 // Report an issue from the case's current step. The case goes back to Document
 // Receive, where the issue is shown; after it is resolved there the
@@ -54,7 +55,12 @@ export async function POST(request, { params }) {
   row.stage = "documentReceive";
   if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
   row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, await readTatConfig()) };
-  await saveCase(row);
+  try {
+    await saveCase(row, { checkRevision: Boolean(CORRECTION_FILE_FIELDS[from]) });
+  } catch (error) {
+    if (error.code === "CASE_CHANGED") return NextResponse.json({ error: error.message }, { status: 409 });
+    throw error;
+  }
   if (useDb) await linkCaseIssue(row, issue, me);
   return NextResponse.json(row);
 }

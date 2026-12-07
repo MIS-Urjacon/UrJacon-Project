@@ -1,21 +1,23 @@
 import { NextResponse } from "next/server";
-import { getCase, saveCase } from "@/lib/store";
-import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, agreementFirst, nextStage, newSchedule, surveyOpen } from "@/lib/workflow";
+import { getCase, readCases, saveCase } from "@/lib/store";
+import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, normName, nextStage, newSchedule, surveyOpen } from "@/lib/workflow";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
 import { canSubmitStep } from "@/lib/access";
-import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
+import { assigneeIds, canAssign, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { documentIssueReturnStep } from "@/lib/issues";
 import { useDb } from "@/lib/pg";
+import { sqlCaseNumberExists } from "@/lib/sql";
 import { readTatConfig } from "@/lib/tatConfig";
 import { linkCaseIssue, resolveLinkedCaseIssue } from "@/lib/issueTracker";
+import { CORRECTION_FILE_FIELDS, correctionAssigned, correctionFileFor, correctionVisit } from "@/lib/correctionFile";
 
 // Submit one pipeline step for a case. On success the case moves to the next
 // stage and the step's data is kept as that step's history.
 export async function POST(request, { params }) {
   const { id } = await params;
-  const { step, data } = await request.json();
+  const { step, data, action, visit, fileRevision } = await request.json();
   if (!ALL_STEPS.includes(step)) {
     return NextResponse.json({ error: "Unknown step" }, { status: 400 });
   }
@@ -34,16 +36,80 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "This case is not at this step" }, { status: 409 });
   }
   // Site Survey: the survey date and the surveyor are the day and the signed-in user, never typed.
+  // Resubmitting a survey that waits for a smart meter keeps the original surveyor and date.
+  const smartMeterWait = step === "siteSurvey" && row.steps?.siteSurvey?.status === "hold" && row.steps.siteSurvey.smartMeterPresent === "No" ? row.steps.siteSurvey : null;
   const surveyInput = step === "siteSurvey"
-    ? { ...data, surveyDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), surveyorName: me.name ?? "", surveyorUsername: me.username ?? "" }
+    ? smartMeterWait?.surveyorName && smartMeterWait.surveyDate
+      ? { ...data, surveyDate: smartMeterWait.surveyDate, surveyorName: smartMeterWait.surveyorName, surveyorUsername: smartMeterWait.surveyorUsername ?? "" }
+      : { ...data, surveyDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), surveyorName: me.name ?? "", surveyorUsername: me.username ?? "" }
     : data;
-  const result = evaluate(step, surveyInput, row);
-  if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
-
+  const fileField = CORRECTION_FILE_FIELDS[step];
+  const file = fileField ? correctionFileFor(row, step) : null;
   const now = new Date().toISOString();
+  const fail = (error, status = 409) => NextResponse.json({ error }, { status });
+
+  if (fileField) {
+    // Name Correction / Owner Change in two steps. 1) "file-ready": the status changes, the case stays on this page.
+    // 2) The employee chosen with Assign (or admin / management) completes it ("submit"): only then the case moves on.
+    if (visit !== correctionVisit(row, step) || (fileRevision ?? null) !== (file?.revision ?? null)) {
+      return fail("The file status changed. Reload the case and try again.");
+    }
+    if (action === "file-ready") {
+      if (file?.readyAt) return fail("The file is already ready.");
+      const prepared = evaluate(step, { ...data, workStatus: "Done" }, row);
+      if (prepared.error) return fail(prepared.error, 400);
+      if (!prepared.data[fileField]?.length) return fail("Upload at least one document before marking the file ready.", 400);
+      row.correctionFile = {
+        step, visit, revision: crypto.randomUUID(), readyAt: now, readyById: me.id, readyByName: me.name,
+        data: prepared.data,
+      };
+      try {
+        await saveCase(row, { checkRevision: true });
+      } catch (error) {
+        if (error.code === "CASE_CHANGED") return fail(error.message);
+        throw error;
+      }
+      return NextResponse.json(row);
+    }
+    if (action !== "submit") return fail("Select a valid correction action.", 400);
+    if (!file?.readyAt) return fail("Mark the file ready before submission.");
+    if (!correctionAssigned(row, file)) return fail("Assign an employee to this case first.");
+    if (!canAssign(me) && !assigneeIds(row).includes(me.id)) {
+      return fail("Only the employee assigned to this case (or admin) can complete it.", 403);
+    }
+  }
+
+  const result = evaluate(step, fileField ? file.data : surveyInput, row);
+  if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (fileField) {
+    if (result.hold || !result.data[fileField]?.length) return fail("The prepared file is incomplete. Prepare it again.", 400);
+    Object.assign(result.data, { fileReadyAt: file.readyAt, fileReadyBy: file.readyByName });
+    delete row.correctionFile;
+  }
+  // Owner Change: from now on the case carries the NEW owner's name everywhere; the old name is kept (this step's
+  // previousOwnerName and the case's previousCustomerNames) so both can be shown.
+  if (step === "ownerChange" && !result.hold && typeof result.data.newOwnerName === "string") {
+    const newName = result.data.newOwnerName.trim();
+    const oldName = (row.customerName ?? "").trim();
+    if (newName && oldName && normName(newName) !== normName(oldName)) {
+      row.previousCustomerNames = [...(row.previousCustomerNames ?? []), { name: oldName, changedAt: now, changedBy: me.name ?? "Unknown", step: "ownerChange" }];
+      row.customerName = newName;
+      result.data.previousOwnerName = oldName;
+    }
+  }
+  // The smart meter got installed: remember who confirmed it and when.
+  if (smartMeterWait && !result.hold) Object.assign(result.data, { smartMeterInstalledBy: me.name ?? "", smartMeterInstalledAt: now });
   const tat = await readTatConfig(); // Settings > TAT
   let resolvedIssue = null; // a case issue fixed by this submit
   let openedIssue = null; // a case issue opened by this submit (Login Hold, JE reject, Portal revert)
+  // Document Receive: a case that started without a BP SC Number gets it here (it is not step data, it belongs to the case).
+  if (step === "documentReceive" && result.data.bpScNumber) {
+    const bp = result.data.bpScNumber;
+    delete result.data.bpScNumber;
+    const taken = useDb ? await sqlCaseNumberExists(bp, row.id) : (await readCases()).some((c) => c.id !== row.id && c.bpScNumber === bp);
+    if (taken) return NextResponse.json({ error: "This BP SC Number already exists on another case" }, { status: 409 });
+    row.bpScNumber = bp;
+  }
   // Document Receive sets the case price (price list, subsidy, system) that every later step reads.
   const priced = step === "documentReceive" ? result.data.pricing : null;
   if (priced) {
@@ -87,8 +153,8 @@ export async function POST(request, { params }) {
     row.stage = next;
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT); // next step: back to automatic
     if (next in TAT_DAYS) row.schedule[next] = newSchedule(next, now, tat);
-    // Login done also opens Site Survey (parallel to Payment Work Start).
-    if (((step === "login" && !agreementFirst(row)) || (step === "agreementUpload" && agreementFirst(row))) && row.steps.siteSurvey?.status !== "done") {
+    // Login done also opens Survey List (it runs in parallel with the rest of the flow).
+    if (step === "login" && row.steps.siteSurvey?.status !== "done") {
       row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now, tat);
     }
   }
@@ -138,7 +204,15 @@ export async function POST(request, { params }) {
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
-  await saveCase(row);
+  try {
+    await saveCase(row, { checkRevision: Boolean(fileField) });
+  } catch (error) {
+    if (error.code === "CASE_CHANGED") return fail(error.message);
+    if (error.code === "23505" && error.constraint_name === "cases_bp_sc_number_key") {
+      return NextResponse.json({ error: "This BP SC Number already exists on another case" }, { status: 409 });
+    }
+    throw error;
+  }
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
   if (useDb && resolvedIssue) {
     await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);

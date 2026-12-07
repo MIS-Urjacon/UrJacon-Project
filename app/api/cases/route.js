@@ -7,7 +7,8 @@ import { readUsers } from "@/lib/users";
 import { surveyOpen } from "@/lib/workflow";
 import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
 import { useDb } from "@/lib/pg";
-import { queryCasePage } from "@/lib/pipelineQueries";
+import { loginMisCaseSummary, queryCasePage, queryLoginMisCases } from "@/lib/pipelineQueries";
+import { canAccessPage } from "@/lib/access";
 
 const FILTER_FIELDS = {
   bp: (row) => row.bpScNumber,
@@ -20,6 +21,13 @@ export async function GET(request) {
   const users = await readUsers();
   const defaults = await readAssigneeDefaults(users);
   const query = readTableQuery(request);
+  if (query.params.get("view") === "login-mis") {
+    if (!canAccessPage(me, "login-pmsg")) return NextResponse.json({ error: "No access to Login PMSG" }, { status: 403 });
+    const matches = useDb
+      ? await queryLoginMisCases(me, defaults)
+      : (await readCases()).filter((row) => canSee(me, row, defaults)).map(loginMisCaseSummary);
+    return NextResponse.json(matches, { headers: { "Cache-Control": "private, no-store" } });
+  }
   if (useDb && query.params.get("paginate") === "1") {
     return NextResponse.json(await queryCasePage(query, me, users, defaults));
   }

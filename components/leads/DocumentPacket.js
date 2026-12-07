@@ -11,7 +11,7 @@ export const PACKET_DOCS = [
 
 // Returns an error message or null. `form` is the lead merged with the packet fields.
 export function validatePacket(form) {
-  if (!form.bpScNumber?.trim()) return "BP SC Number is required for Document Verification";
+  // BP SC Number is optional here: Document Receive asks for it when the lead does not have it yet.
   if (!form.state) return "Select Chhattisgarh or Odisha before handover";
   if (!form.email?.trim()) return "Email ID is required in the handover packet";
   if (form.source === "Agent" && !(Number(form.commission) > 0)) return "Agent Commission is required for an agent case";

@@ -13,17 +13,21 @@ function Frame({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const me = useMe();
-  const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
-  useEffect(() => { setNavOpen(false); }, [pathname]);
+  const [navOpenAt, setNavOpenAt] = useState(null); // route where the phone drawer was opened
+  const navOpen = navOpenAt === pathname; // navigation closes it without a state-setting effect
   useEffect(() => {
     const slug = slugOf(pathname);
-    if (me && slug && !canAccessPage(me, slug)) router.replace("/dashboard");
+    // The dashboard is the access-denied fallback. Never replace it with itself:
+    // a stale user/access snapshot must not turn into an endless full-page reload loop.
+    if (me && pathname !== "/dashboard" && slug && !canAccessPage(me, slug)) {
+      router.replace("/dashboard");
+    }
   }, [me, pathname, router]);
   return (
     <>
-      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+      <Sidebar open={navOpen} onClose={() => setNavOpenAt(null)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setNavOpen(true)} />
+        <Topbar onMenu={() => setNavOpenAt(pathname)} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </>

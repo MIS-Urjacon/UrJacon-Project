@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Inbox, Plus, Search } from "lucide-react";
+import { FileImage, FileText, Inbox, Plus, Search } from "lucide-react";
 import { Button, DateCell, Pill, Toast } from "@/components/ui";
 import Modal from "@/components/Modal";
 import DropSelect from "@/components/Select";
@@ -40,12 +40,11 @@ function Files({ files }) {
   return (
     <span className="inline-flex gap-1 align-middle">
       {list.map((f) => (
-        <a key={f.url} href={f.url} target="_blank" rel="noreferrer" title={f.name}
+        <a key={f.url} href={f.url} target="_blank" rel="noreferrer" title={f.name || "Open file"} aria-label={f.name ? `Open ${f.name}` : "Open file"}
           className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-brand">
           {f.url.endsWith(".pdf")
             ? <FileText size={14} className="text-slate-400" />
-            // eslint-disable-next-line @next/next/no-img-element
-            : <img src={f.url} alt={f.name || "File"} className="h-full w-full object-cover" />}
+            : <FileImage size={14} className="text-slate-400" />}
         </a>
       ))}
     </span>

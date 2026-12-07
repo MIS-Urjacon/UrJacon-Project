@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import DropSelect from "@/components/Select";
 import FileUpload from "@/components/FileUpload";
 import CaseDetails from "@/components/steps/CaseDetails";
+import CaseDocuments, { DOCUMENT_STEPS } from "@/components/steps/CaseDocuments";
 import { importantDetails } from "@/lib/caseDetails";
 import { materialDefault, materialItems } from "@/lib/materials";
 import { CaseSummary } from "@/components/ui";
@@ -67,6 +68,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
     <form onSubmit={submit} className="space-y-6">
       <CaseSummary row={row} />
       <CaseDetails items={importantDetails(row, stepKey)} />
+      {DOCUMENT_STEPS.includes(stepKey) && <CaseDocuments row={row} />}
       {["dispatch", "cashDispatch"].includes(stepKey) && !surveyReportDone(row) && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
           The survey is not completed for this case. Dispatch is blocked until the survey report is filled on the Survey List page.

@@ -65,7 +65,7 @@ export async function POST(request) {
   const guard = await requireLeadWriter();
   if (guard.error) return guard.error;
   const input = cleanLeadInput(await request.json());
-  const error = validateLead(input) || (input.bpScNumber ? null : "BP SC Number is required for a new lead");
+  const error = validateLead(input); // BP SC Number is optional: it is entered at Document Receive when not known yet
   if (error) return NextResponse.json({ error }, { status: 400 });
 
   const duplicate = await findOpenLeadByMobile(input.mobile);

@@ -38,11 +38,13 @@ export default function StepPage({
   columns,
   historyColumns = [], // this step's own submitted data, shown in History only
   Form,
+  pendingStatus,
+  statusFirst = false, // show the Status column right after Case ID instead of last
   modalTitle,
   modalWidth,
   modalBodyClass,
   showIssueTab = false, // split open issues into their own actionable queue
-  extraTab, // optional: one more tab { key, label, Component } shown after History (Component gets { rows })
+  extraTab, // optional: one more tab { key, label, Component } shown after History
 }) {
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
@@ -50,7 +52,7 @@ export default function StepPage({
   const [tab, setTab] = useState("pending");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(25);
   const [modal, setModal] = useState(null); // { row, readOnly }
   const [toast, setToast] = useState("");
   const [issueRows, setIssueRows] = useState(null); // cases whose issue is being reported (ticked rows)
@@ -79,12 +81,6 @@ export default function StepPage({
   }
 
   async function load(options = {}) {
-    if (extraTab && tab === extraTab.key) {
-      const response = await fetch("/api/cases", { cache: "no-store", signal: options.signal });
-      setRows(response.ok ? await response.json() : []);
-      setLoading(false);
-      return;
-    }
     const params = requestParams();
     const response = await fetch(`/api/cases?${params}`, { cache: "no-store", signal: options.signal });
     const data = response.ok ? await response.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} };
@@ -93,12 +89,13 @@ export default function StepPage({
     setLoading(false);
   }
   useEffect(() => {
+    if (tab === extraTab?.key) return;
     const controller = new AbortController();
     setLoading(true);
     load({ signal: controller.signal }).catch((error) => { if (error.name !== "AbortError") setLoading(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab]);
+  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab, extraTab?.key]);
 
   const { tat, now } = useTat(); // Settings > TAT: Planned / Actual / Delay
   const timing = (r) => scheduleTiming(r.schedule?.[stepKey], stepKey, tat, now);
@@ -126,17 +123,21 @@ export default function StepPage({
     setTimeout(() => setToast(""), 3000);
   }
 
-  async function submit(data) {
+  async function submit(data, options) {
     const res = await fetch(`/api/cases/${modal.row.id}/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ step: stepKey, data }),
+      body: JSON.stringify({ step: stepKey, data, ...options }),
     });
     const j = await res.json();
     if (!res.ok) return j.error;
     setModal(null);
     notify(
-      j.stage === stepKey
+      options?.action === "file-ready"
+        ? "File ready. Assign the case to a different employee for submission."
+        : options?.action === "return-file"
+        ? "File returned for preparation."
+        : j.stage === stepKey
         ? `Saved on hold. The case stays in ${isIssueTab ? "Issue data" : "Pending"}.`
         : stepKey === "siteSurvey" && j.steps?.siteSurvey?.status === "done" && j.stage !== "siteSurvey" && j.stage !== "done"
         ? `Survey completed. The case continues at ${STAGE_LABEL[j.stage]}.`
@@ -186,6 +187,7 @@ export default function StepPage({
   const statusPill = (r) => {
     const e = entry(r);
     const sch = r.schedule?.[stepKey];
+    if (isWorkTab && pendingStatus) return pendingStatus(r);
     return tab === "history" ? (
       e?.status === "hold" ? <Pill color="red">Sent back</Pill> : <Pill color="green">Completed</Pill>
     ) : e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt) ? (
@@ -221,7 +223,7 @@ export default function StepPage({
         </div>
 
         {extraTab && tab === extraTab.key ? (
-          <extraTab.Component rows={rows} />
+          <extraTab.Component />
         ) : (
           <>
         <div className={T.TOOLBAR}>
@@ -266,6 +268,7 @@ export default function StepPage({
                 )}
                 <th className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} z-30`}>Customer</th>
                 <th className={T.TH}>Case ID</th>
+                {statusFirst && <th className={T.TH}>Status</th>}
                 <th className={T.TH}>Timestamp</th>
                 {pageCols.map((c, i) => (
                   <th key={`${c.label}-${i}`} className={`${T.TH} ${c.num ? "text-right" : ""}`}>
@@ -282,7 +285,7 @@ export default function StepPage({
                 <th className={T.TH}>Planned Date</th>
                 {tab === "history" && <th className={T.TH}>Actual Date</th>}
                 {tab === "history" && <th className={T.TH}>Delay</th>}
-                <th className={T.TH}>Status</th>
+                {!statusFirst && <th className={T.TH}>Status</th>}
               </tr>
             </thead>
             <tbody>
@@ -318,6 +321,7 @@ export default function StepPage({
                         <CustomerCell row={r} />
                       </td>
                       <td className={`${T.TD} ${T.MONO}`}>{r.id}</td>
+                      {statusFirst && <td className={T.TD}>{statusPill(r)}</td>}
                       <td className={T.TD}>
                         <DateCell value={sch?.timestamp} />
                       </td>
@@ -348,7 +352,7 @@ export default function StepPage({
                           <td className={T.TD}>{delayCell(t)}</td>
                         </>
                       )}
-                      <td className={T.TD}>{statusPill(r)}</td>
+                      {!statusFirst && <td className={T.TD}>{statusPill(r)}</td>}
                     </tr>
                   );
                 })}

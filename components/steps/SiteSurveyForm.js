@@ -19,6 +19,7 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
     installationDate: prev?.installationDate ?? "",
     photosTaken: prev?.photosTaken ?? [],
     photoPdf: prev?.photoPdf ?? [],
+    photoItemFiles: prev?.photoItemFiles ?? {},
     surveyorRemarks: prev?.surveyorRemarks ?? "",
   });
   const [saving, setSaving] = useState(false);
@@ -30,7 +31,8 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
     setErr("");
     const unanswered = SURVEY_CHOICES.find((q) => q.required && !f[q.key]);
     if (unanswered) return setErr(`Select ${unanswered.label}`);
-    if (f.photoPdf.length === 0) return setErr("Upload the survey photos (PDF or images)");
+    const itemPhotos = SURVEY_PHOTOS.some((item) => (f.photoItemFiles[item] ?? []).length > 0);
+    if (f.photoPdf.length === 0 && !itemPhotos) return setErr("Upload the survey photos (PDF or images)");
     setSaving(true);
     const msg = await onSubmit(f);
     setSaving(false);
@@ -45,6 +47,12 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
       <p className="rounded-lg bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
         The survey date and the surveyor (you, from your login) are saved automatically when you submit.
       </p>
+
+      {prev?.status === "hold" && prev.smartMeterPresent === "No" && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Smart meter needed. Once the smart meter is installed, select Yes in <b>Smart Meter Present?</b> and submit: only then the survey is completed.
+        </p>
+      )}
 
       <fieldset disabled={readOnly}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Smart meter</legend>
@@ -106,19 +114,24 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
       <fieldset disabled={readOnly}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Photo checklist &amp; remarks</legend>
         <p className="mb-3 text-sm text-slate-500">Take clear photos of each item during the survey and make one PDF of them (or upload the photos as images). Tick each photo that was taken, then upload the file(s) and share them with Manoj Bhoi or Sameer.</p>
-        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           {SURVEY_PHOTOS.map((item) => (
-            <label key={item} className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[var(--color-brand)]" checked={f.photosTaken.includes(item)} onChange={(e) => set("photosTaken", e.target.checked ? [...f.photosTaken, item] : f.photosTaken.filter((x) => x !== item))} />
-              {item}
-            </label>
+            <div key={item}>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[var(--color-brand)]" checked={f.photosTaken.includes(item)} onChange={(e) => set("photosTaken", e.target.checked ? [...f.photosTaken, item] : f.photosTaken.filter((x) => x !== item))} />
+                {item}
+              </label>
+              <div className="mt-1.5 pl-6">
+                <FileUpload files={f.photoItemFiles[item] ?? []} onChange={(files) => setF((cur) => ({ ...cur, photosTaken: files.length > 0 && !cur.photosTaken.includes(item) ? [...cur.photosTaken, item] : cur.photosTaken, photoItemFiles: { ...cur.photoItemFiles, [item]: files } }))} max={2} readOnly={readOnly} compact folder="Site-Survey" />
+              </div>
+            </div>
           ))}
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <Label required>Survey Photos (PDF / images)</Label>
+            <Label required={!SURVEY_PHOTOS.some((item) => (f.photoItemFiles[item] ?? []).length > 0)}>Survey Photos (PDF / images)</Label>
             <FileUpload files={f.photoPdf} onChange={(files) => set("photoPdf", files)} max={5} readOnly={readOnly} compact folder="Site-Survey" />
-            <p className="mt-1 text-xs text-slate-400">One PDF or up to 5 images (JPG, PNG, WEBP), each up to 5 MB.</p>
+            <p className="mt-1 text-xs text-slate-400">One PDF or up to 5 images (JPG, PNG, WEBP), each up to 5 MB. Not needed when every photo is uploaded against its item above.</p>
           </div>
           <label className="block sm:col-span-2"><Label required>Surveyor Remarks</Label><textarea rows={3} className="field !h-auto py-2.5" required value={f.surveyorRemarks} onChange={(e) => set("surveyorRemarks", e.target.value)} /></label>
         </div>
@@ -151,6 +164,7 @@ function ImportantDetails({ row }) {
     ["Inverter", row.quotationInverter || defaultInverter(kw, row.quotationGridType)],
     ["Payment Mode", row.steps?.paymentWorkStart?.cashOrLoan || row.steps?.documentReceive?.paymentMode || row.preferredPaymentMode],
     ["PMSG Application No.", login?.applicationNo],
+    ["Login Remark", login?.remark],
     ["Quotation", row.quotationReference],
   ].filter(([, value]) => value);
   const hasLocation = row.latitude != null && row.longitude != null;

@@ -7,6 +7,8 @@ import { canAssign, canManagePageAssignment, recordIsOnPage } from "@/lib/assign
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { logAssignments } from "@/lib/assignments";
 import { STEPS } from "@/lib/steps";
+import { STEP_PAGE } from "@/lib/access";
+import { CORRECTION_FILE_FIELDS } from "@/lib/correctionFile";
 
 // Assign leads / cases to one or several employees: { type: "lead" | "case", ids: [], userIds: [] }.
 // An empty userIds list removes the assignment (everyone with the page access sees the work again).
@@ -53,11 +55,14 @@ export async function POST(request) {
     if (!globalAccess && !recordIsOnPage(record, page)) {
       return NextResponse.json({ error: "You can assign only work currently on your page" }, { status: 403 });
     }
+    if (type === "case" && Object.keys(CORRECTION_FILE_FIELDS).some((step) => STEP_PAGE[step] === page) && !recordIsOnPage(record, page)) {
+      return NextResponse.json({ error: "The case moved to another page. Refresh the list." }, { status: 409 });
+    }
     records.push(record);
   }
   if (records.length === 0) return NextResponse.json({ error: "Record not found" }, { status: 404 });
 
-  let done = 0;
+  const saved = [];
   for (const record of records) {
     const updated = page === "site-survey"
       ? {
@@ -69,24 +74,31 @@ export async function POST(request) {
           surveyAssignedAt: fields.assignedAt,
         }
       : { ...record, ...fields };
-    if (type === "case") await saveCase(updated);
-    else await saveLead(updated);
-    done++;
+    try {
+      if (type === "case") await saveCase(updated, { checkRevision: Boolean(CORRECTION_FILE_FIELDS[record.stage]) });
+      else await saveLead(updated);
+      saved.push(updated);
+    } catch (error) {
+      if (error.code !== "CASE_CHANGED") throw error;
+    }
   }
+  const done = saved.length;
+  if (!done) return NextResponse.json({ error: "The selected cases changed. Refresh the list and try again." }, { status: 409 });
   // Track it: one log row per assignee (their bell message), or one "removed" row.
   const pageLabel = STEPS.find((step) => step.slug === page)?.title ?? page;
   const entry = (record) => ({
     recordType: type, recordId: record.id, customerName: record.customerName ?? "", bpScNumber: record.bpScNumber ?? "",
     kind: "temporary", page, pageLabel, assignedById: me.id, assignedByName: me.name, assignedOn, assignedAt: now,
   });
-  await logAssignments(records.flatMap((record) => assignees.length
+  await logAssignments(saved.flatMap((record) => assignees.length
     ? assignees.map((u) => ({ ...entry(record), action: "assigned", assignedToId: u.id, assignedToName: u.name }))
     : [{ ...entry(record), action: "removed", assignedToId: "", assignedToName: "" }]));
   const noun = `${done} ${type === "case" ? "case" : "lead"}${done > 1 ? "s" : ""}`;
   return NextResponse.json({
     ok: true,
-    message: assignees.length
+    message: (assignees.length
       ? `Assigned ${noun} to ${assignees.map((u) => u.name).join(", ")}.`
-      : `Assignment removed from ${noun}. The page's normal assignees can see ${done > 1 ? "them" : "it"}.`,
+      : `Assignment removed from ${noun}. The page's normal assignees can see ${done > 1 ? "them" : "it"}.`)
+      + (done < records.length ? " Some cases changed and were skipped." : ""),
   });
 }

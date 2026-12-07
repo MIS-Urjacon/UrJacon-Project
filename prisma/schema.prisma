@@ -210,6 +210,8 @@ model CallTracker {
   visitBy      String    @default("") @map("visit_by")
   remark       String    @default("")
   byUser       String    @default("") @map("by_user")
+  officeCode   String    @default("") @map("office_code") // Visit required: the office chosen (Settings > Office)
+  officeAddress String   @default("") @map("office_address")
   lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
@@ -273,7 +275,7 @@ model Case {
   stage           String   @default("documentReceive") // step key, or "done"
   version         Int      @default(1) // optimistic lock: raised by a trigger on every update
 
-  bpScNumber         String    @unique @map("bp_sc_number")
+  bpScNumber         String?   @unique @map("bp_sc_number") // optional until Document Receive
   customerName       String    @map("customer_name")
   mobile             String    @default("")
   email              String    @default("")
@@ -382,6 +384,8 @@ model CaseStep {
   subsidyDisbursal         SubsidyDisbursal?
   chequeDeposit            ChequeDeposit?
   balanceClearance         BalanceClearance?
+  fileSubmission           FileSubmission?
+  meterInstallation        MeterInstallation?
   warranty                 Warranty?
 
   @@unique([caseId, stepKey, attempt])
@@ -389,7 +393,9 @@ model CaseStep {
   @@map("case_steps")
 }
 
-// Every uploaded file. kind = the form field it belongs to (aadhaarFiles, meterImages, ownershipDocument, ...).
+// Files of leads, quotations, issues and a case's own ownership document. Files uploaded on a case PAGE are not here: they are
+// jsonb columns of that page's own table (document_receive.ownership_files, survey_list.photo_files, ...).
+// kind = the form field it belongs to.
 model Attachment {
   id          Int      @id @default(autoincrement())
   leadId      String?  @map("lead_id")
@@ -592,6 +598,8 @@ model Assignment {
 // Meter Installation, Tariff Code Check) have no detail table.
 
 // Document Receive: price, system, the 4 received documents, correction (step key: documentReceive)
+// The uploaded files are jsonb columns of this table (aadhaar_files ... ownership_files); the Remark is case_steps.remark;
+// the BP SC Number typed here is cases.bp_sc_number.
 model DocumentReceive {
   id                 Int       @id @default(autoincrement())
   caseStepId         Int       @unique @map("case_step_id")
@@ -621,6 +629,12 @@ model DocumentReceive {
   correctionType     String?   @map("correction_type")
   correctionReason   String?   @map("correction_reason")
   verificationResult String?   @map("verification_result")
+  aadhaarFiles           Json @default("[]") @map("aadhaar_files") // documentReceive upload: [{url, name, type?}]
+  panFiles               Json @default("[]") @map("pan_files") // documentReceive upload: [{url, name, type?}]
+  passbookFiles          Json @default("[]") @map("passbook_files") // documentReceive upload: [{url, name, type?}]
+  billFiles              Json @default("[]") @map("bill_files") // documentReceive upload: [{url, name, type?}]
+  terracePhotoFiles      Json @default("[]") @map("terrace_photo_files") // documentReceive upload: [{url, name, type?}]
+  ownershipFiles         Json @default("[]") @map("ownership_files") // documentReceive upload: [{url, name, type?}]
   caseStep           CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("document_receive")
@@ -656,6 +670,7 @@ model NameCorrection {
   id            Int      @id @default(autoincrement())
   caseStepId    Int      @unique @map("case_step_id")
   correctedName String?  @map("corrected_name")
+  correctionFiles        Json @default("[]") @map("correction_files") // nameCorrection upload: [{url, name, type?}]
   caseStep      CaseStep @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("name_correction")
@@ -666,6 +681,8 @@ model OwnerChange {
   id           Int      @id @default(autoincrement())
   caseStepId   Int      @unique @map("case_step_id")
   newOwnerName String?  @map("new_owner_name")
+  previousOwnerName String? @map("previous_owner_name") // the name before the change (the case then carries the new one)
+  ownerFiles             Json @default("[]") @map("owner_files") // ownerChange upload: [{url, name, type?}]
   caseStep     CaseStep @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("owner_change")
@@ -677,6 +694,7 @@ model Agreement {
   caseStepId    Int       @unique @map("case_step_id")
   agreementDate DateTime? @map("agreement_date") @db.Date
   stampAmount   Decimal?  @map("stamp_amount") @db.Decimal(14, 2)
+  agreementFiles         Json @default("[]") @map("agreement_files") // agreementUpload upload: [{url, name, type?}]
   caseStep      CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("make_agreement")
@@ -715,6 +733,7 @@ model SiteSurvey {
   installationDate      DateTime? @map("installation_date") @db.Date
   photosTaken           Json?     @map("photos_taken")
   surveyorRemarks       String?   @map("surveyor_remarks")
+  photoFiles             Json @default("[]") @map("photo_files") // siteSurvey upload: [{url, name, type?}]
   caseStep              CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("survey_list")
@@ -736,6 +755,7 @@ model Jansamarth {
   id           Int       @id @default(autoincrement())
   caseStepId   Int       @unique @map("case_step_id")
   approvalDate DateTime? @map("approval_date") @db.Date
+  bankFileFiles          Json @default("[]") @map("bank_file_files") // janSamarth upload: [{url, name, type?}]
   caseStep     CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("jansamarth")
@@ -807,6 +827,7 @@ model CashApproval {
   id         Int      @id @default(autoincrement())
   caseStepId Int      @unique @map("case_step_id")
   approver   String?
+  approvalFiles          Json @default("[]") @map("approval_files") // cashApproval upload: [{url, name, type?}]
   caseStep   CaseStep @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("check_for_approval")
@@ -835,6 +856,8 @@ model CashReceipt {
   amountReceived Decimal?  @map("amount_received") @db.Decimal(14, 2)
   receiptDate    DateTime? @map("receipt_date") @db.Date
   signedBy       String?   @map("signed_by")
+  receiptFiles           Json @default("[]") @map("receipt_files") // cashReceipt upload: [{url, name, type?}]
+  invoiceFiles           Json @default("[]") @map("invoice_files") // cashReceipt upload: [{url, name, type?}]
   caseStep       CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("accounts_cash_receipt")
@@ -888,6 +911,9 @@ model InstallationComplete {
   installerName       String?   @map("installer_name")
   installerNameType   String    @default("installer") @map("installer_type")
   installerNameMaster Master?   @relation("InstallationComplete_installerName", fields: [installerNameType, installerName], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
+  panelSerialFiles       Json @default("[]") @map("panel_serial_files") // installationComplete upload: [{url, name, type?}]
+  inverterSerialFiles    Json @default("[]") @map("inverter_serial_files") // installationComplete upload: [{url, name, type?}]
+  plantGeotagFiles       Json @default("[]") @map("plant_geotag_files") // installationComplete upload: [{url, name, type?}]
   caseStep            CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("installation_pending")
@@ -900,6 +926,9 @@ model BillDcr {
   billNo       String?   @map("bill_no")
   dcrNo        String?   @map("dcr_no")
   documentDate DateTime? @map("document_date") @db.Date
+  invoiceFiles           Json @default("[]") @map("invoice_files") // billDcr upload: [{url, name, type?}]
+  dcrFiles               Json @default("[]") @map("dcr_files") // billDcr upload: [{url, name, type?}]
+  workCompletionFiles    Json @default("[]") @map("work_completion_files") // billDcr upload: [{url, name, type?}]
   caseStep     CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("bill_dcr")
@@ -924,6 +953,7 @@ model InspectionFile {
   filedDate       DateTime? @map("filed_date") @db.Date
   filedBy         String?   @map("filed_by")
   routeLeadTime   Decimal?  @map("route_lead_time") @db.Decimal(8, 2)
+  inspectionFiles        Json @default("[]") @map("inspection_files") // inspectionFile upload: [{url, name, type?}]
   caseStep        CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("inspection_filing")
@@ -971,6 +1001,7 @@ model FinalBankFile {
   id            Int       @id @default(autoincrement())
   caseStepId    Int       @unique @map("case_step_id")
   submittedDate DateTime? @map("submitted_date") @db.Date
+  finalBankFiles         Json @default("[]") @map("final_bank_files") // finalBankFile upload: [{url, name, type?}]
   caseStep      CaseStep  @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
 
   @@map("final_30_percent_file")
@@ -1075,4 +1106,34 @@ model WorkingHours {
   sundayOff   Boolean @default(true) @map("sunday_off")
 
   @@map("working_hours")
+}
+
+// Settings > System Masters > Office: code + address, picked in Call Tracker when a visit is required.
+model Office {
+  code      String @id
+  address   String @default("")
+  sortOrder Int    @default(0) @map("sort_order")
+
+  @@map("offices")
+}
+
+// File Submission in Bank (step key: fileSubmission): the submitted bank file
+model FileSubmission {
+  id              Int      @id @default(autoincrement())
+  caseStepId      Int      @unique @map("case_step_id")
+  submissionFiles Json     @default("[]") @map("submission_files") // [{url, name, type?}]
+  caseStep        CaseStep @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
+
+  @@map("file_submission")
+}
+
+// Meter Installation (step key: meterInspection): meter images and geotag
+model MeterInstallation {
+  id               Int      @id @default(autoincrement())
+  caseStepId       Int      @unique @map("case_step_id")
+  meterImages      Json     @default("[]") @map("meter_images") // [{url, name, type?}]
+  meterGeotagFiles Json     @default("[]") @map("meter_geotag_files")
+  caseStep         CaseStep @relation(fields: [caseStepId], references: [id], onDelete: Cascade)
+
+  @@map("meter_installation")
 }
