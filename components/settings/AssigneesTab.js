@@ -5,7 +5,7 @@ import Modal from "@/components/Modal";
 import { Button, Toast } from "@/components/ui";
 import { ROLE_LABEL, GRANTABLE_PAGES, canAccessPage } from "@/lib/access";
 import { canAssign } from "@/lib/assign";
-import { ownerIds } from "@/lib/pageOwners";
+import { ownerIds } from "@/lib/pageOwners"; 
 import { STEPS } from "@/lib/steps";
 
 const th = "whitespace-nowrap border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase tracking-wide";
