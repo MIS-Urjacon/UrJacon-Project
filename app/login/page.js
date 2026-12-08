@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Sun, Eye, EyeOff, LogIn, Lock, User } from "lucide-react";
+import { Eye, EyeOff, LogIn, Lock, User } from "lucide-react";
 import { Button } from "@/components/ui";
 
 export default function LoginPage() {
@@ -52,15 +52,12 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-brand/10" />
 
       <div className="anim-pop relative w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.25)]">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-dark text-white">
-            <Sun size={20} />
-          </div>
-          <div className="leading-tight">
-            <div className="text-lg font-semibold tracking-tight text-slate-900">Urjacon</div>
-            <div className="text-xs text-slate-500">PM Surya Ghar process</div>
-          </div>
+        {/* The logo has its own white background: a white plate keeps it clean in dark mode too. */}
+        <div className="inline-block rounded-lg" style={{ background: "#fff" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/urjacon-logo.png" alt="UrjaCon - apni bijli, apna control" width={906} height={509} className="block h-14 w-auto" />
         </div>
+        <div className="mt-1 text-xs text-slate-500">PM Surya Ghar process</div>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-slate-900">Sign in</h1>
         <p className="mt-1 text-sm text-slate-500">Enter your username and password to continue.</p>

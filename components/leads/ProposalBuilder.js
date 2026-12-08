@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, MapPin, Upload, X } from "lucide-react";
+import { Camera, ChevronDown, MapPin, Upload, X } from "lucide-react";
+import { useCameraDevice } from "@/lib/useTouch";
 import {
   AC_SIZES, BASE_BRANDS, BRAND_LABEL, DEF, EARTHS, NDCR_STRUCT, STRUCTS, applyProduct, buildMap, compute, earthAdder,
   filtered, geoSearch, inr, kwStr, num, priceOf, codeOf, productOf, setKey, siteLoc, sizeMismatch, structAdder, today,
@@ -55,6 +56,7 @@ const Grid = ({ children }) => <div className="grid grid-cols-2 gap-3">{children
 export default function ProposalBuilder({ proposal, setProposal, paymentMode, modeOptions, onPaymentMode }) {
   const s = proposal.state;
   const media = proposal.media;
+  const camera = useCameraDevice(); // phones: a Camera button next to Upload
   const c = compute(s);
   const p = c.p;
   const [mapNote, setMapNote] = useState("");
@@ -389,6 +391,12 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
               <Upload size={13} />{busy === kind ? "Uploading..." : "Upload"}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => upload(kind, event)} />
             </label>
+            {camera && (
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:border-brand hover:text-brand-dark">
+                <Camera size={13} />Camera
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => upload(kind, event)} />
+              </label>
+            )}
           </div>
         ))}
         <Field label="3D design link (clickable in the PDF)"><input {...input("designLink")} placeholder="https://" /></Field>

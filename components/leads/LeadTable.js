@@ -6,7 +6,7 @@ import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 
-// Lead tables (Leads, Call Tracker, Quotation history): one value per column, the
+// Lead tables (Leads, Lead Tracker, Quotation history): one value per column, the
 // Action and Customer columns pinned on the left. Column shape: { key, label, render(lead), num?, mono? }.
 
 const EMPTY = <span className="text-slate-300">—</span>;
@@ -37,15 +37,19 @@ export const LEAD_ID = [
   { key: "mobile", label: "Mobile", mono: true, render: (l) => text(l.mobile) },
   { key: "created", label: "Created", render: (l) => <DateCell value={l.timestamp} /> },
   { key: "source", label: "Source", render: (l) => text(l.source) },
-  { key: "agent", label: "Agent", render: (l) => text(l.agent) },
+  { key: "agent", label: "Submitted By", render: (l) => text(l.agent) },
   { key: "kw", label: "kW Wanted", num: true, render: (l) => (l.kwWanted ? `${l.kwWanted} kW` : EMPTY) },
   { key: "productCode", label: "Product Code", mono: true, render: (l) => text(l.productCode) },
   { key: "sitePhoto", label: "Site Photo", render: (l) => <SitePhoto photo={l.locationPhoto} /> },
 ];
 
+// Who has the work: shown before the Lead ID on every lead table.
+export const ASSIGN_COLUMNS = [
+  { key: "assigned", label: "Assigned To", render: (l) => <AssigneeCell row={l} /> },
+];
+
 // Columns every lead table ends with.
 export const leadTail = (stageLabel) => [
-  { key: "assigned", label: "Assigned To", render: (l) => <AssigneeCell row={l} /> },
   { key: "assignment", label: "Assignment", render: (l) => <AssignmentCell row={l} /> },
   { key: "followUp", label: "Next Follow-up", render: (l) => <DateCell value={l.nextFollowUp} /> },
   { key: "priority", label: "Priority", render: (l) => (l.temperature ? <Pill color={TEMPERATURE_COLOR[l.temperature]}>{l.temperature}</Pill> : EMPTY) },
@@ -59,22 +63,30 @@ export const ISSUE_COLUMNS = [
 
 export { clip, text, EMPTY };
 
-export default function LeadTable({ rows, loading, columns, actionHeader, renderAction, isPicked = () => false, empty, wideAction = false }) {
+// Optional `renderDetails(lead)` adds a pinned "Details" column right after Action (Leads page: one button that
+// shows every column of the row). Other pages do not pass it, so their tables are unchanged.
+const DETAILS_W = 72;
+export default function LeadTable({ rows, loading, columns, actionHeader, renderAction, renderDetails, isPicked = () => false, empty, wideAction = false }) {
   const hasAction = Boolean(renderAction);
+  const hasDetails = hasAction && Boolean(renderDetails);
   const pinCustomer = !hasAction ? T.PIN_FIRST : wideAction ? T.PIN_AFTER_WIDE : T.PIN_AFTER_ACTION;
-  const actionW = wideAction ? T.ACTION_W_WIDE : T.ACTION_W;
-  const colCount = (hasAction ? 1 : 0) + 1 + columns.length;
+  const actionW = wideAction === "xl" ? T.ACTION_W_XL : wideAction ? T.ACTION_W_WIDE : T.ACTION_W;
+  const actionPx = wideAction === "xl" ? 176 : wideAction ? 168 : 104;
+  const customerPin = hasDetails ? { left: actionPx + DETAILS_W } : undefined;
+  const detailsStyle = { left: actionPx, width: DETAILS_W, minWidth: DETAILS_W, maxWidth: DETAILS_W };
+  const colCount = (hasAction ? 1 : 0) + (hasDetails ? 1 : 0) + 1 + columns.length;
   return (
     <div className={T.TABLE_WRAP}>
       <table className={`${T.TABLE} hidden md:table`}>
         <thead>
           <tr>
             {hasAction && (
-              <th className={`${T.TH} ${T.PIN_ACTION} ${actionW} z-30`}>
+              <th className={`${T.TH} ${T.PIN_ACTION} ${T.PIN_PAD} ${actionW} z-30`}>
                 <div className="flex items-center gap-3">{actionHeader}</div>
               </th>
             )}
-            <th className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} z-30`}>Customer</th>
+            {hasDetails && <th style={detailsStyle} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>}
+            <th style={customerPin} className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
             {columns.map((c) => (
               <th key={c.key} className={`${T.TH} ${c.num ? "text-right" : ""}`}>
                 {c.label}
@@ -98,11 +110,12 @@ export default function LeadTable({ rows, loading, columns, actionHeader, render
               return (
                 <tr key={lead.id} className={picked ? T.ROW_SELECTED : T.ROW}>
                   {hasAction && (
-                    <td className={`${T.TD} ${T.PIN_ACTION} ${actionW} z-10 ${pinBg}`}>
+                    <td className={`${T.TD} ${T.PIN_ACTION} ${T.PIN_PAD} ${actionW} z-10 ${pinBg}`}>
                       <div className="flex items-center gap-3">{renderAction(lead)}</div>
                     </td>
                   )}
-                  <td className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} z-10 ${pinBg}`}>
+                  {hasDetails && <td style={detailsStyle} className={`${T.TD} sticky ${T.PIN_PAD} z-10 ${pinBg}`}>{renderDetails(lead)}</td>}
+                  <td style={customerPin} className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${pinBg}`}>
                     <span className="font-medium text-slate-900">{lead.customerName || "—"}</span>
                   </td>
                   {columns.map((c) => (

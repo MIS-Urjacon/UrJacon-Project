@@ -10,7 +10,8 @@ import { canAccessPage, slugOf } from "@/lib/access";
 //   - a page is sent through /api/auth/refresh?next=<page>, which uses the 7-day refresh cookie to issue new tokens
 //     and comes straight back (or goes to /login when the refresh token is gone / revoked);
 //   - an API call gets 401 with code "token_expired"; the browser (lib/authFetch.js) refreshes and repeats the call.
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout"];
+// The logo files are public too: the login page shows the logo before anyone is signed in.
+const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/urjacon-logo-trim.png", "/urjacon-logo.png"];
 
 export async function proxy(request) {
   const { pathname, search } = request.nextUrl;

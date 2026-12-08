@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readUsers } from "@/lib/users";
 import { getSession } from "@/lib/session";
 
-// Active employees (id + name only), e.g. for "Visit By" in Call Tracker. Any signed-in user.
+// Active employees (id + name only), e.g. for "Visit By" in Lead Tracker. Any signed-in user.
 export async function GET() {
   const me = await getSession();
   if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

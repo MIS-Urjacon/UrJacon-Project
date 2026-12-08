@@ -1,5 +1,5 @@
 // Adds one demo record to every page, using the app's own API so every rule is validated.
-// Follows the current flow: Call Tracker "Document given" -> Document Receive (price set there) ->
+// Follows the current flow: Lead Tracker "Document given" -> Document Receive (price set there) ->
 // Document Verification -> Login -> [Name Correction | Owner Change] -> Agreement -> Survey / Payment.
 //   1. npm run build && npx next start -p 3101      (or any running copy of the app)
 //   2. node scripts/seed-demo-data.mjs http://localhost:3101

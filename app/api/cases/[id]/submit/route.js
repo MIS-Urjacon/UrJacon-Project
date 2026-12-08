@@ -7,6 +7,8 @@ import { canSubmitStep } from "@/lib/access";
 import { assigneeIds, canAssign, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { documentIssueReturnStep } from "@/lib/issues";
+import { readUsers } from "@/lib/users";
+import { logAssignments } from "@/lib/assignments";
 import { useDb } from "@/lib/pg";
 import { sqlCaseNumberExists } from "@/lib/sql";
 import { readTatConfig } from "@/lib/tatConfig";
@@ -204,6 +206,18 @@ export async function POST(request, { params }) {
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
+  // Document Receive: a document marked "Need correction" gives this task, temporarily, to Soniya (the next step or a
+  // clean resubmit clears it again: the explicit assignment is dropped when the case moves on).
+  let soniya = null;
+  if (step === "documentReceive" && result.hold && (result.data.correctionDocuments ?? []).length) {
+    soniya = (await readUsers()).find((u) => u.active && ["soniya", "sonia"].includes(String(u.name ?? "").trim().toLowerCase().split(/\s+/)[0])) ?? null;
+    if (soniya) {
+      Object.assign(row, {
+        assignedToIds: [soniya.id], assignedTo: soniya.id, assignedToName: soniya.name,
+        assignedBy: row.steps[step].submittedBy, assignedAt: now, assignedVia: "correction",
+      });
+    }
+  }
   try {
     await saveCase(row, { checkRevision: Boolean(fileField) });
   } catch (error) {
@@ -216,6 +230,15 @@ export async function POST(request, { params }) {
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
   if (useDb && resolvedIssue) {
     await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);
+  }
+  if (soniya) {
+    await logAssignments([{
+      recordType: "case", recordId: row.id, customerName: row.customerName ?? "", bpScNumber: row.bpScNumber ?? "",
+      kind: "temporary", action: "assigned", page: "document-receive", pageLabel: "Document Receive",
+      assignedById: me.id ?? "", assignedByName: row.steps[step].submittedBy,
+      assignedOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), assignedAt: now,
+      assignedToId: soniya.id, assignedToName: soniya.name,
+    }]).catch(() => {});
   }
   return NextResponse.json(row);
 }

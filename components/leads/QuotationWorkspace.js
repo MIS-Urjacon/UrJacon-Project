@@ -5,6 +5,12 @@ import DropSelect from "@/components/Select";
 import { Label } from "@/components/steps/shared";
 import QuotationForm from "@/components/leads/QuotationForm";
 
+// The lead as a fresh quotation starts: customer details kept, the earlier quotation's reference, size, price and proposal cleared.
+const blankQuotation = (lead) => ({
+  ...lead, quotationReference: "", quotationProposal: null, kwWanted: "", dealAmount: 0,
+  quotationCentralSubsidy: 0, quotationStateSubsidy: 0, quotationSubsidy: 0, quotationTerms: "", productCode: "",
+});
+
 // Quotation > Pending. No table: the quotation format is always on screen. Choose a BP SC Number and
 // that lead's details fill the quotation; then save the draft or send it.
 export default function QuotationWorkspace({ rows, loading, reload, notify, revising, clearRevising }) {
@@ -13,6 +19,8 @@ export default function QuotationWorkspace({ rows, loading, reload, notify, revi
   const [direct, setDirect] = useState(false);
   const [directKey, setDirectKey] = useState(0);
   const reviseMode = Boolean(revising) && id === revising.id;
+  // History > New quotation
+  const newMode = reviseMode && Boolean(revising.newQuotation);
   const lead = reviseMode ? revising : rows.find((row) => row.id === id);
   const options = [...rows, ...(reviseMode && !rows.some((row) => row.id === revising.id) ? [revising] : [])].sort((a, b) => (a.bpScNumber || a.id).localeCompare(b.bpScNumber || b.id));
 
@@ -54,7 +62,7 @@ export default function QuotationWorkspace({ rows, loading, reload, notify, revi
       {direct ? (
         <QuotationForm key={`direct-${directKey}`} walkIn row={{}} onComplete={done} onCancel={() => setDirect(false)} />
       ) : lead ? (
-        <QuotationForm key={`${lead.id}-${reviseMode ? "revise" : "new"}`} row={lead} revising={reviseMode} onComplete={done} onRefresh={reload} onCancel={() => choose("")} />
+        <QuotationForm key={`${lead.id}-${newMode ? "newquote" : reviseMode ? "revise" : "new"}`} row={newMode ? blankQuotation(lead) : lead} revising={reviseMode && !newMode} newQuote={newMode} onComplete={done} onRefresh={reload} onCancel={() => choose("")} />
       ) : (
         <QuotationForm key="idle" idle row={{}} onComplete={() => {}} onCancel={() => {}} />
       )}

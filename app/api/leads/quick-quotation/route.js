@@ -3,7 +3,7 @@ import { cleanLeadInput, validateLead, createLead } from "@/lib/leads";
 import { getSession, requireLeadWriter } from "@/lib/session";
 
 // A quotation made for a client who is not a lead yet (no BP SC Number): the record is kept with status
-// "quotation", so it never appears in Leads, Call Tracker, the Dashboard or Reports. It shows only on the
+// "quotation", so it never appears in Leads, Lead Tracker, the Dashboard or Reports. It shows only on the
 // Quotation page (History), where it can be viewed and revised like any other quotation.
 export async function POST(request) {
   const guard = await requireLeadWriter();

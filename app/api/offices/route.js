@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession, requireAdmin } from "@/lib/session";
 import { cleanOffice, readOffices, removeOffice, saveOffice } from "@/lib/offices";
 
-// Office master. Anyone signed in reads it (Call Tracker dropdown); only the admin changes it.
+// Office master. Anyone signed in reads it (Lead Tracker dropdown); only the admin changes it.
 export async function GET() {
   if (!(await getSession())) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   return NextResponse.json(await readOffices());

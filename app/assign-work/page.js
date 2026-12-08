@@ -4,10 +4,11 @@ import Link from "next/link";
 import { Inbox, Search } from "lucide-react";
 import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
-import { InlineFilters, useTableFilters } from "@/components/TableFilters";
+import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 
 const FILTERS = [
   { key: "bp", label: "BP SC Number", get: (r) => r.bpScNumber },
@@ -28,7 +29,8 @@ export default function AssignWorkPage() {
   const [tab, setTab] = useState("active");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(25);
+  const [details, setDetails] = useState(null); // assignment whose every column is shown (eye icon, uses the loaded row)
   const filters = useTableFilters(FILTERS, () => setPage(1));
   const debouncedQuery = useDebouncedValue(q);
 
@@ -39,16 +41,8 @@ export default function AssignWorkPage() {
     return params;
   }
 
-  async function searchFilterOptions(key, term) {
-    const params = requestParams();
-    params.set("page", "1");
-    params.set("pageSize", "100");
-    params.delete(`filter.${key}`);
-    params.set("optionField", key);
-    params.set("optionQ", term);
-    const response = await fetch(`/api/assignments?${params}`, { cache: "no-store" });
-    const result = response.ok ? await response.json() : { filterOptions: {} };
-    return result.filterOptions?.[key] ?? [];
+  function searchFilterOptions(key, term, signal) {
+    return fetchFilterOptions("/api/assignments", requestParams(), key, term, signal);
   }
 
   useEffect(() => {
@@ -120,7 +114,8 @@ export default function AssignWorkPage() {
             <thead>
               <tr>
                 <th scope="col" className={`${th} ${T.NUM}`}>No.</th>
-                <th className={`${th} ${T.PIN_FIRST} ${T.PIN_EDGE} z-30`}>Customer</th>
+                <th style={detailsStyle(0)} className={`${th} sticky ${T.PIN_PAD} z-30`}>Details</th>
+                <th style={{ left: DETAILS_W }} className={`${th} ${T.PIN_FIRST} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
                 <th className={th}>Record ID</th>
                 <th className={th}>Assign Date</th>
                 <th className={th}>Assigned At</th>
@@ -135,12 +130,13 @@ export default function AssignWorkPage() {
             </thead>
             <tbody>
               {loading && Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i}><td colSpan={12} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
+                <tr key={i}><td colSpan={13} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
               ))}
               {!loading && shown.map((r, i) => (
                 <tr key={r.id} className={T.ROW}>
                   <td className={`${td} ${T.NUM}`}>{rowOffset + i + 1}</td>
-                  <td className={`${td} ${T.PIN_FIRST} ${T.PIN_EDGE} z-10 ${T.PIN_BG}`}><span className="font-medium text-slate-900">{r.customerName || "—"}</span></td>
+                  <td style={detailsStyle(0)} className={`${td} sticky ${T.PIN_PAD} z-10 ${T.PIN_BG}`}><DetailsButton onClick={() => setDetails(r)} name={r.customerName} /></td>
+                  <td style={{ left: DETAILS_W }} className={`${td} ${T.PIN_FIRST} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${T.PIN_BG}`}><span className="font-medium text-slate-900">{r.customerName || "—"}</span></td>
                   <td className={`${td} ${T.MONO}`}>{r.recordId || "—"}</td>
                   <td className={`${td} tabular-nums`}>{shortDay(r.assignedOn)}</td>
                   <td className={td}><DateCell value={r.assignedAt} /></td>
@@ -185,6 +181,26 @@ export default function AssignWorkPage() {
             </div>
           )}
         </div>
+
+        <DetailsModal
+          open={!!details}
+          onClose={() => setDetails(null)}
+          title="Assignment details"
+          subtitle={details ? `${details.customerName || "—"} · ${details.recordId || ""}` : ""}
+          items={details ? [
+            { label: "Customer", value: details.customerName },
+            { label: "Record ID", value: details.recordId, mono: true },
+            { label: "Assign Date", value: shortDay(details.assignedOn) },
+            { label: "Assigned At", value: <DateCell value={details.assignedAt} /> },
+            { label: "BP SC Number", value: details.bpScNumber, mono: true },
+            { label: "Type", value: <Pill color={details.kind === "permanent" ? "blue" : "amber"}>{details.kind === "permanent" ? "Permanent" : "Temporary"}</Pill> },
+            { label: "Work / Page", value: details.pageLabel || details.page },
+            { label: "Assigned To", value: details.action === "removed" ? "Assignment removed" : details.assignedToName },
+            { label: "Assigned By", value: details.assignedByName },
+            { label: "Message", value: details.action === "removed" ? "" : <Pill color={details.seenAt ? "green" : "amber"}>{details.seenAt ? "Read" : "Not read"}</Pill> },
+            { label: "Status", value: <Pill color={STATUS_COLOR[details.status] ?? "gray"}>{details.status}</Pill> },
+          ] : []}
+        />
 
         <TablePagination page={cur} pages={data.pages || 1} pageSize={pageSize} total={data.total} noun="results" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </div>

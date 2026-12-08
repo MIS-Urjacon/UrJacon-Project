@@ -11,7 +11,7 @@ const baseColumns = [BASE.bp, BASE.village, BASE.productCode];
 const FORMS = {
   cashAskPayment: makeSimpleForm({ stepKey: "cashAskPayment", statuses: ["Send For Approval"] }),
   cashPaymentReceived: PaymentReceivedForm,
-  cashApproval: makeSimpleForm({ stepKey: "cashApproval", extra: EXTRA_FIELDS.cashApproval }),
+  cashApproval: makeSimpleForm({ stepKey: "cashApproval", extra: EXTRA_FIELDS.cashApproval, remarkRequired: true }),
   cashDispatch: makeSimpleForm({ stepKey: "cashDispatch" }),
 };
 

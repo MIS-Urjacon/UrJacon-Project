@@ -7,7 +7,7 @@ const BRAND = { key: "brand", label: "Brand", get: (r) => r.brand };
 // Leads page: Lead (customer), Source and Brand columns (no BP SC Number column).
 export const LEAD_FILTERS = [CUSTOMER, SOURCE, BRAND];
 
-// Lead pipeline pages (Call Tracker, Quotation): customer and source are always shown; BP SC Number and Brand only
+// Lead pipeline pages (Lead Tracker, Quotation): customer and source are always shown; BP SC Number and Brand only
 // when the page has such a column.
 export function pipelineFilters(columns) {
   const has = (word) => columns.some((c) => `${c.key} ${c.label}`.toLowerCase().includes(word));

@@ -1,7 +1,6 @@
 "use client";
 import StepPage from "@/components/StepPage";
 import LoginForm from "@/components/steps/LoginForm";
-import LoginMisTab from "@/components/steps/LoginMisTab";
 import { BASE, OUT, CARRY } from "@/components/stepColumns";
 
 const columns = [BASE.bp, BASE.village, BASE.productCode, BASE.branch, BASE.route, ...CARRY.login];
@@ -16,7 +15,6 @@ export default function LoginPmsgPage() {
       historyColumns={OUT.login}
       Form={LoginForm}
       modalTitle="Login Check in PMSG"
-      extraTab={{ key: "mis", label: "Upload MIS", Component: LoginMisTab }}
     />
   );
 }

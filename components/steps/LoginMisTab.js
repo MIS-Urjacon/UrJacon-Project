@@ -2,7 +2,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Download, FileSpreadsheet, Search, Upload } from "lucide-react";
 import { Pill } from "@/components/ui";
-import SavedMisTable from "@/components/steps/SavedMisTable";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { downloadMisTemplate, misLoggedIn, readMisFile } from "@/lib/misFile";
 
@@ -55,12 +54,11 @@ function systemLogin(row) {
 
 // Login page > Upload MIS: upload the MIS file (csv / xlsx, from the template) and see which BP SC numbers
 // are logged in and which are not. It only reads the file; nothing in the cases is changed.
-export default function LoginMisTab() {
+export default function LoginMisTab({ onUploaded }) {
   const input = useRef(null);
   const [result, setResult] = useState(null); // { fileName, items }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refresh, setRefresh] = useState(0); // changes after an upload so the saved list is read again
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
 
@@ -77,7 +75,7 @@ export default function LoginMisTab() {
       const rows = await cases.json();
       setResult({ fileName: file.name, items, rows, saved: await saveToDatabase(file.name, items) });
       setFilter("all");
-      setRefresh((n) => n + 1);
+      onUploaded?.(); // the Saved MIS tab reads its list again
     } catch (e) {
       setResult(null);
       setError(e.message || "Could not read the file.");
@@ -127,9 +125,7 @@ export default function LoginMisTab() {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-dark"><FileSpreadsheet size={20} /></span>
           <div>
             <div className="font-semibold text-slate-800">Upload MIS</div>
-            <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
-              Upload the login MIS as .csv or .xlsx in the template format (Application Number, Discom Name, Circle Name, Division Name, Sub Division Name, Consumer Number, Consumer Name, Mobile No., Proposed Capacity (kWp), Status, Submitted On, Reverification, Duplicate Sr. No.). The Consumer Number is the BP SC Number: it is matched with the cases here, and you see who is logged in and who is not. Nothing is changed in the cases.
-            </p>
+            <p className="mt-0.5 text-sm text-slate-500">Upload the MIS file (.csv or .xlsx) in the template format.</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -191,10 +187,9 @@ export default function LoginMisTab() {
             <table className="w-full min-w-[2200px] border-separate border-spacing-0 text-left text-[13px]">
               <thead>
                 <tr className="bg-slate-50 text-slate-500">
-                  <th className={th}>Consumer Number (BP SC)</th><th className={th}>Customer</th><th className={th}>Application Number</th>
-                  <th className={th}>Mobile No.</th><th className={th}>Discom Name</th><th className={th}>Circle Name</th>
-                  <th className={th}>Division Name</th><th className={th}>Sub Division Name</th><th className={th}>Proposed Capacity (kWp)</th>
-                  <th className={th}>Status</th><th className={th}>Submitted On</th><th className={th}>Reverification</th><th className={th}>Duplicate Sr. No.</th>
+                  <th className={th}>Consumer Number (BP SC)</th><th className={th}>Customer</th>
+                  <th className={th}>Mobile No.</th><th className={th}>Discom Name</th>
+                  <th className={th}>Sub Division Name</th><th className={th}>Proposed Capacity (kWp)</th><th className={th}>Status</th>
                   <th className={th}>System Status</th><th className={th}>Check</th>
                   {result.saved?.byBp && <th className={th}>Saved MIS</th>}
                 </tr>
@@ -204,14 +199,10 @@ export default function LoginMisTab() {
                   <tr key={index} className="hover:bg-slate-50/60">
                     <td className={`${td} font-mono text-[13px] font-medium text-slate-700`}>{item.bp}</td>
                     <td className={`${td} font-semibold text-slate-800`}>{row?.customerName || item.consumerName || <span className="font-normal text-slate-300">-</span>}</td>
-                    <td className={`${td} font-mono text-[13px]`}>{item.applicationNo || <span className="text-slate-300">-</span>}</td>
-                    {["mobileNo", "discomName", "circleName", "divisionName", "subDivisionName", "proposedCapacity"].map((key) => (
+                    {["mobileNo", "discomName", "subDivisionName", "proposedCapacity"].map((key) => (
                       <td key={key} className={td}>{item[key] || <span className="text-slate-300">-</span>}</td>
                     ))}
                     <td className={td}><Pill color={loggedIn ? "green" : "amber"}>{item.status || (loggedIn ? "Logged in" : "Not logged in")}</Pill></td>
-                    {["submittedOn", "reverification", "duplicateSrNo"].map((key) => (
-                      <td key={key} className={td}>{item[key] || <span className="text-slate-300">-</span>}</td>
-                    ))}
                     <td className={td}>
                       {system ? <Pill color={system.color}>{system.text}</Pill> : loggedIn ? <Pill color="green">Logged in (per MIS, no record here)</Pill> : <span className="text-slate-300">-</span>}
                     </td>
@@ -220,7 +211,7 @@ export default function LoginMisTab() {
                       const s = result.saved.byBp.get(norm(item.bp));
                       const p = s?.previous;
                       return (
-                        <td className={td} title={p ? `Before: ${p.loggedIn ? "Logged in" : "Not logged in"}${p.applicationNo ? `, ${p.applicationNo}` : ""}${p.submittedOn ? `, ${p.submittedOn}` : ""}` : undefined}>
+                        <td className={td} title={p ? `Before: ${[p.consumerName, p.mobileNo, p.discomName, p.subDivisionName, p.proposedCapacity, p.status].filter(Boolean).join(", ") || "empty"}` : undefined}>
                           {s ? <Pill color={SAVED[s.state].color}>{SAVED[s.state].text}</Pill> : <span className="text-slate-300">-</span>}
                         </td>
                       );
@@ -237,7 +228,7 @@ export default function LoginMisTab() {
               <div className="border-b border-amber-100 bg-amber-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">Pending at Login PMSG here, but already logged in in this MIS ({analysis.pendingButLoggedIn.length})</div>
               <div className="flex flex-wrap gap-2 px-4 py-3">
                 {analysis.pendingButLoggedIn.map(({ row, item }) => (
-                  <span key={row.id} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600"><b className="font-mono text-slate-800">{row.bpScNumber}</b> · {row.customerName}{item.applicationNo ? ` · ${item.applicationNo}` : ""}</span>
+                  <span key={row.id} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600"><b className="font-mono text-slate-800">{row.bpScNumber}</b> · {row.customerName}</span>
                 ))}
               </div>
             </div>
@@ -256,7 +247,6 @@ export default function LoginMisTab() {
         </>
       )}
 
-      <SavedMisTable refresh={refresh} />
     </div>
   );
 }

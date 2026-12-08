@@ -5,10 +5,12 @@ import { requireLeadWriter } from "@/lib/session";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { readOffices } from "@/lib/offices";
+import { readUsers } from "@/lib/users";
+import { logAssignments } from "@/lib/assignments";
 
 // Document Receive only needs these fields from its linked lead.
 const DOCUMENT_CONTEXT_FIELDS = [
-  "kwWanted", "productCode", "brand", "quotationPanelBrand", "productInterested",
+  "kwWanted", "productCode", "brand", "quotationPanelBrand", "productInterested", "connectionType",
   "pricing", "paymentMode", "preferredPaymentMode", "leadSource", "source",
   "dealer", "liaisoning", "branch", "route", "mobile", "email", "state", "remark",
 ];
@@ -34,7 +36,8 @@ export async function PUT(request, { params }) {
   if (!current || !(await canSeeRecord(guard.user, current))) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
   // A direct quotation (no BP SC Number) may have no mobile number.
   const direct = current.status === "quotation";
-  const error = validateLead(direct ? { ...input, mobile: input.mobile || "0000000000" } : input);
+  const error = validateLead(direct ? { ...input, mobile: input.mobile || "0000000000" } : input)
+    || (direct || input.village ? "" : "Village is required");
   if (error) return NextResponse.json({ error }, { status: 400 });
   if (current.status === "converted") {
     return NextResponse.json({ error: "Converted leads cannot be edited" }, { status: 409 });
@@ -89,10 +92,34 @@ export async function PUT(request, { params }) {
     followUps,
   };
   if (input.leadStage !== current.leadStage && assigneeIds(current).length) Object.assign(updated, NO_ASSIGNMENT);
+  // Visit required + Visit By: the person going for the visit becomes the temporary assignee of this lead (so it shows
+  // for them). The next interaction that is not a new visit takes that automatic assignment back.
+  let visitAssignee = null;
+  if (hasFollowUp && followUp.outcome === "Visit required" && followUp.visitBy) {
+    const wanted = followUp.visitBy.toString().trim().toLowerCase();
+    visitAssignee = (await readUsers()).find((u) => u.active && u.name.trim().toLowerCase() === wanted) ?? null;
+    if (visitAssignee) {
+      Object.assign(updated, {
+        assignedToIds: [visitAssignee.id], assignedTo: visitAssignee.id, assignedToName: visitAssignee.name,
+        assignedBy: user?.name ?? "Unknown", assignedAt: now, assignedVia: "visit",
+      });
+    }
+  } else if (hasFollowUp && current.assignedVia === "visit") {
+    Object.assign(updated, NO_ASSIGNMENT);
+  }
   if (current.issue?.open && hasFollowUp) {
     updated.issue = { ...current.issue, open: false, resolvedAt: now, resolvedBy: user?.name ?? "Unknown" };
   }
   await saveLead(updated);
+  if (visitAssignee) {
+    await logAssignments([{
+      recordType: "lead", recordId: updated.id, customerName: updated.customerName ?? "", bpScNumber: updated.bpScNumber ?? "",
+      kind: "temporary", action: "assigned", page: "call-tracker", pageLabel: "Lead Tracker",
+      assignedById: user?.id ?? "", assignedByName: user?.name ?? "Unknown",
+      assignedOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), assignedAt: now,
+      assignedToId: visitAssignee.id, assignedToName: visitAssignee.name,
+    }]).catch(() => {});
+  }
   return NextResponse.json(updated);
 }
 

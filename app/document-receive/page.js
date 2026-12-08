@@ -1,25 +1,21 @@
 "use client";
 import StepPage from "@/components/StepPage";
 import DocumentReceiveForm from "@/components/steps/DocumentReceiveForm";
-import { Pill } from "@/components/ui";
 import { BASE, OUT } from "@/components/stepColumns";
+import DirectDocumentButton from "@/components/steps/DirectDocumentButton";
 
-const issueTitle = (row) => `${row.issue.type} · ${row.issue.fromLabel}\n${row.issue.description}\nBy ${row.issue.reportedBy}`;
+// No Product Code and no Issue / Issue Type / Reported From columns and no Issue data tab here: every reported issue is
+// handled from the Issues & Problems page (a case sent back with an issue still waits in Pending and opens the same popup).
 const columns = [
   BASE.bp,
   BASE.village,
   BASE.branch,
-  BASE.productCode,
   BASE.dealAmount,
   BASE.quotationRef,
   BASE.preferredMode,
   BASE.dealer,
   BASE.liaisoning,
   BASE.route,
-  // The full description is in the Update popup (and in the tooltip here).
-  { label: "Issue", cell: (row) => (row.issue ? <span title={issueTitle(row)}><Pill color={row.issue.open ? "red" : "green"}>{row.issue.open ? "Issue open" : "Resolved"}</Pill></span> : null) },
-  { label: "Issue Type", cell: (row) => (row.issue ? <span className="block max-w-[220px] truncate" title={issueTitle(row)}>{row.issue.type}</span> : null) },
-  { label: "Reported From", cell: (row) => row.issue?.fromLabel || null },
 ];
 
 export default function DocumentReceivePage() {
@@ -29,11 +25,12 @@ export default function DocumentReceivePage() {
       title="Document Receive"
       subtitle="Step 4 · Receive Aadhaar, PAN, Passbook and Bijli Bill, record the name on each, mark Tata or Non-Tata and any correction. Reported issues also come back here. Only proper documents move to Document Verification."
       columns={columns}
-      showIssueTab
+      issuesInPending
       historyColumns={OUT.documentReceive}
       Form={DocumentReceiveForm}
       modalTitle="Document Receive"
       modalWidth="max-w-5xl"
+      headerAction={({ reload, notify }) => <DirectDocumentButton onDone={(message) => { notify(message); reload(); }} />}
     />
   );
 }

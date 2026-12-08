@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { useDb } from "@/lib/pg";
 import { findCase, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker";
+import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
+import { readAssigneeDefaults } from "@/lib/defaultAssignees";
+import { readUsers } from "@/lib/users";
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 const NEED_DB = { error: "Issues & Problems needs the database (set the database variables in .env)" };
@@ -21,12 +24,21 @@ export async function GET(request) {
   }
   if (params.get("bp") != null) return NextResponse.json(await findCase(text(params.get("bp"), 40)));
   const pageSize = Math.min(200, Math.max(1, Number(params.get("pageSize")) || 100));
-  return NextResponse.json(await listIssues({
-    tab: params.get("tab") === "history" ? "history" : "pending",
-    q: text(params.get("q"), 80).toLowerCase(),
-    page: Number(params.get("page")) || 1,
-    pageSize,
-  }));
+  const scope = await issueScope(me);
+  // The page's default assignee(s): shown in Assigned To while nobody is assigned as the responsible person.
+  const users = await readUsers();
+  const defaultAssignees = ((await readAssigneeDefaults(users))[ISSUES_PAGE] ?? []).map((id) => users.find((u) => u.id === id)?.name).filter(Boolean).join(", ");
+  return NextResponse.json({
+    ...(await listIssues({
+      tab: params.get("tab") === "history" ? "history" : "pending",
+      q: text(params.get("q"), 80).toLowerCase(),
+      page: Number(params.get("page")) || 1,
+      pageSize,
+      scope,
+    })),
+    defaultAssignees,
+    canAssign: scope.canAssign, // admin, management and the page's default assignee assign the responsible person
+  });
 }
 
 // Report an issue. The reporter is the signed-in user, the date is now (never typed).

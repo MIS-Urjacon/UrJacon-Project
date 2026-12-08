@@ -10,7 +10,7 @@ import { getSession, requireLeadWriter } from "@/lib/session";
 import { canSee, withAssignees } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
-import { applyTableQuery, paginatedTable, readTableQuery } from "@/lib/tablePagination";
+import { applyTableQuery, paginatedTable, readTableQuery, requestedFilterFields, tableFilterOptions } from "@/lib/tablePagination";
 import { useDb } from "@/lib/pg";
 import { queryLeadPage } from "@/lib/pipelineQueries";
 
@@ -49,6 +49,9 @@ export async function GET(request) {
     const right = tab === "history" ? (b.quotationCreatedAt || b.quotationSentAt || b.updatedAt || b.timestamp || "") : (b.updatedAt || b.timestamp || "");
     return right.localeCompare(left);
   });
+  if (query.optionsOnly) {
+    return NextResponse.json({ filterOptions: tableFilterOptions(filtered.slice(0, query.pageSize), requestedFilterFields(query.params, FILTER_FIELDS)) });
+  }
   const counts = view === "leads"
     ? Object.fromEntries(["open", "converted", "lost"].map((key) => [key, leadScope(rows, view, key).length]))
     : view === "quotation"
@@ -65,7 +68,7 @@ export async function POST(request) {
   const guard = await requireLeadWriter();
   if (guard.error) return guard.error;
   const input = cleanLeadInput(await request.json());
-  const error = validateLead(input); // BP SC Number is optional: it is entered at Document Receive when not known yet
+  const error = validateLead(input) || (input.village ? "" : "Village is required"); // BP SC Number is optional: it is entered at Document Receive when not known yet
   if (error) return NextResponse.json({ error }, { status: 400 });
 
   const duplicate = await findOpenLeadByMobile(input.mobile);

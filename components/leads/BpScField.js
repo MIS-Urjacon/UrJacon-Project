@@ -5,7 +5,18 @@ import { Label } from "@/components/steps/shared";
 
 // BP SC Number with suggestions from the imported consumer data (Leads > Import): after 3 digits it lists the
 // matching SCNOs (the full number too); picking one fills the number, Customer Name, Mobile Number and Village.
+// Each suggestion also shows the imported Section, phase, CD and the TPWODL / Wesco arrears (when the file had them).
 // Without imported data it is the same plain input as before.
+const rupees = (n) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+// "ESO NO - I PADAMPUR · 3PHASE · CD 3 · TPWODL ₹0.02 · Wesco ₹0" (only what the imported file had).
+const detailLine = (c) => [
+  c.sectionName,
+  c.ph,
+  c.cd != null ? `CD ${c.cd}` : "",
+  c.tpwodlArrear != null ? `TPWODL ${rupees(c.tpwodlArrear)}` : "",
+  c.wescoArrear != null ? `Wesco ${rupees(c.wescoArrear)}` : "",
+].filter(Boolean).join(" · ");
+
 export default function BpScField({ required, optional = true, disabled, className = "field", placeholder, value, onChange, onPick }) {
   const [list, setList] = useState([]);
   const [open, setOpen] = useState(false);
@@ -78,6 +89,7 @@ export default function BpScField({ required, optional = true, disabled, classNa
               >
                 <div className="font-mono font-semibold text-slate-800">{c.bpScNumber}</div>
                 <div className="truncate text-xs text-slate-500">{c.customerName} · {c.village}{c.mobileNumber ? ` · ${c.mobileNumber}` : ""}</div>
+                {detailLine(c) && <div className="truncate text-xs text-slate-400" title={detailLine(c)}>{detailLine(c)}</div>}
               </li>
             ))}
           </ul>

@@ -46,8 +46,9 @@ export async function POST(request) {
         assignedToName: assignees.map((u) => u.name).join(", "),
         assignedBy: me.name,
         assignedAt: now,
+        assignedVia: "",
       }
-    : { assignedToIds: [], assignedTo: "", assignedToName: "", assignedBy: "", assignedAt: "" };
+    : { assignedToIds: [], assignedTo: "", assignedToName: "", assignedBy: "", assignedAt: "", assignedVia: "" };
   const records = [];
   for (const id of ids) {
     const record = type === "case" ? await getCase(id) : await getLead(id);

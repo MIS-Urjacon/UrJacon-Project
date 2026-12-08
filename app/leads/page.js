@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Search, Upload } from "lucide-react";
+import { Eye, Plus, Search, Upload } from "lucide-react";
 import LeadForm from "@/components/leads/LeadForm";
 import ConsumerImport from "@/components/leads/ConsumerImport";
 import Modal from "@/components/Modal";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import { Button, Pill, Toast } from "@/components/ui";
-import LeadTable, { LEAD_ID, leadTail, clip, text } from "@/components/leads/LeadTable";
+import LeadTable, { ASSIGN_COLUMNS, LEAD_ID, leadTail, clip, text } from "@/components/leads/LeadTable";
 import * as T from "@/components/tableStyles";
 import { leadStageLabel } from "@/lib/leadConstants";
-import { InlineFilters, useTableFilters } from "@/components/TableFilters";
+import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { LEAD_FILTERS } from "@/components/leadFilters";
 import TablePagination from "@/components/TablePagination";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -19,6 +19,7 @@ const TABS = [["open", "Open"], ["converted", "Converted"], ["lost", "Lost"]];
 // Status replaces the open-lead Stage on this page: a converted or lost lead shows that instead.
 const statusPill = (lead) => (lead.status === "converted" ? <Pill color="green">Converted</Pill> : lead.status === "lost" ? <Pill color="red">Lost</Pill> : <Pill color="blue">{leadStageLabel(lead) ?? "Open"}</Pill>);
 const COLUMNS = [
+  ...ASSIGN_COLUMNS,
   ...LEAD_ID,
   { key: "brand", label: "Brand", render: (lead) => text(lead.brand) },
   ...leadTail(leadStageLabel).map((c) => (c.key === "stage" ? { ...c, label: "Stage / Status", render: statusPill } : c)),
@@ -36,6 +37,7 @@ export default function LeadsPage() {
   const [modal, setModal] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [details, setDetails] = useState(null); // lead whose every table column is shown
   const [toast, setToast] = useState("");
   const filters = useTableFilters(LEAD_FILTERS, () => setPage(1));
   const debouncedQuery = useDebouncedValue(query);
@@ -47,16 +49,8 @@ export default function LeadsPage() {
     return params;
   }
 
-  async function searchFilterOptions(key, term) {
-    const params = requestParams();
-    params.set("page", "1");
-    params.set("pageSize", "100");
-    params.delete(`filter.${key}`);
-    params.set("optionField", key);
-    params.set("optionQ", term);
-    const response = await fetch(`/api/leads?${params}`, { cache: "no-store" });
-    const data = response.ok ? await response.json() : { filterOptions: {} };
-    return data.filterOptions?.[key] ?? [];
+  function searchFilterOptions(key, term, signal) {
+    return fetchFilterOptions("/api/leads", requestParams(), key, term, signal);
   }
 
   async function load(options = {}) {
@@ -124,7 +118,7 @@ export default function LeadsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={T.PAGE_TITLE}>Lead Management</h1>
-          <p className={T.PAGE_SUB}>Step 1 · Capture a new lead. Calling and qualification continue in Call Tracker.</p>
+          <p className={T.PAGE_SUB}>Step 1 · Capture a new lead. Calling and qualification continue in Lead Tracker.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => setImportOpen(true)}><Upload size={16} /> Import</Button>
@@ -158,6 +152,7 @@ export default function LeadsPage() {
           columns={COLUMNS}
           isPicked={(lead) => tab === "open" && sel.isChecked(lead.id)}
           actionHeader={<>{canBulk && tab === "open" && <SelectAllBox sel={sel} />}Action</>}
+          renderDetails={(lead) => <button onClick={() => setDetails(lead)} aria-label={`Details of ${lead.customerName}`} title="All details" className={T.ROW_BUTTON}><Eye size={14} /></button>}
           renderAction={(lead) => (
             <>
               {canBulk && lead.status === "open" && <RowBox sel={sel} row={lead} />}
@@ -171,6 +166,18 @@ export default function LeadsPage() {
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add new lead" subtitle="Create the first record in the customer journey." maxWidth="max-w-5xl">
         {addOpen && <LeadForm onSubmit={addLead} onCancel={() => setAddOpen(false)} />}
+      </Modal>
+      <Modal open={!!details} onClose={() => setDetails(null)} title="Lead details" subtitle={details ? `${details.customerName} · ${details.id}` : ""} maxWidth="max-w-3xl">
+        {details && (
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[{ key: "customer", label: "Customer", render: (l) => text(l.customerName) }, ...COLUMNS].map((c) => (
+              <div key={c.key} className="min-w-0">
+                <dt className="text-xs text-slate-500">{c.label}</dt>
+                <dd className={`mt-0.5 break-words text-sm text-slate-800 ${c.mono ? "font-mono" : ""}`}>{c.render(details) ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </Modal>
       <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import consumer data" subtitle="Suggestions for the BP SC Number field of Add lead" maxWidth="max-w-3xl">
         {importOpen && <ConsumerImport onClose={() => setImportOpen(false)} />}

@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import LeadPipelinePage from "@/components/leads/LeadPipelinePage";
 import CallTrackerForm from "@/components/leads/CallTrackerForm";
 import { visitHistory } from "@/lib/leadConstants";
+import { quotationRevNo } from "@/lib/quotation";
 import QuoteButton from "@/components/steps/QuoteButton";
 import { DateCell } from "@/components/ui";
 import { clip, text, EMPTY } from "@/components/leads/LeadTable";
@@ -18,7 +19,8 @@ const EXTRA_COLUMNS = [
   { key: "village", label: "Village", render: (lead) => clip(lead.village) },
   { key: "state", label: "State", render: (lead) => text(lead.state) },
   { key: "brand", label: "Brand", render: (lead) => text(lead.brand) },
-  { key: "productInterested", label: "Product Interested", render: (lead) => text(lead.productInterested) },
+  { key: "connectionType", label: "Connection Type", render: (lead) => text(lead.connectionType) },
+  { key: "productInterested", label: "Product Type", render: (lead) => text(lead.productInterested) },
   { key: "pricing", label: "Pricing", render: (lead) => clip(lead.pricing) },
   { key: "remark", label: "Remark", render: (lead) => clip(lead.remark) },
   { key: "outcome", label: "Last Outcome", render: (lead) => clip(lead.outcome) },
@@ -46,18 +48,18 @@ const EXTRA_COLUMNS = [
 ];
 
 // Only the quotation icon, and only once the quotation was sent: it opens the quotation (the Sent status is shown
-// inside the popup). Nothing else in Call Tracker depends on it.
+// inside the popup). Nothing else in Lead Tracker depends on it.
 function QuotationCell({ lead }) {
   if (lead.quotationStatus !== "sent") return EMPTY;
-  const revision = Number(lead.quotationRevision) > 0 ? ` (R${lead.quotationRevision})` : "";
+  const revision = quotationRevNo(lead) > 0 ? ` (R${quotationRevNo(lead)})` : "";
   return <QuoteButton iconOnly row={lead} title={revision ? `Latest Quotation${revision}` : "Quotation sent"} />;
 }
 
-// Call Tracker does not show quotation state: quotations are a separate page.
+// Lead Tracker does not show quotation state: quotations are a separate page.
 const callStageLabel = (lead) => (lead.leadStage === "documentsReady" ? "Documents ready" : lead.leadStage === "new" ? "New lead" : "Contacted");
 
 export default function CallTrackerPage() {
   // Every open lead waits here until the customer gives documents (then it goes to Document Receive).
   const filter = useCallback((row) => ["new", "contacted", "quotation", "documentsReady"].includes(row.leadStage), []);
-  return <LeadPipelinePage title="Call Tracker" subtitle="Step 2 · Call or visit each lead and record the customer's response. When the customer gives the documents, choose Document given and the lead goes to Document Receive." filter={filter} extraColumns={EXTRA_COLUMNS} Form={CallTrackerForm} stageLabel={callStageLabel} modalTitle="Record call outcome" />;
+  return <LeadPipelinePage title="Lead Tracker" subtitle="Step 2 · Call or visit each lead and record the customer's response. When the customer gives the documents, choose Document given and the lead goes to Document Receive." filter={filter} extraColumns={EXTRA_COLUMNS} Form={CallTrackerForm} stageLabel={callStageLabel} modalTitle="Record call outcome" />;
 }

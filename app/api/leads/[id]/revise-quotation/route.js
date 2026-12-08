@@ -3,7 +3,7 @@ import { getLead, saveLead } from "@/lib/leads";
 import { getSession, requireLeadWriter } from "@/lib/session";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
-import { quotationVersion, withQuotationSnapshot } from "@/lib/quotation";
+import { quotationSeries, quotationVersion, withQuotationSnapshot } from "@/lib/quotation";
 
 export async function POST(request, { params }) {
   const guard = await requireLeadWriter();
@@ -18,9 +18,11 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "Send the current quotation before creating a revision" }, { status: 409 });
   }
 
-  const { reason = "" } = await request.json().catch(() => ({}));
+  const { reason = "", kind = "" } = await request.json().catch(() => ({}));
   const revisionReason = reason.toString().trim();
-  if (!revisionReason) {
+  // kind "new": a separate quotation for the same customer (for example another kW), not a correction. It needs no reason.
+  const isNew = kind === "new";
+  if (!isNew && !revisionReason) {
     return NextResponse.json({ error: "Enter the reason for revising this quotation" }, { status: 400 });
   }
 
@@ -31,7 +33,8 @@ export async function POST(request, { params }) {
   const updated = {
     ...lead,
     quotationRevision: quotationVersion(lead) + 1,
-    quotationRevisionReason: revisionReason,
+    quotationRevisionReason: isNew ? "" : revisionReason,
+    ...(isNew ? { quotationSeries: quotationSeries(lead) + 1, quotationSeriesStart: quotationVersion(lead) + 1 } : {}),
     quotationRevisions: archived,
     quotationStatus: "draft",
     quotationCreatedAt: now,

@@ -152,7 +152,8 @@ export default function ConsumerImport({ onClose, onDone }) {
           <FileSpreadsheet size={22} className="shrink-0 text-brand" />
           <div className="min-w-0 flex-1">
             <input id="consumer-import-file" type="file" accept=".xlsx,.csv" disabled={busy} className="w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-dark" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
-            <div className="mt-1.5 text-xs text-slate-500">Excel (.xlsx) or CSV · required columns <span className="font-mono text-slate-600">{CONSUMER_COLUMNS.map((c) => c.column).join(", ")}</span></div>
+            <div className="mt-1.5 text-xs text-slate-500">Excel (.xlsx) or CSV · required columns <span className="font-mono text-slate-600">{CONSUMER_COLUMNS.filter((c) => c.required).map((c) => c.column).join(", ")}</span></div>
+            <div className="mt-0.5 text-xs text-slate-500">Optional (shown in the BP SC Number suggestions) <span className="font-mono text-slate-600">{CONSUMER_COLUMNS.filter((c) => !c.required).map((c) => c.column).join(", ")}</span></div>
           </div>
         </label>
         <Button type="button" variant="ghost" className="shrink-0 self-center" disabled={busy} onClick={exportTemplate}><Download size={15} /> Export template</Button>
@@ -193,7 +194,7 @@ export default function ConsumerImport({ onClose, onDone }) {
                     <td className="border-t border-slate-100 px-3 py-1.5 text-xs tabular-nums text-slate-400">{r.n}</td>
                     {CONSUMER_COLUMNS.map((c) => {
                       const value = String(r.row?.[c.key] ?? r.raw[c.key] ?? "").trim();
-                      return <td key={c.key} className={`border-t border-slate-100 px-3 py-1.5 ${c.key === "bpScNumber" || c.key === "mobileNumber" ? "font-mono" : ""} ${value ? "text-slate-700" : "text-red-500"}`}>{value || "empty"}</td>;
+                      return <td key={c.key} className={`border-t border-slate-100 px-3 py-1.5 ${c.key === "bpScNumber" || c.key === "mobileNumber" ? "font-mono" : ""} ${value ? "text-slate-700" : c.required ? "text-red-500" : "text-slate-300"}`}>{value || (c.required ? "empty" : "—")}</td>;
                     })}
                   </tr>
                 ))}

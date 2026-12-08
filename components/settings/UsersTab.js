@@ -242,7 +242,7 @@ export default function UsersTab() {
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><KeyRound size={15} /> Change password</div>
                 <p className="mt-1 text-xs text-slate-500">
                   Passwords are stored hashed, so nobody can view them. Set a new password for {isSelf ? "your account" : modal.user.name}:
-                  at least 8 characters with a letter and a number. No current password is needed.
+                  any password is allowed. No current password is needed.
                   {isSelf ? " Your other devices are signed out." : " They are signed out on every device."}
                 </p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

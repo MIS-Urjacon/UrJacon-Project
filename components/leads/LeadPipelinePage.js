@@ -1,31 +1,33 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ClipboardCheck, Eye, PencilLine, Search } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, Eye, FilePlus, PencilLine, Search } from "lucide-react";
 import IssueReportForm from "@/components/steps/IssueReportForm";
 import Modal from "@/components/Modal";
 import AssignDialog from "@/components/AssignDialog";
 import { useMe } from "@/lib/useMe";
 import { canAssign, canManagePageAssignment, assigneeIdsForPage } from "@/lib/assign";
 import { Button, Toast } from "@/components/ui";
-import LeadTable, { LEAD_ID, ISSUE_COLUMNS, leadTail } from "@/components/leads/LeadTable";
+import LeadTable, { ASSIGN_COLUMNS, LEAD_ID, ISSUE_COLUMNS, leadTail } from "@/components/leads/LeadTable";
 import * as T from "@/components/tableStyles";
 import { leadStageLabel } from "@/lib/leadConstants";
-import { InlineFilters, useTableFilters } from "@/components/TableFilters";
+import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { pipelineFilters } from "@/components/leadFilters";
 import TablePagination from "@/components/TablePagination";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { DetailsButton, DetailsModal } from "@/components/RowDetails";
+import QuotationForm from "@/components/leads/QuotationForm";
 
 const EMPTY_COLUMNS = [];
 
-export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, modalTitle, historyFilter, historyColumns = EMPTY_COLUMNS, extraColumns = EMPTY_COLUMNS, selectable = false, PendingView, stageLabel = leadStageLabel, canRevise }) {
-  const assignmentPage = pageSlug ?? (title === "Call Tracker" ? "call-tracker" : title === "Quotation & Documents" ? "quotation" : "");
+export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, modalTitle, historyFilter, historyColumns = EMPTY_COLUMNS, extraColumns = EMPTY_COLUMNS, selectable = false, PendingView, stageLabel = leadStageLabel, canRevise, canNewQuote = false }) {
+  const assignmentPage = pageSlug ?? (title === "Lead Tracker" ? "call-tracker" : title === "Quotation Sent" ? "quotation" : "");
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState(null);
-  const [revising, setRevising] = useState(null); // History > Revise: lead opened in Pending for correction
+  const [revising, setRevising] = useState(null); // History > Revise
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState("pending");
   const [page, setPage] = useState(1);
@@ -37,6 +39,8 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   const canDelegate = canManagePageAssignment(me, assignmentPage);
   const [assignOpen, setAssignOpen] = useState(false);
   const [issueRows, setIssueRows] = useState(null); // leads whose issue is being reported
+  const [details, setDetails] = useState(null); // lead whose every column is shown (eye icon)
+  const [quoteLead, setQuoteLead] = useState(null); // Lead Tracker > Ask for quotation: the lead a quotation is being made for
   const checkable = selectable || tab === "pending"; // ticks offer Report Issue (and Assign for admin / management)
   const [selectedIds, setSelectedIds] = useState([]); // selectable pages: tick rows, then Submit
 
@@ -47,16 +51,8 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
     return params;
   }
 
-  async function searchFilterOptions(key, term) {
-    const params = requestParams();
-    params.set("page", "1");
-    params.set("pageSize", "100");
-    params.delete(`filter.${key}`);
-    params.set("optionField", key);
-    params.set("optionQ", term);
-    const response = await fetch(`/api/leads?${params}`, { cache: "no-store" });
-    const data = response.ok ? await response.json() : { filterOptions: {} };
-    return data.filterOptions?.[key] ?? [];
+  function searchFilterOptions(key, term, signal) {
+    return fetchFilterOptions("/api/leads", requestParams(), key, term, signal);
   }
 
   async function load(options = {}) {
@@ -126,7 +122,9 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
 
   const box = "h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--color-brand)]";
   const canReviseAny = tab === "history" && Boolean(canRevise);
+  const reviseWidth = canReviseAny && canNewQuote ? "xl" : canReviseAny;
   const tableColumns = [
+    ...ASSIGN_COLUMNS,
     ...LEAD_ID,
     ...extraColumns,
     ...(selectable ? [] : ISSUE_COLUMNS),
@@ -171,7 +169,8 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
           rows={shown}
           loading={loading}
           columns={tableColumns}
-          wideAction={canReviseAny}
+          wideAction={reviseWidth}
+          renderDetails={(lead) => <DetailsButton onClick={() => setDetails(lead)} name={lead.customerName} />}
           isPicked={(lead) => checkable && selectedIds.includes(lead.id)}
           actionHeader={checkable ? <><input type="checkbox" aria-label="Select all" className={box} checked={allSelected} ref={(element) => { if (element) element.indeterminate = selectedRows.length > 0 && !allSelected; }} onChange={(event) => toggleAll(event.target.checked)} />{!selectable && "Action"}</> : "Action"}
           renderAction={(lead) => selectable
@@ -179,7 +178,10 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
             : <>
                 {checkable && <input type="checkbox" aria-label={`Select ${lead.customerName}`} className={box} checked={selectedIds.includes(lead.id)} onChange={(event) => toggleRow(lead.id, event.target.checked)} />}
                 <button onClick={() => setModal(lead)} className={T.ROW_BUTTON}>{tab === "history" ? <><Eye size={14} />View</> : "Update"}</button>
-                {tab === "history" && canRevise?.(lead) && <button onClick={() => { setRevising(lead); setTab("pending"); }} className={T.ROW_BUTTON}><PencilLine size={14} />Revise</button>}
+                {tab === "history" && canRevise?.(lead) && (canNewQuote
+                  ? <button type="button" onClick={() => { setRevising(lead); setTab("pending"); }} title="Revise" aria-label={`Revise quotation of ${lead.customerName}`} className={`${T.ROW_BUTTON} w-8 justify-center px-0! hover:border-amber-400 hover:text-amber-700`}><PencilLine size={14} /></button>
+                  : <button onClick={() => { setRevising(lead); setTab("pending"); }} className={T.ROW_BUTTON}><PencilLine size={14} />Revise</button>)}
+                {tab === "history" && canNewQuote && canRevise?.(lead) && <button type="button" onClick={() => { setRevising({ ...lead, newQuotation: true }); setTab("pending"); }} title="New quotation" aria-label={`New quotation for ${lead.customerName}`} className={`${T.ROW_BUTTON} w-8 justify-center px-0! border-brand/40 text-brand-dark hover:bg-brand-50`}><FilePlus size={14} /></button>}
               </>}
           empty={tab === "history" ? ["No quotation history", "Sent quotations appear here"] : ["No pending records", "Records appear here when they reach this stage"]}
         />
@@ -187,11 +189,21 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
         <TablePagination page={result.page || 1} pages={result.pages || 1} pageSize={pageSize} total={result.total} noun="results" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </section>
       <Modal open={!!modal} onClose={() => setModal(null)} title={modalTitle} subtitle={modal ? `${modal.customerName} · ${modal.id}` : ""} maxWidth="max-w-5xl">
-        {modal && <Form key={`${modal.id}-${modal.updatedAt}`} row={modal} readOnly={tab === "history"} onComplete={complete} onRefresh={load} onCancel={() => setModal(null)} />}
+        {modal && <Form key={`${modal.id}-${modal.updatedAt}`} row={modal} readOnly={tab === "history"} onComplete={complete} onRefresh={load} onCancel={() => setModal(null)} onAskQuotation={assignmentPage === "call-tracker" ? (lead) => { setModal(null); setQuoteLead(lead); } : undefined} />}
       </Modal>
       <Modal open={!!issueRows} onClose={() => setIssueRows(null)} title="Report Issue" subtitle={issueRows ? (issueRows.length > 1 ? `${issueRows.length} leads selected` : `${issueRows[0].customerName} · ${issueRows[0].id}`) : ""} maxWidth="max-w-2xl">
-        {issueRows && <IssueReportForm key={issueRows.map((row) => row.id).join(",")} row={issueRows[0]} count={issueRows.length} stageLabel={issueRows[0].leadStage === "quotation" ? "Quotation" : "Call Tracker"} notice={issueRows[0].leadStage === "quotation" ? "The lead goes back to Call Tracker with these details." : "The lead stays in Call Tracker, flagged with these details, until the next call outcome is recorded."} onSubmit={reportIssue} onCancel={() => setIssueRows(null)} />}
+        {issueRows && <IssueReportForm key={issueRows.map((row) => row.id).join(",")} row={issueRows[0]} count={issueRows.length} stageLabel={issueRows[0].leadStage === "quotation" ? "Quotation" : "Lead Tracker"} notice={issueRows[0].leadStage === "quotation" ? "The lead goes back to Lead Tracker with these details." : "The lead stays in Lead Tracker, flagged with these details, until the next call outcome is recorded."} onSubmit={reportIssue} onCancel={() => setIssueRows(null)} />}
       </Modal>
+      <Modal open={!!quoteLead} onClose={() => setQuoteLead(null)} title="Make quotation" subtitle={quoteLead ? `${quoteLead.customerName} · ${quoteLead.id}` : ""} maxWidth="max-w-7xl">
+        {quoteLead && <QuotationForm key={quoteLead.id} row={quoteLead} onComplete={(message) => { setQuoteLead(null); setToast(message); setTimeout(() => setToast(""), 3500); load(); }} onRefresh={load} onCancel={() => setQuoteLead(null)} />}
+      </Modal>
+      <DetailsModal
+        open={!!details}
+        onClose={() => setDetails(null)}
+        title="Lead details"
+        subtitle={details ? `${details.customerName} · ${details.id}` : ""}
+        items={details ? [{ label: "Customer", value: details.customerName }, ...tableColumns.map((c) => ({ label: c.label, value: c.render(details), mono: c.mono }))] : []}
+      />
       <AssignDialog open={assignOpen} type="lead" page={assignmentPage} ids={selectedRows.map((row) => row.id)} current={selectedRows.length === 1 ? assigneeIdsForPage(selectedRows[0], assignmentPage) : []} onClose={() => setAssignOpen(false)} onDone={afterAssign} />
       <Toast message={toast} />
     </div>

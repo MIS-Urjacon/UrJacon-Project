@@ -1,0 +1,86 @@
+/* ---- Dark mode ----------------------------------------------------------------------------------------------
+   Switched by the "dark" class on <html> (button in the top bar, saved in localStorage "urjacon-theme", applied
+   before first paint by the script in app/layout.js). The Tailwind slate and tint scales are re-mapped, so every
+   existing class follows without per-component changes. Screen only: printing and PDFs stay light. */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --background: #0e1319;
+    --foreground: #e6ebf1;
+    --surface: #161c24;
+    --color-slate-50: #1b222b;
+    --color-slate-100: #222a35;
+    --color-slate-200: #2c3643;
+    --color-slate-300: #3a4655;
+    --color-slate-400: #7d8a9a;
+    --color-slate-500: #96a3b3;
+    --color-slate-600: #aeb9c6;
+    --color-slate-700: #c6cfd9;
+    --color-slate-800: #dde3ea;
+    --color-slate-900: #eef1f5;
+    --color-amber-50: #2a2110;
+    --color-amber-100: #362a14;
+    --color-amber-200: #4d3b18;
+    --color-amber-300: #6e5420;
+    --color-amber-700: #f0b94d;
+    --color-amber-800: #f5cb78;
+    --color-amber-900: #f9dda3;
+    --color-emerald-50: #10261f;
+    --color-emerald-100: #14302a;
+    --color-emerald-200: #1c4a3c;
+    --color-emerald-300: #25644f;
+    --color-emerald-700: #5fd4a4;
+    --color-emerald-800: #86e2bd;
+    --color-emerald-900: #aeecd1;
+    --color-red-50: #2e1717;
+    --color-red-100: #3a1c1c;
+    --color-red-200: #552626;
+    --color-red-300: #7a3333;
+    --color-red-700: #f58b8b;
+    --color-red-800: #f9aaaa;
+    --color-red-900: #fbc7c7;
+    --color-rose-50: #2e1620;
+    --color-rose-100: #3a1a28;
+    --color-rose-200: #54243a;
+    --color-rose-300: #78324f;
+    --color-rose-700: #f58aaa;
+    --color-rose-800: #f9a9c1;
+    --color-rose-900: #fbc6d6;
+    --color-sky-50: #0f2331;
+    --color-sky-100: #132d40;
+    --color-sky-200: #1b4560;
+    --color-sky-300: #26607f;
+    --color-sky-700: #6cc4f0;
+    --color-sky-800: #92d5f5;
+    --color-sky-900: #b6e3f8;
+    --color-orange-50: #2d1c10;
+    --color-orange-100: #3a2414;
+    --color-orange-200: #55351b;
+    --color-orange-300: #7a4c26;
+    --color-orange-700: #f5a05a;
+    --color-orange-800: #f8b985;
+    --color-orange-900: #fbd2ad;
+  }
+  html.dark .bg-white { background-color: var(--surface); }
+  html.dark .bg-brand-50, html.dark .hover\:bg-brand-50:hover { background-color: #12332e; }
+  html.dark .bg-brand-100 { background-color: #174239; }
+  html.dark .text-brand-dark, html.dark .hover\:text-brand-dark:hover { color: #4fc7b8; }
+  html.dark .shadow-\[inset_-1px_0_0_\#e2e8f0\] { box-shadow: inset -1px 0 0 #2c3643; }
+  html.dark .shadow-\[0_1px_0_\#e2e8f0\] { box-shadow: 0 1px 0 #2c3643; }
+  html.dark .field { background: #1a212b; border-color: #2e3846; color: #e6ebf1; }
+  html.dark .field::placeholder { color: #6b7889; }
+  html.dark .field:hover { border-color: #46546a; }
+  html.dark .field:focus { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(47, 168, 154, 0.28); }
+  html.dark select.field {
+    background-color: #1a212b;
+    color: #e6ebf1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2396a3b3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  html.dark select.field:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234fc7b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  html.dark select.field:invalid { color: #6b7889; }
+  html.dark select.field:disabled { background-color: #141a21; color: #7d8a9a; }
+  html.dark select.field option { color: #e6ebf1; background: #1a212b; }
+  html.dark .skeleton { background: linear-gradient(90deg, #1e2630 25%, #28323e 37%, #1e2630 63%); background-size: 200% 100%; }
+}

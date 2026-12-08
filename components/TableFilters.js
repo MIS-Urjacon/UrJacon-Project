@@ -47,6 +47,17 @@ export function useTableFilters(defs, onChange) {
 }
 
 // Filters shown inline next to the search box: one dropdown per def (options = distinct values in `rows`), plus Clear.
+export async function fetchFilterOptions(endpoint, params, key, term, signal) {
+  params.set("optionsOnly", "1");
+  params.set("page", "1");
+  params.set("pageSize", "100");
+  params.delete(`filter.${key}`);
+  params.set("optionField", key);
+  params.set("optionQ", term);
+  const response = await fetch(`${endpoint}?${params}`, { cache: "no-store", signal });
+  return response.ok ? (await response.json()).filterOptions?.[key] ?? [] : [];
+}
+
 function FilterDropdown({ def, value, set, options, searchOptions }) {
   const [term, setTerm] = useState("");
   const [matches, setMatches] = useState(null);
@@ -60,16 +71,16 @@ function FilterDropdown({ def, value, set, options, searchOptions }) {
       setLoading(false);
       return;
     }
-    let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
-      const found = await searchRef.current(def.key, term.trim()).catch(() => []);
-      if (active) {
+      const found = await searchRef.current(def.key, term.trim(), controller.signal).catch(() => []);
+      if (!controller.signal.aborted) {
         setMatches(found);
         setLoading(false);
       }
     }, 250);
-    return () => { active = false; clearTimeout(timer); };
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [def.key, term]);
 
   const shown = matches ?? options;

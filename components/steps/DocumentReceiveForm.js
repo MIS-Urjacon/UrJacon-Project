@@ -5,7 +5,7 @@ import { CheckCircle2, XCircle, Copy, ChevronDown } from "lucide-react";
 import FileUpload from "@/components/FileUpload";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "./shared";
-import { NAME_DOCS, STAGE_LABEL, normName } from "@/lib/workflow";
+import { NAME_DOCS, CHEQUE_DOCS, docsForMode, STAGE_LABEL, normName } from "@/lib/workflow";
 import { documentIssueReturnStep } from "@/lib/issues";
 import QuoteButton from "@/components/steps/QuoteButton";
 import DocumentPricing from "@/components/steps/DocumentPricing";
@@ -15,7 +15,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   const prev = row.steps?.documentReceive;
   const [docs, setDocs] = useState(() =>
     Object.fromEntries(
-      NAME_DOCS.map(([k]) => [k, {
+      [...NAME_DOCS, ...CHEQUE_DOCS].map(([k]) => [k, {
         name: prev?.[k]?.name ?? "",
         files: k === "aadhaar" ? (prev?.[k]?.files ?? []).slice(0, 1) : prev?.[k]?.files ?? [],
         reviewStatus: prev?.[k]?.reviewStatus
@@ -70,39 +70,44 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   const [bpSc, setBpSc] = useState(row.bpScNumber ?? ""); // mandatory here: a lead may not have it yet
   const [receivedDate, setReceivedDate] = useState(prev?.receivedDate ?? new Date().toISOString().slice(0, 10));
 
+  // The documents asked depend on the payment mode (Cash / Loan / Subsidy Cheque): see docsForMode in lib/workflow.js.
+  const activeDocs = docsForMode(paymentMode);
   const ref = normName(row.customerName);
   const state = (k) =>
     !docs[k].name.trim() ? "empty" : normName(docs[k].name) === ref ? "match" : "mismatch";
   const needsCorrection = (k) =>
     state(k) === "mismatch" || docs[k].reviewStatus === "Correction Required";
-  const allProper = NAME_DOCS.every(
+  const allProper = activeDocs.every(
     ([k]) => state(k) === "match" && docs[k].reviewStatus === "Proper"
   );
   const returnsDirectlyToSource = Boolean(documentIssueReturnStep(row.issue));
-  const anyCorrection = NAME_DOCS.some(([k]) => needsCorrection(k));
-  const correctionDocuments = NAME_DOCS.filter(([k]) => needsCorrection(k)).map(([, label]) => label);
+  const anyCorrection = activeDocs.some(([k]) => needsCorrection(k));
+  const correctionDocuments = activeDocs.filter(([k]) => needsCorrection(k)).map(([, label]) => label);
 
   const set = (k, patch) => setDocs((current) => ({ ...current, [k]: { ...current[k], ...patch } }));
   const trackAadhaarUpload = (uploading) => setAadhaarUploads((count) => count + (uploading ? 1 : -1));
 
   // Put the customer's name in every document field (keeps uploaded files).
   const fillSameName = () =>
-    setDocs(
-      Object.fromEntries(
-        NAME_DOCS.map(([k]) => [k, { ...docs[k], name: row.customerName }])
-      )
-    );
+    setDocs({
+      ...docs, // documents of other payment modes keep their state
+      ...Object.fromEntries(activeDocs.map(([k]) => [k, { ...docs[k], name: row.customerName }])),
+    });
 
   async function submit(e) {
     e.preventDefault();
     setErr("");
     if (aadhaarUploads > 0) return setErr("Wait for the Aadhaar upload to finish");
     if (!/^\d{6,15}$/.test(bpSc.replace(/\s+/g, ""))) return setErr("Enter the BP SC Number (digits only)");
-    const missing = NAME_DOCS.find(([k]) => state(k) === "empty");
+    // A new or changed number follows the state: Odisha 12 digits, Chhattisgarh 10 digits.
+    const need = { Odisha: 12, Chhattisgarh: 10 }[row.state];
+    const typed = bpSc.replace(/\s+/g, "");
+    if (need && typed !== (row.bpScNumber ?? "") && typed.length !== need) return setErr(`BP SC Number must be ${need} digits for ${row.state}`);
+    const missing = activeDocs.find(([k]) => state(k) === "empty");
     if (missing) return setErr(`Enter the name on the ${missing[1]}`);
-    const missingFile = NAME_DOCS.find(([k]) => docs[k].files.length === 0);
+    const missingFile = activeDocs.find(([k]) => docs[k].files.length === 0);
     if (missingFile) return setErr(missingFile[0] === "aadhaar" ? "Upload the Aadhaar Card front side" : `Upload the received ${missingFile[1]}`);
-    const unreviewed = NAME_DOCS.find(([k]) => !docs[k].reviewStatus);
+    const unreviewed = activeDocs.find(([k]) => !docs[k].reviewStatus);
     if (unreviewed) return setErr(`Mark the ${unreviewed[1]} as proper or correction required`);
     if (!receivedThrough) return setErr("Select how the documents were received");
     if (!receivedDate) return setErr("Select the received date");
@@ -113,7 +118,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     if (anyCorrection && !correctionReason.trim()) return setErr("Enter the correction reason");
     setSaving(true);
     const msg = await onSubmit({
-      ...docs,
+      ...Object.fromEntries(activeDocs.map(([k]) => [k, docs[k]])),
       aadhaar: { ...docs.aadhaar, files: [...docs.aadhaar.files, ...aadhaarBackFiles] },
       bpScNumber: bpSc.replace(/\s+/g, ""),
       remark,
@@ -192,13 +197,14 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
           </DropSelect>
         </label>
         <label className="block">
-          <Label>Payment Mode (Cash / Loan)</Label>
+          <Label>Payment Mode (Cash / Loan / Subsidy Cheque)</Label>
           <DropSelect className="field" value={paymentMode} onChange={(event) => setPaymentMode(event.target.value)}>
             <option value="">Select</option>
             {(row.state === "Odisha" ? ["Cash", "Loan", "Subsidy Cheque"] : ["Cash", "Loan"]).map((m) => (
               <option key={m}>{m}</option>
             ))}
           </DropSelect>
+          {row.state !== "Odisha" && <span className="mt-1 block text-xs text-slate-400">Subsidy Cheque is for Odisha cases only (this case is {row.state || "not in Odisha"}).</span>}
         </label>
       </fieldset>
 
@@ -228,7 +234,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
             <span>File <span className="text-rose-500">*</span></span>
             <span>Check <span className="text-rose-500">*</span></span>
           </div>
-          {NAME_DOCS.map(([k, label]) => {
+          {activeDocs.map(([k, label]) => {
             const s = state(k);
             const proper = s === "match" && docs[k].reviewStatus === "Proper";
             const correction = needsCorrection(k);
@@ -395,7 +401,8 @@ function LeadDetails({ row, pick }) {
   const items = [
     ["Requirement", kw ? `${kw} kW` : ""],
     ["Brand", pick("brand") || pick("quotationPanelBrand")],
-    ["Product Interested", pick("productInterested")],
+    ["Connection Type", pick("connectionType")],
+    ["Product Type", pick("productInterested")],
     ["Pricing", pick("pricing")],
     ["Payment Mode (lead)", pick("paymentMode") || pick("preferredPaymentMode")],
     ["Lead Source", pick("leadSource") ?? pick("source")],

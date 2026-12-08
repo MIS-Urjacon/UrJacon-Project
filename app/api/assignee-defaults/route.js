@@ -6,6 +6,7 @@ import { GRANTABLE_PAGES } from "@/lib/access";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { logAssignments } from "@/lib/assignments";
 import { STEPS } from "@/lib/steps";
+import { grantPageAccess } from "@/lib/pageGrant";
 
 // Admin only. GET: the default assignees of every page. PUT { page, userIds }: replace one page's list.
 export async function GET() {
@@ -18,7 +19,7 @@ export async function PUT(request) {
   const auth = await requireAdmin();
   if (auth.error) return auth.error;
   const { page, userIds, assignedOn: pickedOn } = await request.json().catch(() => ({}));
-  if (!GRANTABLE_PAGES.includes(page)) return NextResponse.json({ error: "Unknown page" }, { status: 400 });
+  if (![...GRANTABLE_PAGES, "issues-problems"].includes(page)) return NextResponse.json({ error: "Unknown page" }, { status: 400 });
   if (!Array.isArray(userIds)) return NextResponse.json({ error: "Choose the assignees" }, { status: 400 });
   const users = await readUsers();
   const ids = [...new Set(userIds)];
@@ -29,6 +30,7 @@ export async function PUT(request) {
   const before = (await readAssigneeDefaults(users))[page] ?? [];
   await writeAssigneeDefault(page, ids);
   const after = (await readAssigneeDefaults(users))[page] ?? [];
+  await grantPageAccess(users, after, page); // a default assignee must be able to open the page
   // Permanent assignment: log who got the page (and who lost it), with the assign date.
   const todayIst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const picked = String(pickedOn ?? "");

@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   BadgeIndianRupee,
   CheckCircle2,
-  Clock3,
   Flame,
   FolderKanban,
   Landmark,
@@ -20,6 +19,7 @@ import { DateCell, Pill } from "@/components/ui";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { GROUP_STAGES } from "@/lib/dashboardSummary";
 import { STEPS } from "@/lib/steps";
+import { refreshSidebarCounts } from "@/lib/shellData";
 
 const GROUPS = [
   { key: "process", label: "Core process", hint: "Documents → PMSG → survey → payment", stages: GROUP_STAGES.process, icon: FolderKanban, color: "bg-sky-500" },
@@ -38,7 +38,7 @@ function fetchDashboardData() {
 }
 
 export default function DashboardPage() {
-  const [summary, setSummary] = useState(null); // counts + top priorities + recent activity, worked out by GET /api/dashboard
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +65,7 @@ export default function DashboardPage() {
     setRefreshing(true);
     setError("");
     try {
-      const data = await fetchDashboardData();
+      const [data] = await Promise.all([fetchDashboardData(), refreshSidebarCounts()]);
       setSummary(data);
       setAsOf(Date.now());
     } catch (loadError) {
@@ -201,22 +201,6 @@ export default function DashboardPage() {
           </div>
         </section>
       </div>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5"><div><h2 className="font-bold text-slate-900">Recent activity</h2><p className="mt-1 text-sm text-slate-500">Latest lead updates and completed process steps.</p></div><Clock3 size={18} className="mt-1 text-slate-400" /></div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-[13px]">
-            <thead><tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-6 py-3">Activity</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Owner</th><th className="px-4 py-3">Time</th><th className="px-6 py-3 text-right">Open</th></tr></thead>
-            <tbody>
-              {loading && Array.from({ length: 4 }).map((_, index) => <tr key={index}><td colSpan="5" className="border-t border-slate-100 px-6 py-4"><div className="skeleton h-5 w-full" /></td></tr>)}
-              {!loading && dashboard.recentActivity.map((item) => (
-                <tr key={item.key} className="transition hover:bg-slate-50/70"><td className="border-t border-slate-100 px-6 py-4"><div className="font-semibold text-slate-700">{item.title}</div><div className="mt-0.5 text-xs text-slate-400">{item.detail}</div></td><td className="border-t border-slate-100 px-4 py-4"><div className="font-medium text-slate-700">{item.customer}</div><div className="text-xs text-slate-400">{item.reference}</div></td><td className="border-t border-slate-100 px-4 py-4 text-slate-500">{item.owner || "-"}</td><td className="border-t border-slate-100 px-4 py-4"><DateCell value={item.time} /></td><td className="border-t border-slate-100 px-6 py-4 text-right"><Link href={item.href} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-brand-100 hover:bg-brand-50 hover:text-brand-dark"><ArrowUpRight size={15} /></Link></td></tr>
-              ))}
-            </tbody>
-          </table>
-          {!loading && dashboard.recentActivity.length === 0 && <div className="py-12 text-center text-sm text-slate-400">Activity will appear when leads and cases are updated.</div>}
-        </div>
-      </section>
     </div>
   );
 }
@@ -238,7 +222,6 @@ function dashboardView(summary) {
     balance: summary?.balance ?? EMPTY_BALANCE,
     stateCounts: summary?.stateCounts ?? [],
     priorities: (summary?.priorities ?? []).map((item) => ({ ...item, href: rowHref(item) })),
-    recentActivity: (summary?.recentActivity ?? []).map((item) => ({ ...item, href: rowHref(item) })),
   };
 }
 

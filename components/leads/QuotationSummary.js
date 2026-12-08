@@ -4,14 +4,14 @@ import { useRef } from "react";
 import { FileText, Printer } from "lucide-react";
 import ProposalFrame from "@/components/leads/ProposalFrame";
 import { Pill } from "@/components/ui";
-import { quotationNumber } from "@/lib/quotation";
+import { quotationNumber, quotationRevNo } from "@/lib/quotation";
 import { QDOC_CSS, QDOC_PAGE_CSS, quotationDocument } from "@/lib/quotationFormat";
 
 function normalize(quotation) {
   const snapshot = quotation?.number || Object.hasOwn(quotation ?? {}, "price");
   return snapshot ? {
     number: quotation.number || quotation.reference,
-    revision: quotation.revision || 0,
+    revision: quotation.revisionNo ?? (quotation.revision || 0),
     revisionReason: quotation.revisionReason,
     status: quotation.status,
     entity: quotation.entity,
@@ -50,7 +50,7 @@ function normalize(quotation) {
     proposal: quotation.proposal,
   } : {
     number: quotationNumber(quotation),
-    revision: quotation.quotationRevision || 0,
+    revision: quotationRevNo(quotation),
     revisionReason: quotation.quotationRevisionReason,
     status: quotation.quotationStatus,
     entity: quotation.quotationEntity,

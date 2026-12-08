@@ -152,7 +152,8 @@ model Lead {
   agent              String  @default("")
   monthlyBill        Decimal @default(0) @map("monthly_bill") @db.Decimal(12, 2)
   kwWanted           Decimal @default(0) @map("kw_wanted") @db.Decimal(8, 2)
-  productInterested  String  @default("") @map("product_interested") // Hybrid / On-grid
+  productInterested  String  @default("") @map("product_interested") // Product Type: On-grid / Hybrid
+  connectionType     String  @default("") @map("connection_type") // Commercial / Domestic
   pricing            String  @default("") // CL / ML
   paymentMode        String  @default("") @map("payment_mode") // Cash / Loan / Subsidy Cheque
   temperature        String  @default("Follow up Required")
@@ -518,24 +519,12 @@ model RefreshToken {
 model LoginMis {
   id               Int      @id @default(autoincrement())
   bpScNumber       String   @unique @map("bp_sc_number")
-  applicationNo    String   @default("") @map("application_no") // Application Number
   discomName       String   @default("") @map("discom_name")
-  circleName       String   @default("") @map("circle_name")
-  divisionName     String   @default("") @map("division_name")
   subDivisionName  String   @default("") @map("sub_division_name")
-  consumerName     String   @default("") @map("consumer_name")
-  mobileNo         String   @default("") @map("mobile_no")
+  customerName     String   @default("") @map("customer_name")
+  mobileNumber     String   @default("") @map("mobile_number")
   proposedCapacity String   @default("") @map("proposed_capacity") // Proposed Capacity (kWp)
-  loginStatus      String   @default("") @map("login_status") // Status as written in the file
-  loggedIn         Boolean  @default(false) @map("logged_in") // what the status / application no. / submitted date mean
-  submittedOn      String   @default("") @map("submitted_on")
-  reverification   String   @default("")
-  duplicateSrNo    String   @default("") @map("duplicate_sr_no")
-  fileName         String   @default("") @map("file_name") // file of the latest change
-  uploadedBy       String   @default("") @map("uploaded_by")
-  firstUploadedAt  DateTime @default(now()) @map("first_uploaded_at") @db.Timestamptz(3)
-  lastUploadedAt   DateTime @default(now()) @map("last_uploaded_at") @db.Timestamptz(3)
-  uploadCount      Int      @default(1) @map("upload_count") // times the row was inserted or changed by an upload
+  status           String   @default("") // portal Status as written in the file
   version          Int      @default(1)
   updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
 
@@ -1093,6 +1082,12 @@ model SuggestionData {
   customerName String @map("customer_name") // NAME
   mobileNumber String @map("mobile_number") // MOBILE_NO
   village      String // ADDRESS_1
+  // Optional, from the BWED Billing file: SECTION_NAME (col B), Ph (H), CD (N), TPWODL_ARR_<month> (Z), PRE_VESTING_ARR_<month> (X = Wesco).
+  sectionName  String? @map("section_name")
+  ph           String?
+  cd           Float?
+  tpwodlArrear Float?  @map("tpwodl_arrear")
+  wescoArrear  Float?  @map("wesco_arrear")
 
   @@index([bpScNumber(ops: raw("text_pattern_ops"))], map: "suggestion_data_bp_prefix_idx")
   @@map("suggestion_data")

@@ -44,7 +44,7 @@ Next.js 16 differences that already caused errors here:
 The live workflow is defined only in `lib/workflow.js`; route components must
 not hard-code the next step. The current sequence is:
 
-1. **Intake:** Lead -> Call Tracker -> Quotation & Documents.
+1. **Intake:** Lead -> Lead Tracker -> Quotation & Documents.
 2. **Verification:** Document Verification & Name Check -> Login PMSG -> Site
    Survey -> Payment Work Start. A correction keeps the case and its data on
    Document Verification; Login is opened only after every required document
@@ -73,16 +73,16 @@ from the system; the rules stay in this guide and in `lib/workflow.js`.)
 
 ### Latest flow decisions (override older text below where they differ)
 
-- **Call Tracker is not linked to Quotation.** Responses: Call back later, Visit required, **Document given**
+- **Lead Tracker is not linked to Quotation.** Responses: Call back later, Visit required, **Document given**
   (the lead goes straight to Document Receive; no quotation, product code or kW needed), Not interested. No
   quotation pill / button there.
-- **Call Tracker shows a quotation icon once a quotation was sent** (read only): the **Quotation** column has just an icon that
+- **Lead Tracker shows a quotation icon once a quotation was sent** (read only): the **Quotation** column has just an icon that
   opens the latest quotation (its Sent status is inside the popup); nothing is shown for a lead that has no sent quotation. It never moves
-  the lead or changes the response options. The Call Tracker popup shows the same status ("Quotation sent (R1)" or "Quotation not sent", the sent date and the icon).
+  the lead or changes the response options. The Lead Tracker popup shows the same status ("Quotation sent (R1)" or "Quotation not sent", the sent date and the icon).
 - **Quotation is standalone** (`/quotation`): choose a BP SC Number, fill the 11-page proposal (UrjaCon Proposal
   Studio format: `components/leads/ProposalBuilder.js` + `ProposalFrame.js`, engine in `lib/proposal/engine.js`),
   Submit sends it. It never changes the lead's stage, outcome or follow-ups. **BP SC Number is optional on a lead** (owner decision, 2026-12-07: the real number often arrives with the documents).
-  Add Lead / Update lead and the Call Tracker handover leave it empty if unknown; it is then **mandatory at Document Receive**
+  Add Lead / Update lead and the Lead Tracker handover leave it empty if unknown; it is then **mandatory at Document Receive**
   (an input always shown in the popup, pre-filled when the lead had it, required and editable, with the same consumer-data suggestions as the Lead form (`components/leads/BpScField.js`, picking one fills only the number); `documentReceive` validator in `lib/validate.js`; `/api/cases/[id]/submit` saves it on
   the case, rejects a number already on another case). Quotation > "Lead with BP SC Number" lists only leads that have one (a lead
   without it can use "New client").
@@ -155,7 +155,12 @@ Work Start still follows the Agreement, and Dispatch stays blocked until the Sur
   (`components/leads/ConsumerImport.js`) takes a DISCOM Excel such as `BWED JULY Data.xlsx` (.xlsx or .csv) and saves it
   in table **`suggestion_data`** (migrations `20261127070000_discom_consumers`, renamed by `20261127090000_rename_to_suggestion_data`): **SCNO -> bp_sc_number, NAME ->
   customer_name, ADDRESS_1 -> village, MOBILE_NO -> mobile_number (all four required; mobile since migration
-  `20261127080000_consumer_mobile_required`)**; nothing else is kept
+  `20261127080000_consumer_mobile_required`)**; the BWED Billing file's optional columns are kept too (owner decision, 2026-12-08;
+  migration `20261208110000_suggestion_data_section_ph_cd_arrears`): **SECTION_NAME (file col B) -> section_name, Ph (H) -> ph, CD (N) -> cd,
+  TPWODL_ARR_<month> (Z) -> tpwodl_arrear, PRE_VESTING_ARR_<month> (X, the Wesco arrear) -> wesco_arrear**. They are optional (a file without them
+  still imports; the month in the header does not matter, it is found by its prefix), are part of the Export template (after the four required
+  columns) and show as a second line under each BP SC Number suggestion (section, phase, CD, TPWODL and Wesco arrears). A row without them keeps the
+  values saved earlier; importing the file again fills them for existing rows. Nothing else is kept
   for now. In the popup: choose the file (and the sheet when it has several), **View** shows the first 100 rows of that
   file as they will be imported (rows that will be skipped in red, the empty column marked), **Import** saves it with a
   progress line, then New / Updated / Unchanged / Skipped counts. Columns are found by header name, so their position does not matter: either the DISCOM header (SCNO, NAME,
@@ -172,16 +177,17 @@ Work Start still follows the Agreement, and Dispatch stays blocked until the Sur
   lead-writer role; the table has RLS and no audit trigger.
   Its prefix index (`text_pattern_ops`) is on the primary-key column, which `prisma migrate diff` wrongly reports as
   missing: ignore that line (`prisma migrate deploy` is not affected).
+- **Lead form rules (owner decision, 2026-12-08).** **Village is required** (form + `POST` / `PUT /api/leads`; a direct quotation is exempt). **Lead Source** has only **Field Visit, Office, Incoming Call** (an older lead keeps its old value selectable). **Agent / Field Staff is hidden** in the popup: the server still saves the signed-in user as `agent`, and every lead table shows it in the **Submitted By** column. **BP SC Number length follows the State**: Odisha 12 digits, Chhattisgarh 10 digits (optional, checked only when filled; `LeadForm` and `validateLead` in `lib/leads.js`). The **Leads** table has a **Details** column right after Action (`renderDetails` in `components/leads/LeadTable.js`): the eye button opens a popup with every column of that row. The same **eye Details column** (right after Action, before Customer) is now on **every table page**: case step pages (`StepPage`, Pending and History), Lead Tracker / Quotation (`LeadPipelinePage`) and Issues & Problems; the button and popup are `components/RowDetails.js` (`DetailsButton`, `DetailsModal`). The popup lists every column of that row. Assign Work and the Login PMSG > Saved MIS table have it too (first columns). The eye makes **no request**: the popup is built only for the clicked row from the data the page already loaded (one server page at a time), nothing is computed for the other rows.
 - **Lead form: Village comes from the BP SC Number suggestion**, not from the live location (owner decision,
   2026-11-28). **Capture Live Location** only saves latitude / longitude / accuracy and opens the site-photo camera.
   The old location-to-village lookup (`/api/village`, Google / OpenStreetMap / VoiceOfVillage, `VILLAGE_API_KEY`,
   `GOOGLE_MAPS_API_KEY`) was removed.
 
-- **Call Tracker has a Planned Date column** (`app/call-tracker/page.js`): it is the lead's next follow-up (the created date for a new lead), so it moves whenever the follow-up date changes.
+- **Lead Tracker has a Planned Date column** (`app/call-tracker/page.js`): it is the lead's next follow-up (the created date for a new lead), so it moves whenever the follow-up date changes.
 
-- **Call Tracker "Document given" has no document tick boxes** (Aadhaar, PAN, ...): Document Receive receives and checks them. The handover asks BP SC Number (optional), Branch, Dealer, Liaisoning, Route (+ Ownership Document for Odisha), state and email.
+- **Lead Tracker "Document given" has no document tick boxes** (Aadhaar, PAN, ...): Document Receive receives and checks them. The handover asks BP SC Number (optional), Branch, Dealer, Liaisoning, Route (+ Ownership Document for Odisha), state (required) and email (optional, 2026-12-08: the Add lead form has it optional, so the handover must not demand it).
 
-- **Quotation without a BP SC Number (new client).** The Quotation page has two choices: **Lead with BP SC Number** (as before) and **New client (no BP SC Number)**. The second one opens the same proposal builder with nothing chosen; customer name, mobile and address are typed in the proposal, and Submit calls `POST /api/leads/quick-quotation`, which keeps the record with `status: "quotation"` (source "Direct quotation") and then sends it like any quotation. Because its status is not `open`, it never shows in Leads, Call Tracker, Dashboard or Reports; it appears only in Quotation > History, where View and Revise work as usual (the send, revise and update routes accept status `quotation`). Mobile is optional for it.
+- **Quotation without a BP SC Number (new client).** The Quotation page has two choices: **Lead with BP SC Number** (as before) and **New client (no BP SC Number)**. The second one opens the same proposal builder with nothing chosen; customer name, mobile and address are typed in the proposal, and Submit calls `POST /api/leads/quick-quotation`, which keeps the record with `status: "quotation"` (source "Direct quotation") and then sends it like any quotation. Because its status is not `open`, it never shows in Leads, Lead Tracker, Dashboard or Reports; it appears only in Quotation > History, where View and Revise work as usual (the send, revise and update routes accept status `quotation`). Mobile is optional for it.
 
 - **Document Receive has an optional Remark** (saved as the step's `remark`, shown in its History and in the Document Verification popup).
   **Received documents can be seen, downloaded and printed** (`components/steps/CaseDocuments.js`): pictures of Aadhaar, PAN, Passbook,
@@ -201,21 +207,21 @@ Work Start still follows the Agreement, and Dispatch stays blocked until the Sur
   as a tooltip on the customer name (one value per column). Migration `20261208100000_owner_change_previous_name`.
 - **Document Receive popup** hides **Product Code** in its top summary strip (`CaseSummary hide={["Product Code"]}`; other popups keep it):
   the code is picked in the pricing block of the same popup (`DocumentPricing`, shown there only when the lead did not already have one).
-- **Call Tracker "Visit required" asks the Office** (owner decision, 2026-12-07): an **Office Code** dropdown and a read-only **Office Address**.
+- **Lead Tracker "Visit required" asks the Office** (owner decision, 2026-12-07): an **Office Code** dropdown and a read-only **Office Address**.
   The list is **Settings > System Masters > Office** (code + address; add, edit, remove; table `offices`, `lib/offices.js`,
   `GET / POST / DELETE /api/offices`, `components/settings/OfficesPanel.js`; migration `20261207110000_offices_and_visit_office`). The choice
   is kept with that interaction (`call_tracker.office_code` / `office_address`, follow-up keys `officeCode` / `officeAddress`; the server takes
   the address from the master) and shown in the interaction history and, when any visit has one, an Office column in Visit history.
   Required only while at least one office exists.
 
-- Call Tracker's "Document given" **Branch, Dealer, Liaisoning and Route are real dropdowns** (System Masters lists, `Pick` in `components/leads/DocumentPacket.js`); the Document Receive popup's Lead details also shows **Liaisoning**.
+- Lead Tracker's "Document given" **Branch, Dealer, Liaisoning and Route are real dropdowns** (System Masters lists, `Pick` in `components/leads/DocumentPacket.js`); the Document Receive popup's Lead details also shows **Liaisoning**.
 
 - A Document Receive case saved with a document correction shows the status **Need correction** (red) instead of "On hold"; other pages keep "On hold".
 
 - The **Assign work** popup has a search box (name or role) above the employee list.
 
-- **Lead decisions are taken in Call Tracker.** The Update popup on the Leads page only edits the lead's details (no Keep active /
-  Mark as lost). Marking a lead lost is Call Tracker's "Not interested". The one exception is a lost lead, whose Update popup still
+- **Lead decisions are taken in Lead Tracker.** The Update popup on the Leads page only edits the lead's details (no Keep active /
+  Mark as lost). Marking a lead lost is Lead Tracker's "Not interested". The one exception is a lost lead, whose Update popup still
   offers **Reopen lead**.
 
 - **Loan / installation popup updates.** Assign Installer: Installer Name is a dropdown (Installer master) and the date is
@@ -246,15 +252,15 @@ receiving a BP / SC Number or entering operations.
   (latitude, longitude, accuracy and capture time) and initial requirement.
   Agent / Field Staff is not typed by the user; the API stores the signed-in
   user's name from the authenticated session.
-- **Call Tracker (`/call-tracker`, Step 2):** Each Call / Visit / WhatsApp entry
+- **Lead Tracker (`/call-tracker`, Step 2):** Each Call / Visit / WhatsApp entry
   records customer response, remark, user, temperature and next call time.
   Call-back stays here; an interested customer moves to Quotation. Document
   receipt is not decided here. **Visit required** needs the visit date and **Visit By** (an active
-  employee, `GET /api/staff`); the lead stays in Call Tracker Pending and opens next time with
+  employee, `GET /api/staff`); the lead stays in Lead Tracker Pending and opens next time with
   Contact Type = Visit. Every interaction (call back, visit required with who went, visit
   result, quotation sent) is kept in the lead's interaction history, shown in full in the popup.
   In Supabase the per-interaction Visit By is kept in the lead `extra` (`followUpVisitBy`).
-- **Quotation & Documents (`/quotation`, Step 3):** Captures quotation reference,
+- **Quotation Sent (`/quotation`, Step 3):** Captures quotation reference,
   entity, system type, DCR/NDCR, On-grid/Hybrid, kW, price and subsidy. The
   system generates a printable quotation preview from these fields; supporting
   images/PDFs are optional Storage attachments. The quotation is saved and sent in one step (Submit). The printed quotation follows the owner's
@@ -274,13 +280,13 @@ receiving a BP / SC Number or entering operations.
   fill the quotation (`components/leads/QuotationWorkspace.js`); leads that are open,
   have a BP SC Number and no sent quotation (or a draft / revision) can be chosen. There is
   no Save Draft: **Submit** saves and sends the quotation in one step; after Submit the lead
-  returns to Call Tracker (stage `contacted`, quotation sent) and shows the latest
-  quotation there. The customer response is taken only in Call Tracker: **Call back
+  returns to Lead Tracker (stage `contacted`, quotation sent) and shows the latest
+  quotation there. The customer response is taken only in Lead Tracker: **Call back
   later**, **Document given** (handover packet, then the case starts at Document
   Verification & Name Check) or **Not interested**. To change a sent quotation, click **Revise** on its
   row in Quotation > History: the Pending tab opens with that lead's quotation filled
   in and a required Revision Reason. On Submit the sent version is archived (R1/R2),
-  the corrected one is sent, and Call Tracker and every page show the latest version.
+  the corrected one is sent, and Lead Tracker and every page show the latest version.
   Cancel leaves the sent quotation unchanged. Every sent version stays in revision history.
 - **Lost:** A reason is compulsory. Lost leads stay in history and can be
   reopened.
@@ -447,7 +453,7 @@ with the link"). The sheet has Who / How / When per step:
 
 ### Document Receive (before Document Verification)
 
-- A confirmed lead (Call Tracker "Document given") creates a case at `documentReceive`
+- A confirmed lead (Lead Tracker "Document given") creates a case at `documentReceive`
   (`/document-receive`, before Document Verification). It is not part of `FLOW`;
   `INTAKE_STEP` / `nextStage` in `lib/workflow.js` send it to Name Check.
 - **Document Receive does the document work**: receive and upload Aadhaar, PAN, Passbook and
@@ -507,7 +513,7 @@ not move and Document Receive is not involved (Report Issue / Login Hold / JE / 
 ### Assign work (every lead and case page)
 
 - Admin and management see a **checkbox** in the Action column of every Pending table
-  (Leads Open tab, Call Tracker, Quotation, every case step page) with a select-all
+  (Leads Open tab, Lead Tracker, Quotation, every case step page) with a select-all
   checkbox in the header. Tick one or many rows and use **Assign (N)** in the toolbar
   (`components/BulkAssign.js`, `components/AssignDialog.js`) to pick an active employee, or
   "Unassigned". Other roles see no checkboxes. Every table has an **Assigned To** column.
@@ -532,6 +538,50 @@ not move and Document Receive is not involved (Report Issue / Login Hold / JE / 
 - **Visibility** (`lib/assign.js`: `canAssign`, `canSee`, `withAssignees`): admin and management
   see everything. Enforced in `GET /api/cases`, `GET /api/leads` (so the Dashboard
   follows) and in the step submit, issue and lead write routes.
+
+- **Assignees get the page (owner decision, 2026-12-08).** A **default assignee** (Settings > Assignees) sees all the work of that page and can use the Assign button on it to give a piece to another employee, who then sees **only that piece**. Page access is given **only from Settings > Assignees** (owner decision, 2026-12-08): a user made a default assignee there is **given access to that page** if their role / page list lacks it (`grantPageAccess` in `lib/pageGrant.js`, called only by `PUT /api/assignee-defaults`; the Assign button never grants access, so a user without the page cannot see work assigned to them; it adds the page to `users.pages`, never removes one), otherwise the work could never be opened.
+
+- **Assigned To / Assignment columns (owner decision, 2026-12-08).** **Assigned To** sits before Lead ID / Case ID on every table (`ASSIGN_COLUMNS` in `components/leads/LeadTable.js`, `StepPage`) and shows the explicit assignee, or the page's default assignee when nobody was assigned. **Assignment** stays in its old place (before Planned Date / in the lead tail) and shows how it was given ("By <who>, date", "Default assignee", "Auto · page access"). The default assignees of a page are changed **only in Settings > Assignees (admin, `PUT /api/assignee-defaults`)**; no page's Assign button can change them.
+
+- **Lead Tracker popup (2026-12-08).** The summary strip also shows Mobile, Village, State, Email, Source and Brand. When no quotation is sent, an **Ask for quotation** button opens the quotation form (`QuotationForm`) as a popup on the Lead Tracker page itself (`quoteLead` in `LeadPipelinePage`); Submit sends it like the Quotation page and the list reloads. **Assigned To** lists the temporary assignee first and the page's default assignee(s) after it in a quieter colour (`defaultAssigneesLabel`, `lib/assign.js`).
+
+- **Login MIS keeps six columns (owner decision, 2026-12-08).** The table `login_mis` (migrations `20261208120000_login_mis_six_columns`, `20261208130000_login_mis_db_names`) has only **`bp_sc_number`, `customer_name`, `mobile_number`, `discom_name`, `sub_division_name`, `proposed_capacity`, `status`** (migration `20261208140000_login_mis_status`) plus `id`, `version`, `updated_at` (the upload book-keeping columns were removed; "Last uploaded" shows `updated_at`). The Export Template headers are exactly these column names (`discom_name, sub_division_name, bp_sc_number, customer_name, mobile_number, proposed_capacity, status`); the older portal headers (Consumer Number, Consumer Name, Mobile No., Proposed Capacity (kWp)) are still read from an uploaded file. The Status decides logged in / not logged in (any status counts as logged in unless it clearly says not logged in / rejected / cancelled; `misLoggedIn`). The table was emptied on 2026-12-08 to upload again. The older description of the 13 MIS columns above is replaced by this one.
+
+- **Upload MIS is its own page (owner decision, 2026-12-08).** `/upload-mis` (`app/upload-mis/page.js`, sidebar link right below Dashboard, icon FileSpreadsheet) now holds what was the **Login PMSG > Upload MIS tab** (same `LoginMisTab` and Saved MIS table; the tab was removed from Login PMSG). Access follows Login PMSG (`canAccessPage` in `lib/access.js` maps `upload-mis` to `login-pmsg`, like the `/api/login-mis` guard). Wherever this guide says "Login PMSG > Upload MIS tab" it now means this page.
+
+- **Visit By auto-assigns; Quotation Sent page (2026-12-08).** In Lead Tracker, choosing **Visit required** with a **Visit By** person makes that employee the **temporary assignee** of the lead (`PUT /api/leads/[id]`, `assignedVia: "visit"`, logged in Assign Work as a temporary assignment, page Lead Tracker). The next interaction that is not a new visit takes the automatic assignment back; a manual Assign clears the marker. The person still needs access to the Lead Tracker page (given in Settings > Assignees) to see it. The **Quotation & Documents** page is now named **Quotation Sent** (route and slug `quotation` unchanged). Its **History** tab tracks how many times a quotation went to each customer (`quotationSends` in `lib/quotation.js`, from the sent versions): columns **Times Sent**, **Last Sent**, **Last Sent By**, and the View popup lists every send (number, revision, date, by, amount).
+
+- **Separate quotations for one customer (2026-12-08).** A customer can get several quotations, for example 3 kW once and 5 kW another time, each kept as its own record. Quotation Sent > History has a **New quotation** button next to View / Revise, size, price cleared) and Submit calls `POST /api/leads/[id]/revise-quotation` with `kind: "new"` (no reason needed), which archives the earlier quotation and starts a new **series** (`quotationSeries`, `quotationSeriesStart` in the lead `extra`; the version counter / `quotation.revision` keeps counting, R1 / R2 count from the series start: `quotationRevNo` in `lib/quotation.js`). **Revise** stays a correction of the same quotation. History columns: **Quotations Made**, **kW Quoted**, Times Sent, Last Sent, Last Sent By; the View popup lists every quotation (kW, price, ref) with each send under it (`quotationRecords`, `quotationSends`).
+
+- **Lead handover details are mandatory (2026-12-08).** When Document given is chosen in Lead Tracker, every field of the **Lead handover details** is required: BP SC Number (10 digits for Chhattisgarh, 12 for Odisha), Branch, Dealer, Liaisoning, Route and the Ownership Document **only when the Branch is BFH, BGH or PDM** (otherwise optional and shown for every state; `ownershipRequired` in `lib/leadConstants.js`) (`validatePacket` in `components/leads/DocumentPacket.js`, checked again in `POST /api/leads/[id]/convert`). This replaces the earlier "BP SC Number optional at handover" note for this step; State is still required and Email stays optional.
+
+- **Connection Type and Product Type (2026-12-08).** The lead popup has **Connection Type: Commercial / Domestic** (new column `leads.connection_type`, migration `20261208150000_lead_connection_type`, `connectionType` in the lead, the case record, Lead Tracker's columns and the Document Receive lead panel) and **Product Type: On-grid / Hybrid** (the existing `product_interested`, relabelled from Product Interested; "Commercial" is no longer allowed there: the CHECK was tightened and any lead that held it moved to Connection Type). Both are optional.
+
+- **Direct Document and camera (2026-12-08).** **Document Receive > Direct Document** (button at the right of the page title, `headerAction` of `StepPage`, `components/steps/DirectDocumentButton.js`): for a customer who comes with the documents themselves. One popup holds the whole Add lead form (`LeadForm` with its `extra` slot) plus the **Lead handover details** of Lead Tracker's Document given (`DocumentPacket`, `hideBp` because the lead form already has the BP SC Number). `POST /api/leads/direct-document` validates (`validateLead` + `handoverError` in `lib/handover.js`, same rules as Document given), saves the lead as already confirmed (follow-up "Direct" / outcome Document given), and creates its case at Document Receive with `convertLead` (`lib/convertLead.js`, now shared with `POST /api/leads/[id]/convert`); if the case cannot be made the lead is removed again. Allowed for Document Receive or lead page access. A customer with an open lead (same mobile) is refused: continue it from Lead Tracker. **Camera:** every image upload (`FileUpload`, Quotation builder pictures) shows a Camera button on phones, tablets and any narrow screen (`useCameraDevice` in `lib/useTouch.js`: coarse pointer, width up to 767px, or touch points); it opens the camera directly and the photo is compressed before upload.
+
+- **BP SC Number is mandatory at Document Receive (2026-12-08, repeated by the owner).** The Document Receive popup and the `documentReceive` validator require it (digits only) and, when it is new or changed, its length follows the case's state (Odisha 12, Chhattisgarh 10); an older case keeps its number without a length check. The **Direct Document** popup shows BP SC Number as required (not "optional") and cannot be submitted without it.
+
+- **Document Receive has no issue columns / tab; the Issues & Problems popup shows the data to fix (2026-12-08).** Document Receive no longer shows Product Code, Issue, Issue Type or Reported From, and has no **Issue data** tab: every reported issue is handled from Issues & Problems. A case sent back with an open issue stays in **Pending** (so its Update popup, with the issue banner, still works) and out of History (`issueTabs=pending` / `issuesInPending` in `StepPage`, `lib/pipelineQueries.js`, `/api/cases`; the sidebar count now includes it). The **Issues & Problems Update popup** (wider) shows the issue (no., page / customer issue, files) and, for an issue that has a case, the data needed to fix it (`components/issues/IssueContext.js`, `GET /api/issue-tracker/[id]/context`): always the case details; a **document** problem (page Document Receive / Verification or words like document, Aadhaar, PAN, name, mismatch) shows each document with the name on it, Proper / Correction Required, the files and the correction reason, with **Fix at Document Receive**; a **login** problem (page Login PMSG or words like login, PMSG, OTP, application, portal, hold) shows the Login PMSG result (check, application no., hold reason, retry date, remark) with **Fix at Login PMSG**. The Fix buttons only show for pages the user can open.
+
+- **Issues & Problems has a default assignee (2026-12-08).** The page is configurable in **Settings > Assignees** (default: **Ankita**, `PAGE_OWNERS["issues-problems"]`). Admin, management and the default assignee **see every issue and assign the responsible person** (Step 1; she can also resolve); everyone else sees **only the issues assigned to them** (responsible person) **and the ones they reported** (`lib/issueAccess.js`: `issueScope`, `issueVisible`; list, counts, sidebar count, Update and the context endpoint all follow it). `GET /api/issue-tracker` returns `canAssign` for the signed-in user. The table has an **Assigned To** column (first after the pinned ones: the responsible person, or the default assignee while nobody is assigned) and an **Assignment** column ("By <who>, date" or "Default assignee"); `GET /api/issue-tracker` also returns `defaultAssignees`. Pending rows waiting for a responsible person have a checkbox (select-all in the Action header) and the toolbar shows **Assign (N)**, which gives one responsible person to every ticked issue (admin, management and the default assignee only).
+
+- **Document Receive pricing has no subsidy inputs (2026-12-08).** The popup's System & price block (`DocumentPricing`) no longer shows **Central Subsidy, State Subsidy or Cost After Subsidy**. The submit still sends the saved values, so a case that already had a subsidy keeps it; a new case gets none from this popup.
+
+- **Documents by payment mode (2026-12-08).** The documents asked at Document Receive (and verified at Document Verification) follow the payment mode chosen in the popup (`docsForMode` in `lib/workflow.js`): **Cash** = Aadhaar, Bank Passbook, Electricity Bill; **Loan** = those plus the PAN Card; **Subsidy Cheque** = the Cash documents plus **Cheque 1** and **Cheque 2** (new document rows with name, file and check like the others, kept in the step data / `case_steps.extra`). With no mode chosen the usual four are asked. The Terrace geotag photo and the Ownership Doc stay optional uploads in every mode. The `documentReceive` and `nameCheck` validators, the Document Receive and Document Verification popups, the received-documents viewer (`RECEIVE_DOCS`) and the Issues popup follow the same list; a document of another mode is not required and not saved.
+
+- **Document Receive remark at Dispatch; correction goes to Soniya (2026-12-08).** The remark typed at Document Receive is shown in the Dispatch popups' Important details as **Document Receive Remark** (`importantDetails` in `lib/caseDetails.js`, Loan Dispatch and Cash / Subsidy Cheque Dispatch; nothing is shown when there is no remark). When a Document Receive submit marks any document **Needs correction** (the case stays on hold there), the task is **temporarily assigned to Soniya** (`/api/cases/[id]/submit`: explicit assignment, `assignedVia: "correction"`, logged in Assign Work as a temporary assignment for Document Receive); it is cleared automatically when the case moves to the next step. Soniya must have the Document Receive page (Settings > Assignees / Page access) to see it.
+
+- **Settings > System Masters > Import (2026-12-08).** The **Import** button (top of the masters list, `components/settings/MastersImport.js`) opens a popup with **one template** (`system_masters_template.xlsx`, Export template): a column for every master (Branch, Dealer, Liaisoning, Product Code, Bank, Responsible Person, Installer, Route, Brand) plus **Office Code** and **Office Address**. Fill any column, leave the others empty; the file (.xlsx or .csv, headers by label or key, `lib/mastersImport.js`) is read in the browser, the popup shows how many values each column has, and **Import** sends them to `POST /api/masters/import` (admin only, up to 5000 values), which adds the new values to the masters in the database (a value that exists in any letter case is left alone; empty or over 80 characters is skipped) and saves offices (a code that exists gets its address updated) with the same rules as the Office panel. The result shows added / already there / skipped per master.
+
+- **UrjaCon logo (2026-12-08).** `public/urjacon-logo.png` is the owner's logo as given; `public/urjacon-logo.png` is the same picture with the empty margin cut off, and it is the one shown in the **sidebar** header (links to the Dashboard) and on the **login page** (replacing the Sun icon + "Urjacon" text). The picture has a white background, so it sits on a white plate that stays white in dark mode.
+
+- **Upload MIS page has two tabs (2026-12-08).** `/upload-mis` shows **Upload MIS** (Export Template, file upload and the check, with a one-line description) and **Saved MIS** (`SavedMisTable`, every saved row); the Saved MIS list is read again after an upload (`onUploaded` of `LoginMisTab`). The Saved MIS table also has a **Current page in system** column (the page the case is on right now, as a link, or "Not in the system"), so the portal's Status (for example Installation (Pending)) can be compared with where the case really is.
+
+- **Portal check in the Update popups (2026-12-08).** Every step page's Update popup shows, above the form, whether the case is **In portal** (its BP SC Number is a row of the saved MIS) with the portal's own step (the MIS Status, e.g. Installation (Pending)) and the date of the MIS, or **Not in portal** (`components/steps/PortalCheck.js` in `StepPage`; `GET /api/login-mis?bp=` for any signed-in user, `portalLookup` in `lib/loginMis.js`). Nothing is blocked; it only informs. Nothing is shown until a MIS has been uploaded, so "not in portal" is never claimed without data. The Upload MIS tabs keep their own wording (a MIS row with no case here is "Not in the system").
+
+- **Page rename (2026-12-08):** the page formerly called Call Tracker is now **Lead Tracker** everywhere it is shown (sidebar, title, messages). Only the name changed: the route stays `/call-tracker`, the slug `call-tracker`, the table `call_tracker` and the `CallTrackerForm` file.
+
+- **Field Visit leads (owner decision, 2026-12-08).** A lead whose Lead Source is **Field Visit** is visible to the user who submitted it (`createdBy`) as well as to the page's default assignee, at every lead stage while it is open (`isFieldVisitOf` in `lib/assign.js`, and the same rule in the SQL `visibility` of `lib/pipelineQueries.js`); the submitter's name is listed next to the default assignee in Assigned To. Other sources are seen by the default assignee only (a user who just added a lead still sees it on the Leads page, as before).
 
 - **Assignment log + message.** Every assign (and every take-back) is logged in table `urjacon_assignments`
   (`supabase/add_assignments.sql`, also in `schema.sql`; dev without Supabase uses `data/assignments.json`): one row per
@@ -627,12 +677,19 @@ Built by the shared `components/StepPage.js`. Do not hand-roll a step table.
   `CARRY`; `fieldCols(stepKey, [[label, key, kind]])` makes one column per field. A wide table
   scrolls sideways; long text is cut on one line with the full text on hover.
 - Headers are sentence case, 12px, no uppercase or letter spacing. Empty cells show a muted `—`.
-- Lead tables (Leads, Call Tracker, Quotation history) use `components/leads/LeadTable.js` with the
+- Lead tables (Leads, Lead Tracker, Quotation history) use `components/leads/LeadTable.js` with the
   same rules (Customer pinned, Lead ID / Mobile / Source / Agent ... in their own columns).
 
 ## 6. Design rules
 
-Light theme only (`color-scheme: light`). Clean, professional dashboard look.
+Light theme is the default (`color-scheme: light`); **dark mode** is optional (owner decision, 2026-12-08). Clean, professional dashboard look.
+
+- **Dark mode**: a Moon / Sun button in the top bar (`lib/useTheme.js`) toggles the `dark` class on `<html>`, saved in `localStorage`
+  key `urjacon-theme` and applied before first paint by the inline script in `app/layout.js`. It is done in `app/globals.css`
+  (`@media screen { html.dark { ... } }`): the Tailwind `slate` and amber / emerald / red / rose / sky / orange tint scales are
+  re-mapped, `bg-white` becomes `--surface`, `.field` / selects / skeleton get dark values. Components need no `dark:` classes: keep
+  using the slate / tint classes and `bg-white`. Printing stays light (screen only). A new hard-coded hex colour needs its own
+  `html.dark` override.
 
 - **Brand teal**: `bg-brand` `#2fa89a`, `brand-dark` `#1f8579`, `brand-50`,
   `brand-100`. Defined in `app/globals.css`. Page background `#f5f7f9`. The teal is used
@@ -726,8 +783,7 @@ Light theme only (`color-scheme: light`). Clean, professional dashboard look.
     or read tokens when a secret is missing; only local dev falls back to a dummy secret.
 - **Change password** lives only in **Settings > Users > Edit user** (admin only; there is no key icon in the top bar and
   no "current password", because a user who forgot it could never give it). The popup's *Change password* panel (New +
-  Confirm) calls `POST /api/users/[id]/password` `{ password }`. Rule (`lib/passwordPolicy.js`): at least 8 characters, a
-  letter and a number, not containing the username. The hash is saved and every session of that user ends (refresh tokens
+  Confirm) calls `POST /api/users/[id]/password` `{ password }`. Rule (`lib/passwordPolicy.js`, owner decision 2026-12-08): **any password is allowed** (no length, letter / number or username rule; only empty or over 128 characters is refused); the hash protects it. The hash is saved and every session of that user ends (refresh tokens
   revoked). When the admin changes their own password, other devices are signed out but this browser gets a fresh token pair.
 - **`proxy.js`** (Next 16 name for middleware) sends every page to refresh / `/login` and
   returns 401 for every API call without a valid access token. Only `/login`, `/api/auth/login`, `/api/auth/refresh` and
@@ -932,6 +988,13 @@ also checks.
 - Do not kill the owner's running dev server. If the UI looks broken (dark
   background, missing buttons), the dev server has stale CSS: stop it, delete
   `.next`, run `npm run dev` again.
+- **The dev page reloads many times (dev server only).** Seen after a restart with a tab still open: the log in
+  `.next/dev/logs/next-development.log` showed a full page load every ~0.4 s, each followed by "Compiled in Nms". The login /
+  refresh-token flow is not the cause (checked in real Chrome: an expired access token plus a valid refresh cookie gives one
+  navigation to `/dashboard`). `next.config.mjs` now sets `experimental.turbopackFileSystemCacheForDev: false` (no saved
+  Turbopack dev cache restored on start: the first compile after `npm run dev` is a little slower). Production does not use
+  the dev server, so it cannot do this. If it ever repeats: stop `npm run dev`, delete `.next`, start again, and do not run
+  `npm run build` while the dev server is running.
 - The "server caches disabled" warning in dev is harmless (browser DevTools
   "Disable cache" is on).
 - Shell scripts on Windows: Python prints `\r\n`, so IDs read in a `while read`
@@ -960,5 +1023,5 @@ also checks.
 - Every data table shows **one card per row** instead of the table (`components/MobileCards.js`: title = customer, sub = case /
   lead id, status pill, first 6 fields, **Show all details** for the rest, the Update / row action at the bottom). The table is
   hidden there (`hidden md:table`) and the card list is `md:hidden`, so the desktop layout is unchanged. Used by `StepPage`,
-  `LeadTable` (Leads, Call Tracker, Quotation), Issues & Problems and Assign Work. A new table page should add its cards the same way.
+  `LeadTable` (Leads, Lead Tracker, Quotation), Issues & Problems and Assign Work. A new table page should add its cards the same way.
 - The sidebar shows the Pending count of each page (`GET /api/sidebar-counts`), not the step number (not for Quotation).

@@ -1,14 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Database, Inbox, Search } from "lucide-react";
 import { Pill, DateCell } from "@/components/ui";
 import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import * as T from "@/components/tableStyles";
 import { STAGE_LABEL } from "@/lib/workflow";
+import { STEP_PAGE } from "@/lib/access";
+import { DetailsButton, DetailsModal } from "@/components/RowDetails";
 
 const GROUPS = [["all", "All"], ["in", "In the system"], ["out", "Not in the system"]];
 const dash = <span className="text-slate-300">—</span>;
+
+// The page of this system the case is on right now (the MIS status can be ahead of it): a link to that page.
+function systemPage(row) {
+  if (!row.caseId) return <span className="text-slate-400">Not in the system</span>;
+  const label = STAGE_LABEL[row.caseStage] ?? row.caseStage;
+  const slug = STEP_PAGE[row.caseStage];
+  return slug
+    ? <Link href={`/${slug}`} title={`Open ${label}`} className="font-medium text-brand-dark hover:underline">{label}</Link>
+    : <span className="font-medium text-slate-700">{label}</span>;
+}
 
 // What this system knows about the case behind a saved MIS row.
 function systemStatus(row) {
@@ -22,17 +35,11 @@ const COLUMNS = [
   ["Consumer Number (BP SC)", (r) => r.bpScNumber, { mono: true }],
   ["Customer", (r) => r.caseCustomer || r.consumerName],
   ["Case ID", (r) => r.caseId, { mono: true }],
-  ["Application Number", (r) => r.applicationNo, { mono: true }],
   ["Mobile No.", (r) => r.mobileNo],
   ["Discom Name", (r) => r.discomName],
-  ["Circle Name", (r) => r.circleName],
-  ["Division Name", (r) => r.divisionName],
   ["Sub Division Name", (r) => r.subDivisionName],
   ["Proposed Capacity (kWp)", (r) => r.proposedCapacity, { num: true }],
   ["Status", (r) => r.status],
-  ["Submitted On", (r) => r.submittedOn],
-  ["Reverification", (r) => r.reverification],
-  ["Duplicate Sr. No.", (r) => r.duplicateSrNo],
 ];
 
 // Login PMSG > Upload MIS: every saved MIS row (table login_mis), one server page at a time.
@@ -43,6 +50,7 @@ export default function SavedMisTable({ refresh }) {
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(100);
+  const [details, setDetails] = useState(null); // saved MIS row whose every column is shown (eye icon, uses the loaded row)
   // The answer of the latest request; loading = the answer is for an older request.
   const key = JSON.stringify([page, pageSize, group, debounced, refresh]);
   const [answer, setAnswer] = useState({ key: "", data: null, error: "" });
@@ -97,26 +105,30 @@ export default function SavedMisTable({ refresh }) {
       {error && <div className="mx-5 mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
       <div className={`${T.TABLE_WRAP} hidden md:block`}>
-        <table className={`${T.TABLE} min-w-[2300px]`}>
+        <table className={`${T.TABLE} min-w-[1100px]`}>
           <thead>
             <tr>
+              <th className={T.TH}>Details</th>
               {COLUMNS.map(([label]) => <th key={label} className={T.TH}>{label}</th>)}
+              <th className={T.TH}>Current page in system</th>
               <th className={T.TH}>System Status</th>
               <th className={T.TH}>Last uploaded</th>
             </tr>
           </thead>
           <tbody>
             {loading && !rows.length && Array.from({ length: 6 }).map((_, i) => (
-              <tr key={i}><td colSpan={COLUMNS.length + 2} className={T.TD}><div className="skeleton h-4 w-full" /></td></tr>
+              <tr key={i}><td colSpan={COLUMNS.length + 4} className={T.TD}><div className="skeleton h-4 w-full" /></td></tr>
             ))}
             {rows.map((r) => {
               const st = systemStatus(r);
               return (
                 <tr key={r.id} className={T.ROW}>
+                  <td className={T.TD}><DetailsButton onClick={() => setDetails(r)} name={r.caseCustomer || r.consumerName} /></td>
                   {COLUMNS.map(([label, get, opts]) => {
                     const value = get(r);
                     return <td key={label} className={`${T.TD} ${opts?.mono ? T.MONO : ""} ${opts?.num ? T.NUM : ""}`}>{value || dash}</td>;
                   })}
+                  <td className={T.TD}>{systemPage(r)}</td>
                   <td className={T.TD}><Pill color={st.color}>{st.text}</Pill></td>
                   <td className={T.TD}><DateCell value={r.lastUploadedAt} /></td>
                 </tr>
@@ -125,6 +137,19 @@ export default function SavedMisTable({ refresh }) {
           </tbody>
         </table>
       </div>
+
+      <DetailsModal
+        open={!!details}
+        onClose={() => setDetails(null)}
+        title="Saved MIS details"
+        subtitle={details ? details.bpScNumber : ""}
+        items={details ? [
+          ...COLUMNS.map(([label, get, opts]) => ({ label, value: get(details), mono: opts?.mono })),
+          { label: "Current page in system", value: systemPage(details) },
+          { label: "System Status", value: <Pill color={systemStatus(details).color}>{systemStatus(details).text}</Pill> },
+          { label: "Last uploaded", value: <DateCell value={details.lastUploadedAt} /> },
+        ] : []}
+      />
 
       {loading && !rows.length && <MobileCardSkeleton />}
       {rows.length > 0 && (
@@ -139,6 +164,7 @@ export default function SavedMisTable({ refresh }) {
                 badge={<Pill color={st.color}>{st.text}</Pill>}
                 fields={[
                   ...COLUMNS.slice(2).map(([label, get, opts]) => ({ label, value: get(r) || null, mono: opts?.mono, num: opts?.num })),
+                  { label: "Current page in system", value: systemPage(r) },
                   { label: "Last uploaded", value: <DateCell value={r.lastUploadedAt} /> },
                 ]}
               />

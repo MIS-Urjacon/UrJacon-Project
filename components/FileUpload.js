@@ -1,6 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { Download, UploadCloud, X, FileText, Loader2 } from "lucide-react";
+import { Camera, Download, UploadCloud, X, FileText, Loader2 } from "lucide-react";
+import { compressImage } from "@/lib/imageCompress";
+import { useCameraDevice } from "@/lib/useTouch";
 
 const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,image/gif,application/pdf";
 const IMAGE_URL = /\.(jpg|png|webp|gif)$/i;
@@ -8,7 +10,10 @@ const IMAGE_URL = /\.(jpg|png|webp|gif)$/i;
 // Uploads to /api/upload and keeps a list of { url, name }.
 export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false }) {
   const ref = useRef(null);
+  const camRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  // Phones and tablets get a "Camera" button that opens the camera directly (ignored on desktop browsers).
+  const touch = useCameraDevice();
   const [err, setErr] = useState("");
 
   function downloadLink(file) {
@@ -31,7 +36,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
     try {
       for (const f of list) {
         const fd = new FormData();
-        fd.append("file", f);
+        fd.append("file", await compressImage(f)); // photos are scaled down before they leave the device
         fd.append("folder", folder);
         const res = await fetch("/api/upload", { method: "POST", body: fd });
         const j = await res.json();
@@ -90,8 +95,19 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
               {busy ? "Uploading..." : "Upload"}
             </button>
           )}
+          {!readOnly && touch && files.length < max && (
+            <button
+              type="button"
+              onClick={() => camRef.current?.click()}
+              disabled={busy}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-3 text-sm text-slate-500 transition hover:border-brand hover:bg-brand-50 hover:text-brand-dark disabled:opacity-60"
+            >
+              <Camera size={16} /> Camera
+            </button>
+          )}
         </div>
         <input ref={ref} type="file" hidden multiple={max > 1} accept={ACCEPTED_TYPES} onChange={pick} />
+        <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={pick} />
         {err && <div className="mt-1 text-xs font-medium text-rose-600">{err}</div>}
       </div>
     );
@@ -151,7 +167,18 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
             accept={ACCEPTED_TYPES}
             onChange={pick}
           />
-          <div className="mt-1.5 text-xs text-slate-400">JPG, PNG, WEBP, GIF or PDF, max 5 MB each</div>
+          {touch && (
+            <button
+              type="button"
+              onClick={() => camRef.current?.click()}
+              disabled={busy}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 py-4 text-sm text-slate-500 transition hover:border-brand hover:bg-brand-50 hover:text-brand-dark disabled:opacity-60"
+            >
+              <Camera size={18} /> Take photo with camera
+            </button>
+          )}
+          <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={pick} />
+          <div className="mt-1.5 text-xs text-slate-400">JPG, PNG, WEBP, GIF or PDF, max 5 MB each. Photos are compressed automatically.</div>
         </>
       )}
       {err && <div className="mt-2 text-sm font-medium text-rose-600">{err}</div>}

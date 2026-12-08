@@ -11,7 +11,7 @@ import { FormActions, Label } from "./shared";
 
 // Popup for the loan steps: Status (Done / Not Done), an optional amount for
 // the "receive" steps, and a remark. Build one form per step with makeSimpleForm.
-export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remarkLabel = "Remark", statuses = ["Done", "Not Done"], noRemark = false, amountLabel = "Amount Received (₹)" }) {
+export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remarkLabel = "Remark", statuses = ["Done", "Not Done"], noRemark = false, remarkRequired = false, amountLabel = "Amount Received (₹)" }) {
   return function SimpleStepForm({ row, readOnly, onSubmit, onCancel }) {
     const prev = row.steps?.[stepKey];
     const [f, setF] = useState({
@@ -46,6 +46,7 @@ export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remark
       setErr("");
       const missingFile = extra.find((x) => x.type === "files" && x.required && f[x.key].length === 0);
       if (missingFile) return setErr(`Upload ${missingFile.label}`);
+      if (remarkRequired && !f.remark.trim()) return setErr(`Enter ${remarkLabel}`);
       setSaving(true);
       const msg = await onSubmit(f);
       setSaving(false);
@@ -112,12 +113,12 @@ export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remark
           ))}
           {!noRemark && (
           <label className="block sm:col-span-2">
-            <Label>{remarkLabel}</Label>
+            <Label required={remarkRequired}>{remarkLabel}</Label>
             <textarea
               rows={3}
               className="field !h-auto py-2.5"
               disabled={readOnly}
-              placeholder="Add a remark (optional)"
+              placeholder={remarkRequired ? "Add a remark" : "Add a remark (optional)"}
               value={f.remark}
               onChange={(e) => setF({ ...f, remark: e.target.value })}
             />

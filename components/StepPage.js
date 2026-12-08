@@ -7,7 +7,7 @@ import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
-import { InlineFilters, useTableFilters } from "@/components/TableFilters";
+import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { STAGE_LABEL, tatFor } from "@/lib/workflow";
 import { formatDelay, scheduleTiming } from "@/lib/tatTiming";
 import { useTat } from "@/lib/useTat";
@@ -15,6 +15,8 @@ import { STEP_PAGE } from "@/lib/access";
 import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
+import PortalCheck from "@/components/steps/PortalCheck";
 
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
 const FILTER_DEFS = [
@@ -44,7 +46,9 @@ export default function StepPage({
   modalWidth,
   modalBodyClass,
   showIssueTab = false, // split open issues into their own actionable queue
+  issuesInPending = false, // no Issue data tab: a case with an open issue stays in Pending (it is handled from Issues & Problems)
   extraTab, // optional: one more tab { key, label, Component } shown after History
+  headerAction, // optional: (ctx) => node, shown at the right of the page title (ctx = { reload, notify })
 }) {
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
@@ -56,6 +60,7 @@ export default function StepPage({
   const [modal, setModal] = useState(null); // { row, readOnly }
   const [toast, setToast] = useState("");
   const [issueRows, setIssueRows] = useState(null); // cases whose issue is being reported (ticked rows)
+  const [details, setDetails] = useState(null); // case whose every column is shown (eye icon)
   const filterDefs = FILTER_DEFS;
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const debouncedQuery = useDebouncedValue(q);
@@ -63,21 +68,14 @@ export default function StepPage({
   function requestParams() {
     const params = new URLSearchParams({ paginate: "1", step: stepKey, tab, page: String(page), pageSize: String(pageSize) });
     if (showIssueTab) params.set("issueTabs", "1");
+    else if (issuesInPending) params.set("issueTabs", "pending");
     if (debouncedQuery) params.set("q", debouncedQuery);
     Object.entries(filters.values).forEach(([key, value]) => { if (value) params.set(`filter.${key}`, value); });
     return params;
   }
 
-  async function searchFilterOptions(key, term) {
-    const params = requestParams();
-    params.set("page", "1");
-    params.set("pageSize", "100");
-    params.delete(`filter.${key}`);
-    params.set("optionField", key);
-    params.set("optionQ", term);
-    const response = await fetch(`/api/cases?${params}`, { cache: "no-store" });
-    const data = response.ok ? await response.json() : { filterOptions: {} };
-    return data.filterOptions?.[key] ?? [];
+  function searchFilterOptions(key, term, signal) {
+    return fetchFilterOptions("/api/cases", requestParams(), key, term, signal);
   }
 
   async function load(options = {}) {
@@ -95,7 +93,7 @@ export default function StepPage({
     load({ signal: controller.signal }).catch((error) => { if (error.name !== "AbortError") setLoading(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab, extraTab?.key]);
+  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab, issuesInPending, extraTab?.key]);
 
   const { tat, now } = useTat(); // Settings > TAT: Planned / Actual / Delay
   const timing = (r) => scheduleTiming(r.schedule?.[stepKey], stepKey, tat, now);
@@ -144,7 +142,6 @@ export default function StepPage({
         : `Submitted. Moved to ${STAGE_LABEL[j.stage]}.`
     );
     load();
-    window.dispatchEvent(new Event("urjacon:counts"));
     return null;
   }
 
@@ -169,7 +166,6 @@ export default function StepPage({
       `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. Moved to ${STAGE_LABEL.documentReceive}.${failed ? ` ${failed} failed: ${firstError}` : ""}`
     );
     load();
-    window.dispatchEvent(new Event("urjacon:counts"));
     return null;
   }
 
@@ -182,8 +178,11 @@ export default function StepPage({
 
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 2 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 2 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
+  // The eye (Details) column sits right after Action, so Customer is pinned after it.
+  const detailsLeft = isWorkTab ? 104 : 0;
+  const customerStyle = { left: detailsLeft + DETAILS_W };
   const statusPill = (r) => {
     const e = entry(r);
     const sch = r.schedule?.[stepKey];
@@ -199,9 +198,12 @@ export default function StepPage({
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-5">
-      <div>
-        <h1 className={T.PAGE_TITLE}>{title}</h1>
-        <p className={T.PAGE_SUB}>{subtitle}</p>
+      <div className={headerAction ? "flex flex-wrap items-end justify-between gap-4" : undefined}>
+        <div>
+          <h1 className={T.PAGE_TITLE}>{title}</h1>
+          <p className={T.PAGE_SUB}>{subtitle}</p>
+        </div>
+        {headerAction?.({ reload: load, notify })}
       </div>
 
       <section className={T.CARD}>
@@ -259,14 +261,16 @@ export default function StepPage({
             <thead>
               <tr>
                 {isWorkTab && (
-                  <th className={`${T.TH} ${T.PIN_ACTION} ${T.ACTION_W} z-30`}>
+                  <th className={`${T.TH} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.ACTION_W} z-30`}>
                     <div className="flex items-center gap-3">
                       {showBoxes && <SelectAllBox sel={sel} />}
                       Action
                     </div>
                   </th>
                 )}
-                <th className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} z-30`}>Customer</th>
+                <th style={detailsStyle(detailsLeft)} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>
+                <th style={customerStyle} className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
+                <th className={T.TH}>Assigned To</th>
                 <th className={T.TH}>Case ID</th>
                 {statusFirst && <th className={T.TH}>Status</th>}
                 <th className={T.TH}>Timestamp</th>
@@ -280,7 +284,6 @@ export default function StepPage({
                     {c.label}
                   </th>
                 ))}
-                <th className={T.TH}>Assigned To</th>
                 <th className={T.TH}>Assignment</th>
                 <th className={T.TH}>Planned Date</th>
                 {tab === "history" && <th className={T.TH}>Actual Date</th>}
@@ -304,11 +307,11 @@ export default function StepPage({
                   const t = timing(r);
                   const picked = isWorkTab && sel.isChecked(r.id);
                   const pinBg = picked ? T.PIN_BG_SELECTED : T.PIN_BG;
-                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
+                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
                   return (
                     <tr key={r.id} className={picked ? T.ROW_SELECTED : T.ROW}>
                       {isWorkTab && (
-                        <td className={`${T.TD} ${T.PIN_ACTION} ${T.ACTION_W} z-10 ${pinBg}`}>
+                        <td className={`${T.TD} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.ACTION_W} z-10 ${pinBg}`}>
                           <div className="flex items-center gap-3">
                             {showBoxes && <RowBox sel={sel} row={r} />}
                             <button onClick={() => setModal({ row: r, readOnly: false })} className={T.ROW_BUTTON}>
@@ -317,8 +320,14 @@ export default function StepPage({
                           </div>
                         </td>
                       )}
-                      <td className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} z-10 ${pinBg}`}>
+                      <td style={detailsStyle(detailsLeft)} className={`${T.TD} sticky ${T.PIN_PAD} z-10 ${pinBg}`}>
+                        <DetailsButton onClick={() => setDetails(r)} name={r.customerName} />
+                      </td>
+                      <td style={customerStyle} className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${pinBg}`}>
                         <CustomerCell row={r} />
+                      </td>
+                      <td className={T.TD}>
+                        <AssigneeCell row={who} />
                       </td>
                       <td className={`${T.TD} ${T.MONO}`}>{r.id}</td>
                       {statusFirst && <td className={T.TD}>{statusPill(r)}</td>}
@@ -335,9 +344,6 @@ export default function StepPage({
                           {c.cell(r) ?? EMPTY}
                         </td>
                       ))}
-                      <td className={T.TD}>
-                        <AssigneeCell row={who} />
-                      </td>
                       <td className={T.TD}>
                         <AssignmentCell row={who} />
                       </td>
@@ -366,7 +372,7 @@ export default function StepPage({
                 const sch = r.schedule?.[stepKey];
                 const t = timing(r);
                 const picked = isWorkTab && sel.isChecked(r.id);
-                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
+                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
                 const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, num: c.num, mono: c.mono, tone: c.tone });
                 return (
                   <MobileCard
@@ -430,6 +436,7 @@ export default function StepPage({
         maxWidth={modalWidth}
         bodyClass={modalBodyClass}
       >
+        {modal && !modal.readOnly && <PortalCheck key={`portal-${modal.row.id}`} row={modal.row} />}
         {modal && (
           <Form
             key={modal.row.id}
@@ -460,6 +467,31 @@ export default function StepPage({
           />
         )}
       </Modal>
+
+      <DetailsModal
+        open={!!details}
+        onClose={() => setDetails(null)}
+        title="Case details"
+        subtitle={details ? `${details.customerName} · ${details.id}` : ""}
+        items={details ? (() => {
+          const r = details;
+          const sch = r.schedule?.[stepKey];
+          const t = timing(r);
+          const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, mono: c.mono });
+          return [
+            { label: "Customer", value: <CustomerCell row={r} /> },
+            { label: "Case ID", value: r.id, mono: true },
+            { label: "Timestamp", value: <DateCell value={sch?.timestamp} /> },
+            ...pageCols.map(field),
+            ...histCols.map(field),
+            { label: "Assigned To", value: <AssigneeCell row={r} /> },
+            { label: "Assignment", value: <AssignmentCell row={r} /> },
+            { label: "Planned Date", value: <DateCell value={t.planned} /> },
+            ...(tab === "history" ? [{ label: "Actual Date", value: <DateCell value={t.actual} /> }, { label: "Delay", value: delayCell(t) }] : []),
+            { label: "Status", value: statusPill(r) },
+          ];
+        })() : []}
+      />
 
       <Toast message={toast} />
     </div>

@@ -10,8 +10,9 @@ import ProposalBuilder from "@/components/leads/ProposalBuilder";
 import { initialProposal, leadFieldsFrom } from "@/lib/proposal/lead";
 import { compute } from "@/lib/proposal/engine";
 import { defaultPaymentTerms } from "@/lib/quotationFormat";
+import { quotationRecords, quotationRevNo } from "@/lib/quotation";
 
-export default function QuotationForm({ row, onComplete, onRefresh, onCancel, readOnly = false, idle = false, revising = false, walkIn = false }) {
+export default function QuotationForm({ row, onComplete, onRefresh, onCancel, readOnly = false, idle = false, revising = false, newQuote = false, walkIn = false }) {
   const [form, setForm] = useState(() => ({
     quotationRevision: 0,
     quotationValidityDays: 15,
@@ -25,7 +26,7 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
     quotationTerms: row.quotationTerms || defaultPaymentTerms(row.paymentMode),
     quotationPreparedBy: row.quotationPreparedBy || row.dealer || row.agent || "",
     quotationPanelBrand: row.quotationPanelBrand || row.brand || "",
-    // Grid type comes from the Product Interested chosen on the Lead page.
+    // Grid type comes from the Product Type chosen on the Lead page.
     quotationGridType: row.quotationGridType || row.productInterested || "",
     documents: { ...(row.documents ?? {}) },
   }));
@@ -64,11 +65,11 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
     const who = walkIn ? { customerName: proposal.state.cust.trim(), mobile: (proposal.state.phone ?? "").trim(), address: proposal.state.addr ?? "", state: proposal.state.region ?? "" } : {};
     // Revision: the sent version is archived first (R1, R2, ...), then the corrected one is sent.
     let revision = {};
-    if (revising) {
+    if (revising || newQuote) {
       const response = await fetch(`/api/leads/${leadId}/revise-quotation`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: revisionReason }),
+        body: JSON.stringify(newQuote ? { kind: "new" } : { reason: revisionReason }),
       });
       const started = await response.json();
       if (!response.ok) { setSaving(false); return setError(started.error ?? "Could not start the quotation revision"); }
@@ -107,12 +108,12 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
     setSaving(false);
     if (!send.ok) return setError(result.error ?? "Could not mark the quotation as sent");
     onComplete(revising
-      ? `Revision R${result.lead.quotationRevision} of ${result.lead.quotationReference} sent.`
+      ? `Revision R${quotationRevNo(result.lead)} of ${result.lead.quotationReference} sent.`
       : `Quotation ${result.lead.quotationReference} sent.`);
   }
 
   if (readOnly) {
-    return <div className="space-y-5"><QuotationSummary quotation={form} title="Latest Quotation" /><RevisionHistory revisions={form.quotationRevisions} currentRevision={form.quotationRevision} /><div className="flex justify-end"><Button variant="ghost" type="button" onClick={onCancel}>Close</Button></div></div>;
+    return <div className="space-y-5"><QuotationSummary quotation={form} title="Latest Quotation" /><SendHistory lead={form} /><RevisionHistory revisions={form.quotationRevisions} currentRevision={form.quotationRevision} /><div className="flex justify-end"><Button variant="ghost" type="button" onClick={onCancel}>Close</Button></div></div>;
   }
 
   const modeOptions = (walkIn ? proposal.state.region : form.state) === "Odisha" ? ["Cash", "Loan", "Subsidy Cheque"] : ["Cash", "Loan"];
@@ -124,10 +125,16 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
 
   return (
     <form onSubmit={(event) => event.preventDefault()} inert={idle} className={`space-y-5 ${idle ? "opacity-60" : ""}`}>
+      {newQuote && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+          <div className="font-semibold text-sky-900">New quotation for {form.customerName} (Quotation {Number(row.quotationSeries || 1) + 1})</div>
+          <p className="mt-1 text-sm text-sky-700">A separate quotation, for example for another kW. Enter its Ref. No., size and price and Submit. The earlier quotation stays in this customer&apos;s records.</p>
+        </div>
+      )}
       {revising && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <div className="font-semibold text-amber-900">Revising the sent quotation (R{Number(form.quotationRevision || 0) + 1})</div>
-          <p className="mt-1 text-sm text-amber-700">Correct the quotation below and Submit. The current version is kept in revision history; Call Tracker and every page then show the revised quotation.</p>
+          <div className="font-semibold text-amber-900">Revising the sent quotation (R{quotationRevNo(form) + 1})</div>
+          <p className="mt-1 text-sm text-amber-700">Correct the quotation below and Submit. The current version is kept in revision history; Lead Tracker and every page then show the revised quotation.</p>
           <label className="mt-3 block"><Label required>Revision Reason</Label><input className="field bg-white" value={revisionReason} placeholder="Example: Price changed after customer discussion" onChange={(event) => setRevisionReason(event.target.value)} /></label>
         </div>
       )}
@@ -167,9 +174,49 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
 
 
 
+// Every quotation made for this customer (one record per kW / series) and every time it was sent
+// (like the interaction history of Lead Tracker).
+function SendHistory({ lead }) {
+  const records = quotationRecords(lead);
+  const total = records.reduce((n, record) => n + record.sends.length, 0);
+  if (!total) return null;
+  const when = (value) => new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-700">
+        {records.length} {records.length === 1 ? "quotation" : "quotations"} made for this customer · sent {total} {total === 1 ? "time" : "times"}
+      </div>
+      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+        {[...records].reverse().map((record) => (
+          <div key={record.series} className="px-4 py-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+              <span className="font-semibold text-slate-800">Quotation {record.series}</span>
+              {record.kw > 0 && <span className="font-semibold text-brand-dark">{record.kw} kW</span>}
+              {record.price > 0 && <span className="text-slate-600">₹{record.price.toLocaleString("en-IN")}</span>}
+              {record.reference && <span className="font-mono text-xs text-slate-500">{record.reference}</span>}
+              <span className="text-xs text-slate-400">sent {record.sends.length} {record.sends.length === 1 ? "time" : "times"}</span>
+            </div>
+            <ul className="mt-1.5 space-y-1 text-xs text-slate-500">
+              {[...record.sends].reverse().map((send, index) => (
+                <li key={send.sentAt} className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-semibold text-slate-700">#{record.sends.length - index} · {send.revisionNo > 0 ? `Revision R${send.revisionNo}` : "Original"}</span>
+                  {send.kw > 0 && <span>{send.kw} kW</span>}
+                  <span>{when(send.sentAt)}</span>
+                  {send.sentBy && <span>by {send.sentBy}</span>}
+                  {send.price > 0 && <span className="text-slate-400">· ₹{send.price.toLocaleString("en-IN")}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function RevisionHistory({ revisions = [], currentRevision }) {
   const previous = revisions.filter((item) => Number(item.revision) !== Number(currentRevision));
   if (!previous.length) return null;
-  return <details className="rounded-xl border border-slate-200 bg-slate-50/70"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Previous quotation versions ({previous.length})</summary><div className="space-y-4 border-t border-slate-200 p-4">{[...previous].reverse().map((revision) => <QuotationSummary key={`${revision.revision}-${revision.sentAt}`} quotation={revision} title={revision.revision > 0 ? `Revision R${revision.revision}` : "Original Quotation"} printable />)}</div></details>;
+  return <details className="rounded-xl border border-slate-200 bg-slate-50/70"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Previous quotation versions ({previous.length})</summary><div className="space-y-4 border-t border-slate-200 p-4">{[...previous].reverse().map((revision) => <QuotationSummary key={`${revision.revision}-${revision.sentAt}`} quotation={revision} title={`${Number(revision.series) > 1 ? `Quotation ${revision.series} · ` : ""}${(revision.revisionNo ?? revision.revision) > 0 ? `Revision R${revision.revisionNo ?? revision.revision}` : "Original Quotation"}`} printable />)}</div></details>;
 }
 

@@ -3,6 +3,7 @@ import { Paperclip, FileImage, FileText } from "lucide-react";
 import { Pill, RoutePill } from "@/components/ui";
 import { NAME_DOCS, docData } from "@/lib/workflow";
 import { PROCESS_CONFIG } from "@/lib/processConfig";
+import { PRICE_STEPS } from "@/lib/caseDetails";
 
 // Reusable table columns for the step pages.
 //  - A step's own submitted data is shown in its History tab (OUT below).
@@ -515,7 +516,7 @@ addCarry("ownerChange", C.pmsgNumber);
 addCarry("janSamarth", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("bankFileReady", C2.janCarry);
 addCarry("loanIssue", C.bankInfo, C.quotation);
-addCarry("dispatch", C.cashLoan, C2.receiptCarry, C2.surveyMaterialCarry);
+addCarry("dispatch", dealAmountCol, C.cashLoan, C2.receiptCarry, C2.surveyMaterialCarry);
 addCarry("cashDispatch", C2.receiptCarry, C2.surveyMaterialCarry);
 addCarry("subsidyChequeReady", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("cashReceipt", C.cashLoan, C.routeAmount, C.payRecv, C2.chequeCarry);
@@ -545,3 +546,7 @@ function flatUnique(list) {
 }
 for (const key of Object.keys(OUT)) OUT[key] = flatUnique(OUT[key]);
 for (const key of Object.keys(CARRY)) CARRY[key] = flatUnique(CARRY[key]);
+// System Price / Deal Amount columns appear only on the Dispatch, payment gate and Closure pages (PRICE_STEPS).
+for (const key of Object.keys(CARRY)) {
+  if (!PRICE_STEPS.includes(key)) CARRY[key] = CARRY[key].filter((c) => c.label !== "Deal Amount" && c.label !== "System Price");
+}

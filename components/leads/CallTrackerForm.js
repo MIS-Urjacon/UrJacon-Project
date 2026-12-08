@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import DropSelect from "@/components/Select";
-import { History, MapPin } from "lucide-react";
+import { FileText, History, MapPin } from "lucide-react";
 import { Avatar, Pill } from "@/components/ui";
 import { FormActions, Label } from "@/components/steps/shared";
 import { visitHistory } from "@/lib/leadConstants";
+import { quotationRevNo } from "@/lib/quotation";
 import QuoteButton from "@/components/steps/QuoteButton";
 import DocumentPacket, { validatePacket } from "@/components/leads/DocumentPacket";
 import { SitePhoto } from "@/components/leads/LeadTable";
@@ -15,7 +16,7 @@ const LEAD_TEMPERATURES = ["Interested", "Not Interested", "Follow up Required"]
 const RESPONSES = ["Call back later", "Visit required", "Document given", "Not interested"];
 const TEMPERATURE_COLOR = { Interested: "green", "Not Interested": "red", "Follow up Required": "amber" };
 
-export default function CallTrackerForm({ row, onComplete, onCancel }) {
+export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotation }) {
   // A lead waiting for a visit opens with Contact Type = Visit, ready to record how the visit went.
   const [contactType, setContactType] = useState(row.visitBy ? "Visit" : "Call");
   const [visitBy, setVisitBy] = useState("");
@@ -29,7 +30,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const quotationSent = row.quotationStatus === "sent";
-  const revision = Number(row.quotationRevision) > 0 ? ` (R${row.quotationRevision})` : "";
+  const revision = quotationRevNo(row) > 0 ? ` (R${quotationRevNo(row)})` : "";
   const [packet, setPacket] = useState(() => ({ ...row, documents: { ...(row.documents ?? {}) } }));
   const [masters, setMasters] = useState({});
   const setField = (key, value) => setPacket((current) => ({ ...current, [key]: value }));
@@ -106,10 +107,18 @@ export default function CallTrackerForm({ row, onComplete, onCancel }) {
             {/* Quotation status (read only): once sent, the icon opens the quotation. */}
             {quotationSent ? <Pill color="green">Quotation sent{revision}</Pill> : <Pill color="gray">Quotation not sent</Pill>}
             {quotationSent && <QuoteButton iconOnly row={row} title={revision ? `Latest Quotation${revision}` : "Quotation sent"} />}
+            {/* No quotation sent yet: the Ask for quotation button opens the quotation form (in this page, as a popup). */}
+            {!quotationSent && onAskQuotation && <button type="button" onClick={() => onAskQuotation(row)} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-brand bg-white px-2.5 text-xs font-semibold text-brand-dark transition hover:bg-brand-50"><FileText size={13} />Ask for quotation</button>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 border-t border-slate-100 px-5 py-3 text-sm">
           <Item label="BP SC Number" value={row.bpScNumber} mono />
+          <Item label="Mobile" value={row.mobile} mono />
+          <Item label="Village" value={row.village} />
+          <Item label="State" value={row.state} />
+          <Item label="Email" value={row.email} />
+          <Item label="Source" value={row.source} />
+          <Item label="Brand" value={row.brand} />
           <Item label="System" value={row.kwWanted ? `${row.kwWanted} kW` : ""} />
           <Item label="Next Follow-up" value={row.nextFollowUp ? <InlineDate value={row.nextFollowUp} /> : ""} />
           <Item label="Quotation" value={quotationSent ? <>Sent{revision}{row.quotationSentAt ? <> · <InlineDate value={row.quotationSentAt} /></> : null}</> : "Not sent"} />

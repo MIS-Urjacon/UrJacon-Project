@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import DropSelect from "@/components/Select";
 import { Label } from "./shared";
 
-const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
 // System price and subsidy of the case, typed in. These become the case's System Price and subsidy
 // that every later step reads (Dispatch, Payment, Balance Clearance ...). What the Lead page already
@@ -15,8 +14,6 @@ export default function DocumentPricing({ value, onChange, known = {}, readOnly 
     fetch("/api/masters").then((r) => (r.ok ? r.json() : {})).then(setMasters).catch(() => {});
   }, []);
   const set = (key, next) => onChange({ ...value, [key]: next });
-  const price = Number(value.price) || 0;
-  const subsidy = (Number(value.centralSubsidy) || 0) + (Number(value.stateSubsidy) || 0);
   const options = (list = [], current) => (current && !list.includes(current) ? [...list, current] : list);
 
   return (
@@ -67,18 +64,6 @@ export default function DocumentPricing({ value, onChange, known = {}, readOnly 
             </DropSelect>
           </label>
         )}
-        <label className="block">
-          <Label>Central Subsidy ₹</Label>
-          <input className="field" type="number" min={0} value={value.centralSubsidy ?? ""} onChange={(event) => set("centralSubsidy", event.target.value)} />
-        </label>
-        <label className="block">
-          <Label>State Subsidy ₹</Label>
-          <input className="field" type="number" min={0} value={value.stateSubsidy ?? ""} onChange={(event) => set("stateSubsidy", event.target.value)} />
-        </label>
-        <label className="block">
-          <Label>Cost After Subsidy</Label>
-          <input className="field bg-slate-50 font-semibold" readOnly value={price ? money(Math.max(0, price - subsidy)) : ""} />
-        </label>
       </div>
     </fieldset>
   );

@@ -5,16 +5,17 @@ import DropSelect from "@/components/Select";
 import { createPortal } from "react-dom";
 import { Camera, Loader2, LocateFixed, RefreshCw, X } from "lucide-react";
 import { FormActions, Label } from "@/components/steps/shared";
-import { useMe } from "@/lib/useMe";
 import BpScField from "@/components/leads/BpScField";
 
 const TEMPERATURES = ["Interested", "Not Interested", "Follow up Required"];
 const OTHER = "Other";
-const SOURCES = ["CSEB / Bought Data", "Field Visit", "Agent", "Office Connection / Referral"];
+const SOURCES = ["Field Visit", "Office", "Incoming Call"];
+// BP SC Number length by state (owner decision, 2026-12-08): Odisha 12 digits, Chhattisgarh 10 digits.
+const BP_DIGITS = { Odisha: 12, Chhattisgarh: 10 };
 const EMPTY = {
   customerName: "", mobile: "", email: "", village: "", address: "", state: "", latitude: null, longitude: null,
   locationAccuracy: null, locationCapturedAt: "", locationPhoto: null, bpScNumber: "", source: "", agent: "",
-  monthlyBill: "", kwWanted: "", productCode: "", paymentMode: "", temperature: "", remark: "", pricing: "", brand: "", productInterested: "",
+  monthlyBill: "", kwWanted: "", productCode: "", paymentMode: "", temperature: "", remark: "", pricing: "", brand: "", productInterested: "", connectionType: "",
   nextFollowUp: "", outcome: "", quotationReference: "", commission: "", branch: "", dealer: "",
   liaisoning: "", route: "", dealAmount: "", leadStage: "new",
   documents: { aadhaar: false, pan: false, passbook: false, bill: false, terracePhoto: false },
@@ -24,8 +25,7 @@ function initialValue(lead) {
   return lead ? { ...EMPTY, ...lead, documents: { ...EMPTY.documents, ...(lead.documents ?? {}) } } : EMPTY;
 }
 
-export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel }) {
-  const me = useMe();
+export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel, extra = null, submitText = "", bpRequired = false }) {
   const [form, setForm] = useState(() => initialValue(lead));
   const [action, setAction] = useState(lead?.status === "lost" ? "reopen" : "save");
   const [lostReason, setLostReason] = useState(lead?.lostReason ?? "");
@@ -91,6 +91,12 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
   async function submit(event) {
     event.preventDefault();
     setError("");
+    const bp = String(form.bpScNumber ?? "").replace(/\s+/g, "");
+    const need = BP_DIGITS[form.state];
+    if (bp && need && !new RegExp(`^\\d{${need}}$`).test(bp)) {
+      setError(`BP SC Number must be ${need} digits for ${form.state}`);
+      return;
+    }
     setSaving(true);
     const message = await onSubmit({ ...form, action, lostReason });
     setSaving(false);
@@ -102,7 +108,7 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
       <fieldset disabled={readOnly}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Customer and source</legend>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <BpScField value={form.bpScNumber} onChange={(v) => set("bpScNumber", v)} onPick={(c) => setForm((f) => ({
+          <BpScField required={bpRequired} optional={!bpRequired} value={form.bpScNumber} onChange={(v) => set("bpScNumber", v)} onPick={(c) => setForm((f) => ({
             ...f,
             bpScNumber: c.bpScNumber,
             // The chosen consumer's details from the imported data (Leads > Import); still editable.
@@ -113,11 +119,12 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
           <Field label="Customer Name" required value={form.customerName} onChange={(v) => set("customerName", v)} />
           <Field label="Mobile Number" required type="tel" value={form.mobile} onChange={(v) => set("mobile", v)} />
           <div>
-            <Field label="Village" value={form.village} onChange={(v) => set("village", v)} />
+            <Field label="Village" required value={form.village} onChange={(v) => set("village", v)} />
           </div>
           <Field label="Email ID" type="email" value={form.email} onChange={(v) => set("email", v)} />
           <Select label="State" required value={form.state} options={["Chhattisgarh", "Odisha"]} onChange={(v) => set("state", v)} />
-          <Select className="sm:col-span-2 lg:col-span-3" label="Lead Source" required value={form.source} options={SOURCES} onChange={(v) => set("source", v)} />
+          {/* An older lead may hold a source from the earlier list; keep it selectable so it is not lost on Update. */}
+          <Select className="sm:col-span-2 lg:col-span-3" label="Lead Source" required value={form.source} options={!form.source || SOURCES.includes(form.source) ? SOURCES : [...SOURCES, form.source]} onChange={(v) => set("source", v)} />
           <div className="block">
             <Label>Live Location</Label>
             <button type="button" disabled={readOnly || locationLoading} onClick={captureLocation} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand px-3 text-sm font-semibold text-brand-dark transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60">
@@ -153,13 +160,7 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
               </div>
             )}
           </div>
-          <label className="block">
-            <Label>Agent / Field Staff</Label>
-            <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700">
-              {lead?.agent || me?.name || "Signed-in user"}
-            </div>
-            <div className="mt-1.5 text-xs text-slate-500">Automatically saved from the signed-in user.</div>
-          </label>
+          {/* Agent / Field Staff is not shown: the server saves the signed-in user as the lead's agent ("Submitted By" in the tables). */}
         </div>
       </fieldset>
       <fieldset disabled={readOnly}>
@@ -167,7 +168,8 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Monthly Bill" type="number" value={form.monthlyBill} onChange={(v) => set("monthlyBill", v)} />
           <Field label="Required System (kW)" type="number" step="any" suffix="kW" value={form.kwWanted} onChange={(v) => set("kwWanted", v)} />
-          <Segmented label="Product Interested" value={form.productInterested} options={["Hybrid", "On-grid", "Commercial"]} onChange={(v) => set("productInterested", v)} />
+          <Segmented label="Connection Type" value={form.connectionType} options={["Commercial", "Domestic"]} onChange={(v) => set("connectionType", v)} />
+          <Segmented label="Product Type" value={form.productInterested} options={["On-grid", "Hybrid"]} onChange={(v) => set("productInterested", v)} />
           <div>
             <Select label="Brand" value={brandOther ? OTHER : form.brand} options={brandOptions} onChange={pickBrand} />
             {brandOther && <div className="mt-3"><Field label="Brand Name" required value={form.brand} onChange={(v) => set("brand", v)} /></div>}
@@ -180,7 +182,7 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
           </label>
         </div>
       </fieldset>
-      {/* Lead decisions (call back, visit, document given, lost) are taken in Call Tracker. Only a lost lead can still be reopened here. */}
+      {/* Lead decisions (call back, visit, document given, lost) are taken in Lead Tracker. Only a lost lead can still be reopened here. */}
       {lead && !readOnly && lead.status === "lost" && (
         <fieldset>
           <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Lead decision</legend>
@@ -191,7 +193,8 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel })
         </fieldset>
       )}
       {cameraOpen && <CameraDialog onClose={() => setCameraOpen(false)} onDone={(photo) => { set("locationPhoto", photo); setCameraOpen(false); }} />}
-      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving} error={error} submitLabel={!lead ? "Add lead" : action === "lost" ? "Mark lost" : action === "reopen" ? "Reopen lead" : "Save lead"} />
+      {extra}
+      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving} error={error} submitLabel={submitText || (!lead ? "Add lead" : action === "lost" ? "Mark lost" : action === "reopen" ? "Reopen lead" : "Save lead")} />
     </form>
   );
 }

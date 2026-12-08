@@ -1,12 +1,12 @@
 "use client";
-import { Fragment, useEffect } from "react";
+import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Sun, Settings } from "lucide-react";
+import { FileSpreadsheet, LayoutDashboard, Settings } from "lucide-react";
 import { STEPS } from "@/lib/steps";
 import { useMe } from "@/lib/useMe";
 import { canAccessPage } from "@/lib/access";
-import { refreshSidebarCounts, useSidebarCounts } from "@/lib/shellData";
+import { useSidebarCounts } from "@/lib/shellData";
 
 // "LOAN PROCESS" -> "Loan process"
 const groupLabel = (group) => (group ? group.charAt(0) + group.slice(1).toLowerCase() : "");
@@ -32,44 +32,33 @@ function NavLink({ href, active, icon: Icon, children, count, onNavigate }) {
   );
 }
 
-// Pending records per page ({ slug: number }). The shell store loads once per browser refresh;
-// successful submissions explicitly fire "urjacon:counts" to refresh it.
-function usePendingCounts(signedIn) {
-  const counts = useSidebarCounts(signedIn);
-  useEffect(() => {
-    if (!signedIn) return undefined;
-    window.addEventListener("urjacon:counts", refreshSidebarCounts);
-    return () => {
-      window.removeEventListener("urjacon:counts", refreshSidebarCounts);
-    };
-  }, [signedIn]);
-  return counts;
-}
-
 export default function Sidebar({ open = false, onClose }) {
   const pathname = usePathname();
   const me = useMe();
-  const counts = usePendingCounts(Boolean(me));
+  const counts = useSidebarCounts(Boolean(me));
   // Only the pages this role may open; group headings follow the visible steps.
   const steps = me ? STEPS.filter((s) => canAccessPage(me, s.slug)) : STEPS;
   return (
     <>
     {open && <div className="fixed inset-0 z-[45] bg-slate-900/50 md:hidden" onClick={onClose} aria-hidden="true" />}
     <aside className={`${open ? "fixed inset-y-0 left-0 z-50 flex shadow-xl" : "hidden"} h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:z-auto md:flex md:shadow-none`}>
-      <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-dark text-white">
-          <Sun size={16} strokeWidth={2} />
-        </div>
-        <div className="leading-tight">
-          <div className="text-[15px] font-semibold tracking-tight text-slate-900">Urjacon</div>
-          <div className="text-[11px] text-slate-500">PM Surya Ghar process</div>
-        </div>
+      <div className="flex h-14 items-center border-b border-slate-200 px-5">
+        {/* The logo has its own white background: a white plate keeps it clean in dark mode too. */}
+        <Link href="/dashboard" onClick={onClose} aria-label="UrjaCon, go to the dashboard" className="block rounded-lg" style={{ background: "#fff" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/urjacon-logo.png" alt="UrjaCon - apni bijli, apna control" width={906} height={509} className="block h-11 w-auto" />
+        </Link>
       </div>
 
       <div className="px-3 pt-4">
         <NavLink href="/dashboard" active={pathname === "/dashboard"} icon={LayoutDashboard} onNavigate={onClose}>
           Dashboard
         </NavLink>
+        {(!me || canAccessPage(me, "upload-mis")) && (
+          <NavLink href="/upload-mis" active={pathname === "/upload-mis"} icon={FileSpreadsheet} onNavigate={onClose}>
+            Upload MIS
+          </NavLink>
+        )}
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">

@@ -1,7 +1,9 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import { Button, Toast } from "@/components/ui";
+import Modal from "@/components/Modal";
+import MastersImport from "@/components/settings/MastersImport";
 import { MASTER_TYPES } from "@/lib/masterTypes";
 import OfficesPanel from "@/components/settings/OfficesPanel";
 
@@ -12,6 +14,7 @@ export default function MastersTab() {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
   const [offices, setOffices] = useState([]); // the Office master (code + address) has its own panel
+  const [importOpen, setImportOpen] = useState(false);
 
   async function load() {
     setMasters(await (await fetch("/api/masters", { cache: "no-store" })).json());
@@ -56,6 +59,7 @@ export default function MastersTab() {
   return (
     <div className="grid border-t border-slate-100 md:grid-cols-[240px_1fr]">
       <div className="max-h-[70vh] overflow-y-auto border-b border-slate-100 p-3 md:border-b-0 md:border-r">
+        <button onClick={() => setImportOpen(true)} className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-50"><Upload size={15} /> Import</button>
         {MASTER_TYPES.map((t, i) => (
           <Fragment key={t.key}>
           {t.group && t.group !== MASTER_TYPES[i - 1]?.group && (
@@ -128,6 +132,9 @@ export default function MastersTab() {
         </ul>
       </div>}
 
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import masters" subtitle="One template for every master: fill the columns you need" maxWidth="max-w-xl">
+        {importOpen && <MastersImport onClose={() => setImportOpen(false)} onDone={() => { load(); notify("Masters imported"); }} />}
+      </Modal>
       <Toast message={toast} />
     </div>
   );

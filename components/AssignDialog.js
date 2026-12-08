@@ -40,7 +40,6 @@ export default function AssignDialog({ open, type, page, ids, current = [], note
     const j = await res.json();
     setSaving(false);
     if (!res.ok) return setError(j.error ?? "Could not assign");
-    window.dispatchEvent(new Event("urjacon:counts"));
     onDone(j.message);
   }
 

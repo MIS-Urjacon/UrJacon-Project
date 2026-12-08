@@ -5,7 +5,6 @@ import { Bell } from "lucide-react";
 import { useMe } from "@/lib/useMe";
 import {
   clearAssignmentUnseen,
-  refreshAssignmentNotifications,
   useAssignmentNotifications,
 } from "@/lib/shellData";
 
@@ -16,12 +15,6 @@ export default function NotificationBell() {
   const data = useAssignmentNotifications(Boolean(me));
   const [open, setOpen] = useState(false);
   const box = useRef(null);
-
-  useEffect(() => {
-    if (!me) return undefined;
-    window.addEventListener("urjacon:counts", refreshAssignmentNotifications);
-    return () => window.removeEventListener("urjacon:counts", refreshAssignmentNotifications);
-  }, [me]);
 
   useEffect(() => {
     if (!open) return undefined;

@@ -11,12 +11,15 @@ export const TH =
 export const TD = "h-12 whitespace-nowrap border-b border-slate-100 px-4 text-slate-700";
 
 // Left-pinned columns. The Action column has a fixed width so the next pinned column knows where to start.
-export const ACTION_W = "w-[128px] min-w-[128px] max-w-[128px]";
+export const ACTION_W = "w-[104px] min-w-[104px] max-w-[104px]";
 export const PIN_ACTION = "sticky left-0";
-export const PIN_AFTER_ACTION = "sticky left-[128px]";
-export const ACTION_W_WIDE = "w-[196px] min-w-[196px] max-w-[196px]"; // two buttons (View + Revise)
-export const PIN_AFTER_WIDE = "sticky left-[196px]";
+export const PIN_AFTER_ACTION = "sticky left-[104px]";
+export const ACTION_W_WIDE = "w-[168px] min-w-[168px] max-w-[168px]"; // two buttons (View + Revise)
+export const PIN_AFTER_WIDE = "sticky left-[168px]";
+export const ACTION_W_XL = "w-[176px] min-w-[176px] max-w-[176px]"; // View + two icon buttons (Revise, New quotation)
 export const PIN_FIRST = "sticky left-0";
+// Tighter side padding for the pinned Action / Details / Customer cells (they take little space).
+export const PIN_PAD = "px-2!";
 export const PIN_EDGE = "shadow-[inset_-1px_0_0_#e2e8f0]";
 
 export const ROW = "group transition-colors hover:bg-slate-50";

@@ -5,8 +5,8 @@ import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { ISSUE_TYPES, issueFilePattern } from "@/lib/issues";
 
-// Report an issue on a lead from Call Tracker or Quotation. From Quotation the lead goes back
-// to Call Tracker; from Call Tracker it stays, flagged. The issue is cleared when the next call
+// Report an issue on a lead from Lead Tracker or Quotation. From Quotation the lead goes back
+// to Lead Tracker; from Lead Tracker it stays, flagged. The issue is cleared when the next call
 // outcome is recorded (see PUT /api/leads/[id]).
 export async function POST(request, { params }) {
   const guard = await requireLeadWriter();
@@ -31,7 +31,7 @@ export async function POST(request, { params }) {
   const issue = {
     open: true,
     fromStep: fromQuotation ? "quotation" : "callTracker",
-    fromLabel: fromQuotation ? "Quotation" : "Call Tracker",
+    fromLabel: fromQuotation ? "Quotation" : "Lead Tracker",
     type,
     description,
     files,

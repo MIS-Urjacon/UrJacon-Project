@@ -5,21 +5,22 @@ import { CaseSummary, Pill } from "@/components/ui";
 import { FormActions, Label } from "./shared";
 import QuoteButton from "@/components/steps/QuoteButton";
 import CaseDocuments from "@/components/steps/CaseDocuments";
-import { NAME_DOCS, STAGE_LABEL, docData } from "@/lib/workflow";
+import { docsForMode, STAGE_LABEL, docData } from "@/lib/workflow";
 
 // Document Verification: only verifies the documents that were received. The documents,
 // names and Tata / Non-Tata choice are entered at Document Receive.
 export default function NameCheckForm({ row, readOnly, onSubmit, onCancel }) {
   const prev = row.steps?.nameCheck;
   const src = docData(row);
+  const verifyDocs = docsForMode(src?.paymentMode); // the documents this case was asked for (payment mode)
   const [verified, setVerified] = useState(() =>
-    Object.fromEntries(NAME_DOCS.map(([k]) => [k, Boolean(prev?.verified?.[k])]))
+    Object.fromEntries(verifyDocs.map(([k]) => [k, Boolean(prev?.verified?.[k])]))
   );
   const [remark, setRemark] = useState(prev?.remark ?? "");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
-  const pending = NAME_DOCS.filter(([k]) => !verified[k]).map(([, label]) => label);
+  const pending = verifyDocs.filter(([k]) => !verified[k]).map(([, label]) => label);
   const all = pending.length === 0;
 
   async function submit(e) {
@@ -63,7 +64,7 @@ export default function NameCheckForm({ row, readOnly, onSubmit, onCancel }) {
       <fieldset disabled={readOnly}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Verify documents</legend>
         <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-          {NAME_DOCS.map(([k, label]) => {
+          {verifyDocs.map(([k, label]) => {
             const d = src?.[k];
             const review = d?.reviewStatus ?? src?.documentReviews?.[k];
             return (

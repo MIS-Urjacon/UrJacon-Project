@@ -34,7 +34,7 @@ export async function POST(_request, { params }) {
   const by = user?.name ?? "Unknown";
   const updated = {
     ...lead,
-    // The quotation is standalone: sending it does not move the lead or touch Call Tracker.
+    // The quotation is standalone: sending it does not move the lead or touch Lead Tracker.
     quotationStatus: "sent",
     quotationSentAt: now,
     quotationSentBy: by,

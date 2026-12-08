@@ -11,9 +11,11 @@ import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import * as T from "@/components/tableStyles";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import { useMe } from "@/lib/useMe";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
+import IssueContext from "@/components/issues/IssueContext";
 
 // Issues & Problems (PMSG Issues and Problems sheet): a customer problem is reported, assigned to a responsible
 // person (Step 1, 8 working hours) and resolved (Step 2, 40 working hours). The case itself does not move.
@@ -71,6 +73,21 @@ const BASE_COLS = [
   { label: "Assigned on", cell: (r) => <DateCell value={r.assignedAt} /> },
 ];
 const PENDING_COLS = [{ label: "Waiting at", cell: (r) => STEP_LABEL[r.step] }];
+
+// Assigned To: the responsible person once assigned, otherwise the page's default assignee. Assignment: how it was given.
+const shortDay = (value) => (value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "");
+const assignedToCol = (defaults) => ({
+  label: "Assigned To",
+  cell: (r) => (r.responsiblePerson
+    ? <span className="font-medium text-slate-800">{r.responsiblePerson}</span>
+    : defaults ? <span className="text-slate-500" title="Default assignee">{defaults}</span> : EMPTY),
+});
+const assignmentCol = (defaults) => ({
+  label: "Assignment",
+  cell: (r) => (r.responsiblePerson
+    ? <span className="whitespace-nowrap text-slate-600">{r.assignedBy ? `By ${r.assignedBy}` : "Assigned"}{r.assignedAt && <span className="tabular-nums text-slate-400">, {shortDay(r.assignedAt)}</span>}</span>
+    : defaults ? <span className="text-slate-500">Default assignee</span> : EMPTY),
+});
 const HISTORY_COLS = [
   { label: "Assign planned", cell: (r) => <DateCell value={r.assignPlannedAt} /> },
   { label: "Resolution remark", cell: (r) => clip(r.resolutionRemark) },
@@ -220,10 +237,17 @@ function UpdateForm({ row, staff, onSubmit, onCancel }) {
         ))}
       </div>
       <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
-        <div className="text-xs text-slate-400">Issue</div>
-        <div className="mt-0.5 whitespace-pre-wrap">{row.issue}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          Issue <span className="font-mono">{issueNo(row.id)}</span>
+          {row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
+          {row.reportedBy && <span>reported by {row.reportedBy}</span>}
+        </div>
+        <div className="mt-1.5 whitespace-pre-wrap">{row.issue}</div>
         {row.remarks && <div className="mt-2 whitespace-pre-wrap text-slate-500">{row.remarks}</div>}
+        {row.files?.length > 0 && <div className="mt-2"><Files files={row.files} /></div>}
       </div>
+      {/* The data needed to fix this issue: the documents and / or the login result, by what the issue is about. */}
+      <IssueContext key={row.id} row={row} />
       {assigning ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -247,9 +271,37 @@ function UpdateForm({ row, staff, onSubmit, onCancel }) {
   );
 }
 
+// Assign (toolbar): one responsible person for every ticked issue.
+function BulkAssignForm({ count, staff, onSubmit, onCancel }) {
+  const [person, setPerson] = useState("");
+  const [remark, setRemark] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    const message = await onSubmit({ responsiblePerson: person, workingRemark: remark });
+    setSaving(false);
+    if (message) setError(message);
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block">
+        <Label required>Responsible Person</Label>
+        <DropSelect className="field" variant="dropdown" required value={person} onChange={(e) => setPerson(e.target.value)}>
+          <option value="">Select</option>
+          {staff.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+        </DropSelect>
+      </label>
+      <label className="block"><Label>Working Remark</Label><textarea className="field min-h-[72px] py-2" value={remark} onChange={(e) => setRemark(e.target.value)} /></label>
+      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={count > 1 ? `Assign ${count} issues` : "Assign"} />
+    </form>
+  );
+}
+
 export default function IssuesProblemsPage() {
   const me = useMe();
-  const manager = me?.role === "admin" || me?.role === "management";
   const [data, setData] = useState({ rows: [], total: 0, page: 1, pages: 1, counts: {} });
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("pending");
@@ -258,7 +310,10 @@ export default function IssuesProblemsPage() {
   const [pageSize, setPageSize] = useState(100);
   const [reportOpen, setReportOpen] = useState(false);
   const [modal, setModal] = useState(null);
+  const [details, setDetails] = useState(null); // issue whose every column is shown (eye icon)
   const [staff, setStaff] = useState([]);
+  const [selected, setSelected] = useState([]); // ticked issues waiting for a responsible person (Assign)
+  const [assignOpen, setAssignOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [now, setNow] = useState(0);
   const [reload, setReload] = useState(0);
@@ -313,11 +368,15 @@ export default function IssuesProblemsPage() {
   }
 
   const isHistory = tab === "history";
-  const cols = [...BASE_COLS, ...(isHistory ? HISTORY_COLS : PENDING_COLS)];
-  const colCount = (isHistory ? 0 : 1) + 2 + cols.length + 2 + (isHistory ? 1 : 0);
+  const cols = [assignedToCol(data.defaultAssignees), ...BASE_COLS, ...(isHistory ? HISTORY_COLS : PENDING_COLS), assignmentCol(data.defaultAssignees)];
+  // Only issues still waiting for a responsible person can be assigned (admin, management, the default assignee).
+  const assignable = data.canAssign && !isHistory;
+  const pickable = data.rows.filter((r) => r.step === "assign");
+  const picked = pickable.filter((r) => selected.includes(r.id));
+  const colCount = (isHistory ? 0 : 1) + 3 + cols.length + 2 + (isHistory ? 1 : 0);
   const tabs = [["pending", "Pending", data.counts?.pending ?? 0], ["history", "History", data.counts?.history ?? 0]];
   // Step 1 is for admin / management; step 2 for the responsible person (or admin / management).
-  const canUpdate = (r) => (r.step === "assign" ? manager : manager || (me?.name ?? "").trim().toLowerCase() === (r.responsiblePerson ?? "").trim().toLowerCase());
+  const canUpdate = (r) => (r.step === "assign" ? Boolean(data.canAssign) : Boolean(data.canAssign) || (me?.name ?? "").trim().toLowerCase() === (r.responsiblePerson ?? "").trim().toLowerCase());
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-5">
@@ -342,14 +401,25 @@ export default function IssuesProblemsPage() {
             <Search size={16} />
             <input placeholder="Search" aria-label="Search issues" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={T.SEARCH_INPUT} />
           </div>
-          <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
+          <div className="flex items-center gap-3">
+            <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
+            {assignable && picked.length > 0 && <button type="button" onClick={() => setAssignOpen(true)} className={T.TOOL_BUTTON}>Assign{picked.length > 1 ? ` (${picked.length})` : ""}</button>}
+          </div>
         </div>
         <div className={T.TABLE_WRAP}>
           <table className={`${T.TABLE} hidden md:table`}>
             <thead>
               <tr>
-                {!isHistory && <th className={`${T.TH} ${T.PIN_ACTION} ${T.ACTION_W} z-30`}>Action</th>}
-                <th className={`${T.TH} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} z-30`}>Customer</th>
+                {!isHistory && (
+                  <th className={`${T.TH} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.ACTION_W} z-30`}>
+                    <div className="flex items-center gap-3">
+                      {assignable && pickable.length > 0 && <input type="checkbox" aria-label="Select all" className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--color-brand)]" checked={picked.length === pickable.length} onChange={(e) => setSelected(e.target.checked ? pickable.map((r) => r.id) : [])} />}
+                      Action
+                    </div>
+                  </th>
+                )}
+                <th style={detailsStyle(isHistory ? 0 : 104)} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>
+                <th style={{ left: (isHistory ? 0 : 104) + DETAILS_W }} className={`${T.TH} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
                 {cols.map((c, i) => <th key={`${c.label}-${i}`} className={T.TH}>{c.label}</th>)}
                 <th className={T.TH}>Planned date</th>
                 {isHistory && <th className={T.TH}>Actual date</th>}
@@ -366,11 +436,17 @@ export default function IssuesProblemsPage() {
                 return (
                   <tr key={r.id} className={T.ROW}>
                     {!isHistory && (
-                      <td className={`${td} ${T.PIN_ACTION} ${T.ACTION_W} z-10 ${T.PIN_BG}`}>
-                        <button className={T.ROW_BUTTON} disabled={!canUpdate(r)} title={canUpdate(r) ? "" : "Not your step"} onClick={() => setModal(r)}>Update</button>
+                      <td className={`${td} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.ACTION_W} z-10 ${T.PIN_BG}`}>
+                        <div className="flex items-center gap-3">
+                          {assignable && r.step === "assign" && <input type="checkbox" aria-label={`Select ${r.customerName || issueNo(r.id)}`} className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--color-brand)]" checked={selected.includes(r.id)} onChange={(e) => setSelected((cur) => (e.target.checked ? [...cur, r.id] : cur.filter((id) => id !== r.id)))} />}
+                          <button className={T.ROW_BUTTON} disabled={!canUpdate(r)} title={canUpdate(r) ? "" : "Not your step"} onClick={() => setModal(r)}>Update</button>
+                        </div>
                       </td>
                     )}
-                    <td className={`${td} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} z-10 ${T.PIN_BG}`}>
+                    <td style={detailsStyle(isHistory ? 0 : 104)} className={`${td} sticky ${T.PIN_PAD} z-10 ${T.PIN_BG}`}>
+                      <DetailsButton onClick={() => setDetails(r)} name={r.customerName} />
+                    </td>
+                    <td style={{ left: (isHistory ? 0 : 104) + DETAILS_W }} className={`${td} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${T.PIN_BG}`}>
                       <span className="font-medium text-slate-900">{r.customerName || "—"}</span>
                     </td>
                     {cols.map((c, i) => (
@@ -425,8 +501,36 @@ export default function IssuesProblemsPage() {
         {reportOpen && <ReportForm onSubmit={report} onCancel={() => setReportOpen(false)} />}
       </Modal>
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.step === "assign" ? "Assign responsible person" : "Resolve issue"}
-        subtitle={modal ? `${modal.customerName || "Customer"} · ${issueNo(modal.id)}` : ""} maxWidth="max-w-2xl">
+        subtitle={modal ? `${modal.customerName || "Customer"} · ${issueNo(modal.id)}` : ""} maxWidth="max-w-4xl">
         {modal && <UpdateForm row={modal} staff={staff} onSubmit={update} onCancel={() => setModal(null)} />}
+      </Modal>
+      <DetailsModal
+        open={!!details}
+        onClose={() => setDetails(null)}
+        title="Issue details"
+        subtitle={details ? `${details.customerName || "—"} · ${issueNo(details.id)}` : ""}
+        items={details ? [
+          { label: "Customer", value: details.customerName },
+          ...cols.map((c) => ({ label: c.label, value: c.cell(details), mono: c.mono })),
+          { label: "Planned date", value: <DateCell value={isHistory ? details.resolvePlannedAt : details.step === "assign" ? details.assignPlannedAt : details.resolvePlannedAt} /> },
+          ...(isHistory ? [{ label: "Actual date", value: <DateCell value={details.resolvedAt} /> }] : []),
+        ] : []}
+      />
+      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Assign responsible person" subtitle={`${picked.length} issue${picked.length > 1 ? "s" : ""} selected`} maxWidth="max-w-md">
+        {assignOpen && <BulkAssignForm count={picked.length} staff={staff} onCancel={() => setAssignOpen(false)} onSubmit={async (body) => {
+          let ok = 0;
+          let firstError = "";
+          for (const r of picked) {
+            const res = await fetch(`/api/issue-tracker/${r.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "assign", ...body }) });
+            if (res.ok) ok++; else firstError ||= (await res.json().catch(() => ({}))).error ?? "Could not assign";
+          }
+          if (!ok) return firstError;
+          setAssignOpen(false);
+          setSelected([]);
+          setReload((n) => n + 1);
+          notify(`Assigned ${ok} issue${ok > 1 ? "s" : ""} to ${body.responsiblePerson}.${ok < picked.length ? ` ${picked.length - ok} failed: ${firstError}` : ""}`);
+          return null;
+        }} />}
       </Modal>
       <Toast message={toast} />
     </div>

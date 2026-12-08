@@ -37,7 +37,7 @@ export default function AssigneesTab() {
     load();
   }, []);
 
-  const pages = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug));
+  const pages = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug) || s.slug === "issues-problems");
   const nameOf = (id) => users.find((u) => u.id === id)?.name;
   // The page's own people (lib/pageOwners.js). A page nobody owns yet falls back to everyone who has
   // access to it (admin and management see everything, so they are not part of the list).
@@ -67,7 +67,6 @@ export default function AssigneesTab() {
     if (!res.ok) return setError(j.error ?? "Could not save");
     setDefaults(j);
     setEditing(null);
-    window.dispatchEvent(new Event("urjacon:counts"));
     setToast("Permanent assignees saved");
     setTimeout(() => setToast(""), 2400);
   }
@@ -161,7 +160,7 @@ export default function AssigneesTab() {
               </label>
             ))}
           </div>
-          <p className="text-xs text-slate-500"><b>Permanent assignment:</b> these employees get all work that comes to this page, now and in future, until you change it here. Admin and management can still give one piece of work to someone else with the Assign button (temporary).</p>
+          <p className="text-xs text-slate-500"><b>Permanent assignment:</b> these employees get all work that comes to this page, now and in future, until you change it here. Admin and management can still give one piece of work to someone else with the Assign button (temporary). A default assignee also gets access to this page automatically (this is the only place that gives page access), sees all its work, and can assign a piece of it to another employee, who then sees only that piece, provided that employee already has access to the page.</p>
           <p className="text-xs text-slate-500">Ticked by default: the person who owns this page. Keeping exactly these stays on the page owner; change the ticks to give the page to someone else.</p>
           <div className="flex items-center justify-end gap-3">
             {error && <span className="mr-auto text-sm font-medium text-rose-600">{error}</span>}

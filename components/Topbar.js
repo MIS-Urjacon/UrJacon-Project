@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ROLE_LABEL } from "@/lib/access";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut, Menu, Moon, Sun } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
 import { useMe } from "@/lib/useMe";
+import { useTheme } from "@/lib/useTheme";
 
 export default function Topbar({ onMenu }) {
   const me = useMe();
+  const { theme, toggle } = useTheme();
   const [today, setToday] = useState("");
   useEffect(() => {
     setToday(
@@ -44,6 +46,15 @@ export default function Topbar({ onMenu }) {
       <div className="flex items-center gap-3">
         <div className="hidden text-sm tabular-nums text-slate-500 sm:block">{today || " "}</div>
         <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Light mode" : "Dark mode"}
+          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        >
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
         <NotificationBell />
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-medium text-slate-700">

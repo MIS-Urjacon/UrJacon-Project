@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Toast } from "@/components/ui";
 
-// Settings > System Masters > Office: office code + address. Call Tracker "Visit required" picks one of these.
+// Settings > System Masters > Office: office code + address. Lead Tracker "Visit required" picks one of these.
 // Adding a code that already exists changes its address.
 export default function OfficesPanel({ offices, onChange }) {
   const [code, setCode] = useState("");
@@ -35,7 +35,7 @@ export default function OfficesPanel({ offices, onChange }) {
   return (
     <div className="p-6">
       <h3 className="text-base font-semibold">Office</h3>
-      <p className="mt-0.5 text-sm text-slate-500">Office code and address. Call Tracker shows these when a visit is required.</p>
+      <p className="mt-0.5 text-sm text-slate-500">Office code and address. Lead Tracker shows these when a visit is required.</p>
       <form onSubmit={save} className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-[160px_1fr_auto]">
         <input className="field" placeholder="Office code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} />
         <input className="field" placeholder="Office address" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} />

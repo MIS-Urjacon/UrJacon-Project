@@ -5,13 +5,16 @@
 
 const none = <span className="text-slate-300">—</span>;
 
-// Who has the work: names on one line, full list on hover.
+// Who has the work: names on one line, full list on hover. Explicit assignees, or the page's default assignees.
 export default function AssigneeCell({ row }) {
   const label = row?.assigneesLabel ?? row?.assignedToName;
   if (!label) return none;
+  // A temporary assignee comes first; the page's default assignee(s) follow it in a quieter colour.
+  const rest = !row.assigneesAuto ? row.defaultAssigneesLabel : "";
   return (
-    <span className={`block max-w-56 truncate ${row.assigneesAuto ? "text-slate-500" : "font-medium text-slate-800"}`} title={label}>
+    <span className={`block max-w-56 truncate ${row.assigneesAuto ? "text-slate-500" : "font-medium text-slate-800"}`} title={rest ? `${label} (default: ${rest})` : label}>
       {label}
+      {rest && <span className="font-normal text-slate-400">, {rest}</span>}
     </span>
   );
 }

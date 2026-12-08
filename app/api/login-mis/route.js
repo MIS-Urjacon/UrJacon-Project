@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { canAccessPage } from "@/lib/access";
 import { useDb } from "@/lib/pg";
-import { cleanMis, countMis, listMis, MIS_MAX_ROWS, saveMis } from "@/lib/loginMis";
+import { cleanMis, countMis, listMis, MIS_MAX_ROWS, portalLookup, saveMis } from "@/lib/loginMis";
 import { readTableQuery } from "@/lib/tablePagination";
 
 const NEED_DB = { error: "Saving the MIS needs the database (set APP_DATABASE_URL in .env)" };
@@ -18,6 +18,14 @@ async function guard() {
 // Saved MIS rows, paginated on the server: ?list=1&page=&pageSize=(100|500|1000)&q=&group=all|in|out
 // -> { rows, total, page, pages, counts: { all, in, out } }. Without ?list: { stored } (how many rows are saved).
 export async function GET(request) {
+  // ?bp=<BP SC Number>: is this case in the portal (a saved MIS row) and at which portal step. Any signed-in user, for the
+  // Update popups of every page; only the status fields are returned.
+  const bp = request.nextUrl.searchParams.get("bp");
+  if (bp !== null) {
+    if (!(await getSession())) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+    if (!useDb) return NextResponse.json({ available: false, found: false });
+    return NextResponse.json(await portalLookup(bp));
+  }
   const g = await guard();
   if (g.error) return g.error;
   const { params, page, pageSize, query } = readTableQuery(request);
@@ -27,7 +35,7 @@ export async function GET(request) {
 }
 
 // Save an uploaded MIS file and check it against the stored rows.
-// Body: { fileName, rows: [{ bp (Consumer Number), loggedIn, applicationNo, discomName, ..., status, submittedOn, ... }] } (see lib/misFile.js)
+// Body: { fileName, rows: [{ bp (Consumer Number), discomName, subDivisionName, consumerName, mobileNo, proposedCapacity, status }] } (see lib/misFile.js)
 // Returns { results: [{ bp, state: "new" | "changed" | "same", previous }], counts: { new, changed, same }, duplicates }.
 export async function POST(request) {
   const g = await guard();
@@ -44,6 +52,6 @@ export async function POST(request) {
     if (row) byBp.set(row.bp, row);
   }
   if (!byBp.size) return NextResponse.json({ error: "No row has a BP SC Number" }, { status: 400 });
-  const out = await saveMis([...byBp.values()], { fileName: String(body.fileName ?? "").slice(0, 200), user: g.user });
+  const out = await saveMis([...byBp.values()]);
   return NextResponse.json({ ...out, duplicates: input.length - byBp.size });
 }
