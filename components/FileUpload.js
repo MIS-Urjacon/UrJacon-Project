@@ -8,13 +8,14 @@ const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,image/gif,application/pd
 const IMAGE_URL = /\.(jpg|png|webp|gif)$/i;
 
 // Uploads to /api/upload and keeps a list of { url, name }.
-export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false }) {
+export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false, imageOnly = false }) {
   const ref = useRef(null);
   const camRef = useRef(null);
   const [busy, setBusy] = useState(false);
   // Phones and tablets get a "Camera" button that opens the camera directly (ignored on desktop browsers).
   const touch = useCameraDevice();
   const [err, setErr] = useState("");
+  const accept = imageOnly ? ACCEPTED_TYPES.replace(",application/pdf", "") : ACCEPTED_TYPES;
 
   function downloadLink(file) {
     if (!showDownload || !IMAGE_URL.test(file.url)) return null;
@@ -29,6 +30,10 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
     const list = [...e.target.files].slice(0, max - files.length);
     e.target.value = "";
     if (!list.length) return;
+    if (imageOnly && list.some((file) => !accept.split(",").includes(file.type))) {
+      setErr("Choose a JPG, PNG, WebP, or GIF image.");
+      return;
+    }
     setErr("");
     setBusy(true);
     onUploadingChange?.(true);
@@ -106,7 +111,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
             </button>
           )}
         </div>
-        <input ref={ref} type="file" hidden multiple={max > 1} accept={ACCEPTED_TYPES} onChange={pick} />
+        <input ref={ref} type="file" hidden multiple={max > 1} accept={accept} onChange={pick} />
         <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={pick} />
         {err && <div className="mt-1 text-xs font-medium text-rose-600">{err}</div>}
       </div>
@@ -164,7 +169,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
             type="file"
             hidden
             multiple={max > 1}
-            accept={ACCEPTED_TYPES}
+            accept={accept}
             onChange={pick}
           />
           {touch && (

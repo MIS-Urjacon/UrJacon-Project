@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { MessageCircle, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
 import { Label } from "@/components/steps/shared";
@@ -43,10 +43,30 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
   const leadId = row.id || createdId.current;
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
+  // The reference number is made by the system (URJ/Q/26-27/0107): a new quotation asks for the next one. A quotation that
+  // already has one (a revision, a quotation being corrected) keeps it.
+  useEffect(() => {
+    if (readOnly || idle || proposal.state.ref) return undefined;
+    const controller = new AbortController();
+    fetch("/api/quotation-ref", { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (data?.ref) setProposal((cur) => (cur.state.ref ? cur : { ...cur, state: { ...cur.state, ref: data.ref } })); })
+      .catch(() => {});
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readOnly, idle]);
+
   function validateForSend() {
     const ps = proposal.state;
-    if (!ps.ref?.trim()) return "Enter the quotation Ref. No.";
+    if (!ps.ref?.trim()) return "The Ref. No. is not ready yet. Wait a moment and Submit again";
+    if (form.paymentMode === "Subsidy Cheque" && (walkIn ? ps.region : form.state) !== "Odisha") return "Subsidy Cheque is only for Odisha. Choose Loan or Cash";
     if (!ps.cust?.trim()) return "Enter the customer name";
+    // A new client has no lead behind it, so the customer, the mobile number, the address and the product are all needed.
+    if (walkIn) {
+      if (!/^\+?[0-9][0-9\s-]{7,14}$/.test((ps.phone ?? "").trim())) return "Enter the customer's mobile number";
+      if (!ps.addr?.trim()) return "Enter the customer's address";
+      if (!ps.prodCode && ps.priceMode !== "total") return "Select the product";
+    }
     if (!ps.dcr) return "Select DCR or NDCR";
     const c = compute(ps);
     if (!(c.kw > 0)) return "Enter the system size in kW";
@@ -84,7 +104,8 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
       ...revision,
       ...leadFieldsFrom(proposal.state, proposal.media, form),
       ...who,
-      paymentMode: form.paymentMode,
+      // Subsidy Cheque is offered for every state in the quotation, but a lead / case keeps it only for Odisha: elsewhere the lead's own mode stays.
+      paymentMode: form.paymentMode === "Subsidy Cheque" && (walkIn ? proposal.state.region : form.state) !== "Odisha" ? (walkIn ? "" : row.paymentMode ?? "") : form.paymentMode,
       action: "save",
       quotationStatus: "draft",
       quotationCreatedAt: revision.quotationCreatedAt || form.quotationCreatedAt || now,
@@ -116,7 +137,8 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
     return <div className="space-y-5"><QuotationSummary quotation={form} title="Latest Quotation" /><SendHistory lead={form} /><RevisionHistory revisions={form.quotationRevisions} currentRevision={form.quotationRevision} /><div className="flex justify-end"><Button variant="ghost" type="button" onClick={onCancel}>Close</Button></div></div>;
   }
 
-  const modeOptions = (walkIn ? proposal.state.region : form.state) === "Odisha" ? ["Cash", "Loan", "Subsidy Cheque"] : ["Cash", "Loan"];
+  // Subsidy Cheque is for Odisha only (the lead / case rules and the database say the same); Chhattisgarh has Loan and Cash.
+  const modeOptions = (walkIn ? proposal.state.region : form.state) === "Odisha" ? ["Loan", "Cash", "Subsidy Cheque"] : ["Loan", "Cash"];
   const changeMode = (mode) => setForm((current) => ({
     ...current,
     paymentMode: mode,
@@ -141,7 +163,7 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
 
       {/* Same as the Proposal Studio: values on the left, the template on the right. */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
-        <ProposalBuilder proposal={proposal} setProposal={setProposal} paymentMode={form.paymentMode ?? ""} modeOptions={modeOptions} onPaymentMode={changeMode} />
+        <ProposalBuilder proposal={proposal} setProposal={setProposal} paymentMode={form.paymentMode ?? ""} modeOptions={modeOptions} onPaymentMode={changeMode} walkIn={walkIn} />
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3">

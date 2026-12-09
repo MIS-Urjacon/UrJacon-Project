@@ -32,6 +32,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
     ...(SEND_BACK[stepKey] && previous?.[SEND_BACK[stepKey].key] === SEND_BACK[stepKey].value ? { [SEND_BACK[stepKey].key]: "", remark: "" } : {}),
   }));
   const [saving, setSaving] = useState(false);
+  const [quotationUploading, setQuotationUploading] = useState(false);
   const [error, setError] = useState("");
   // Dropdowns that read Settings > System Masters (e.g. Installer); a saved value that left the list stays selectable.
   const [masters, setMasters] = useState({});
@@ -48,7 +49,6 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
   const visible = (item) => !item.hidden && (!item.showWhen || form[item.showWhen.key] === item.showWhen.value);
   const receipt = Boolean(config.receiptStatus); // Accounts Cash Receipt: Receipt Status replaces Status + Hold Reason Code
   const hold = receipt ? form.receiptStatus === RECEIPT_STATUS.BELOW : form.workStatus === "Not Done";
-  const optionalFields = receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT; // cash details may stay empty
   // Rejected / reverted: the remark is mandatory and the case goes to Document Receive as an issue.
   const sendBack = SEND_BACK[stepKey];
   const jeRejected = Boolean(sendBack) && form[sendBack.key] === sendBack.value;
@@ -57,6 +57,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
 
   async function submit(event) {
     event.preventDefault();
+    if (quotationUploading) return;
     setError("");
     setSaving(true);
     const message = await onSubmit(receipt ? { ...form, workStatus: hold ? "Not Done" : "Done", holdCode: hold ? "H11" : "" } : form);
@@ -92,7 +93,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
             {hold && <Field label="Retry / Follow-up Date" type="date" value={form.retryDate} onChange={(value) => set("retryDate", value)} />}
           </div>
           {form.receiptStatus === RECEIPT_STATUS.BELOW && <p className="mt-2 text-xs text-amber-700">The case stays in Pending on hold until the 90% cash is received.</p>}
-          {form.receiptStatus === RECEIPT_STATUS.WITHOUT && <p className="mt-2 text-xs text-amber-700">The case moves on to Dispatch. The cash details below are optional; write who approved this in the remark.</p>}
+          {form.receiptStatus === RECEIPT_STATUS.WITHOUT && <p className="mt-2 text-xs text-amber-700">Upload the invoice and write who approved dispatch in the remark.</p>}
         </fieldset>
       )}
       {!config.noStatus && !receipt && <fieldset disabled={readOnly}>
@@ -108,8 +109,21 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
         <div className="grid gap-4 sm:grid-cols-2">
           {config.fields.filter(visible).map((item) => item.type === "files" ? (
             <div key={item.key} className="sm:col-span-2">
-              <Label required={item.required && !optionalFields}>{item.label}</Label>
-              <FileUpload files={form[item.key]} onChange={(files) => set(item.key, files)} max={item.max ?? 5} readOnly={readOnly || hold} />
+              {item.sheetUrl && !readOnly && (
+                <a href={item.sheetUrl} target="_blank" rel="noopener noreferrer" className="mb-3 inline-flex rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-50">
+                  Make Quotation in Google Sheets
+                </a>
+              )}
+              <Label required={item.required}>{item.label}</Label>
+              <FileUpload
+                files={form[item.key]}
+                onChange={(files) => set(item.key, files)}
+                max={item.max ?? 5}
+                readOnly={readOnly || hold || (Boolean(item.sheetUrl) && saving)}
+                imageOnly={item.imageOnly}
+                folder={item.sheetUrl ? "Quotations" : undefined}
+                onUploadingChange={item.sheetUrl ? setQuotationUploading : undefined}
+              />
               {item.autoFrom && form[item.key]?.length > 0 && <AutoHint>{item.autoFrom}</AutoHint>}
             </div>
           ) : item.type === "materials" ? (
@@ -117,9 +131,9 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
               <MaterialEditor value={form[item.key]} onChange={(text) => set(item.key, text)} readOnly={readOnly || hold} />
             </div>
           ) : item.type === "select" ? (
-            <Select key={item.key} label={item.label} required={item.required && !optionalFields} value={form[item.key]} options={optionsOf(item)} onChange={(value) => set(item.key, value)} hint={form[item.key] ? item.autoFrom : ""} />
+            <Select key={item.key} label={item.label} required={item.required} value={form[item.key]} options={optionsOf(item)} onChange={(value) => set(item.key, value)} hint={form[item.key] ? item.autoFrom : ""} />
           ) : (
-            <Field key={item.key} label={item.label} required={(item.required || Boolean(item.showWhen)) && !optionalFields} type={item.type} value={form[item.key]} onChange={(value) => set(item.key, value)} hint={form[item.key] !== "" ? item.autoFrom : ""} />
+            <Field key={item.key} label={item.label} required={item.required || Boolean(item.showWhen)} type={item.type} value={form[item.key]} onChange={(value) => set(item.key, value)} hint={form[item.key] !== "" ? item.autoFrom : ""} />
           ))}
         </div>
       </fieldset>
@@ -127,7 +141,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
         <Label required={remarkRequired}>Remark</Label>
         <textarea className="field !h-auto py-2.5" rows={3} disabled={readOnly} value={form.remark} onChange={(event) => set("remark", event.target.value)} placeholder={hold ? "Explain the hold and next action" : jeRejected ? sendBack?.placeholder : receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT ? "Who approved dispatch without cash or down payment, and when the payment is expected" : "Optional remark"} />
       </label>
-      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving} error={error} submitLabel={hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
+      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || quotationUploading} error={error} submitLabel={hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
     </form>
   );
 }

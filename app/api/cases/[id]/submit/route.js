@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCase, readCases, saveCase } from "@/lib/store";
 import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, normName, nextStage, newSchedule, surveyOpen } from "@/lib/workflow";
+import { revertReached } from "@/lib/revert";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
 import { canSubmitStep } from "@/lib/access";
@@ -12,7 +13,7 @@ import { logAssignments } from "@/lib/assignments";
 import { useDb } from "@/lib/pg";
 import { sqlCaseNumberExists } from "@/lib/sql";
 import { readTatConfig } from "@/lib/tatConfig";
-import { linkCaseIssue, resolveLinkedCaseIssue } from "@/lib/issueTracker";
+import { linkCaseIssue, resolveLinkedCaseIssue, resolveRevert } from "@/lib/issueTracker";
 import { CORRECTION_FILE_FIELDS, correctionAssigned, correctionFileFor, correctionVisit } from "@/lib/correctionFile";
 
 // Submit one pipeline step for a case. On success the case moves to the next
@@ -58,9 +59,8 @@ export async function POST(request, { params }) {
     }
     if (action === "file-ready") {
       if (file?.readyAt) return fail("The file is already ready.");
-      const prepared = evaluate(step, { ...data, workStatus: "Done" }, row);
+      const prepared = evaluate(step, { ...data, [fileField]: [], workStatus: "Done" }, row);
       if (prepared.error) return fail(prepared.error, 400);
-      if (!prepared.data[fileField]?.length) return fail("Upload at least one document before marking the file ready.", 400);
       row.correctionFile = {
         step, visit, revision: crypto.randomUUID(), readyAt: now, readyById: me.id, readyByName: me.name,
         data: prepared.data,
@@ -81,10 +81,12 @@ export async function POST(request, { params }) {
     }
   }
 
-  const result = evaluate(step, fileField ? file.data : surveyInput, row);
+  const result = evaluate(step, fileField
+    ? { ...file.data, [fileField]: data?.[fileField] ?? file.data[fileField] }
+    : surveyInput, row);
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
   if (fileField) {
-    if (result.hold || !result.data[fileField]?.length) return fail("The prepared file is incomplete. Prepare it again.", 400);
+    if (result.hold || !result.data[fileField]?.length) return fail("Upload at least one document before completing this step.", 400);
     Object.assign(result.data, { fileReadyAt: file.readyAt, fileReadyBy: file.readyByName });
     delete row.correctionFile;
   }
@@ -102,6 +104,12 @@ export async function POST(request, { params }) {
   // The smart meter got installed: remember who confirmed it and when.
   if (smartMeterWait && !result.hold) Object.assign(result.data, { smartMeterInstalledBy: me.name ?? "", smartMeterInstalledAt: now });
   const tat = await readTatConfig(); // Settings > TAT
+  // Login after a Name Correction / Owner Change was chosen at Document Verification: the choice is kept as the login route, so the
+  // case goes to that page next (nextStage) and then to the Agreement.
+  if (step === "login" && !result.hold && row.pendingCorrection) {
+    result.data.route = row.pendingCorrection;
+    row.pendingCorrection = "";
+  }
   let resolvedIssue = null; // a case issue fixed by this submit
   let openedIssue = null; // a case issue opened by this submit (Login Hold, JE reject, Portal revert)
   // Document Receive: a case that started without a BP SC Number gets it here (it is not step data, it belongs to the case).
@@ -138,6 +146,27 @@ export async function POST(request, { params }) {
   };
   if (!result.hold && parallelSurvey) {
     row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now, tat)), actualDate: now } };
+  } else if (step === "nameCheck" && result.hold) {
+    // Document Verification found a document that needs correction. By the correction type: Document Correction goes back to Document
+    // Receive (the corrected document is uploaded again and the case returns here); Name Correction / Owner Change go to Login PMSG
+    // first (showing the choice as its status) and, after a successful login, to their own page, then the Agreement.
+    // The reason is kept (correctionHistory) so every later page can show it.
+    const type = result.data.correctionType;
+    const chosen = type === "Name Correction" ? "nameCorrection" : type === "Owner Change" ? "ownerChange" : "";
+    const target = chosen ? "login" : "documentReceive";
+    row.pendingCorrection = chosen;
+    row.correctionHistory = [...(row.correctionHistory ?? []), {
+      at: now, by: row.steps.nameCheck.submittedBy, type, reason: result.data.correctionReason, documents: result.data.correctionDocuments ?? [], remark: result.data.remark ?? "",
+    }];
+    if (target !== "documentReceive") {
+      // The verification itself is finished; Login PMSG follows, then the chosen correction page (no second verification).
+      row.steps.nameCheck = { ...row.steps.nameCheck, status: "done" };
+      row.schedule = { ...row.schedule, nameCheck: { ...row.schedule?.nameCheck, actualDate: now } };
+      if (row.steps.siteSurvey?.status !== "done") row.schedule.siteSurvey ??= newSchedule("siteSurvey", now, tat); // Survey List opens now too
+    }
+    row.stage = target;
+    row.schedule = { ...row.schedule, [target]: newSchedule(target, now, tat) };
+    if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
   } else if (!result.hold) {
     // Actual Date for this step; Timestamp + Planned Date for the next one.
     let next = nextStage(step, row);
@@ -155,8 +184,8 @@ export async function POST(request, { params }) {
     row.stage = next;
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT); // next step: back to automatic
     if (next in TAT_DAYS) row.schedule[next] = newSchedule(next, now, tat);
-    // Login done also opens Survey List (it runs in parallel with the rest of the flow).
-    if (step === "login" && row.steps.siteSurvey?.status !== "done") {
+    // Document Verification done also opens Survey List (it runs at the same time as Login PMSG and the rest of the flow).
+    if ((step === "nameCheck" || step === "login") && row.steps.siteSurvey?.status !== "done") {
       row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now, tat);
     }
   }
@@ -206,10 +235,16 @@ export async function POST(request, { params }) {
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
-  // Document Receive: a document marked "Need correction" gives this task, temporarily, to Soniya (the next step or a
-  // clean resubmit clears it again: the explicit assignment is dropped when the case moves on).
+  // A reverted case that has got back to the page it was reverted from: its Revert row in Issues & Problems goes to History.
+  let revertClosed = null;
+  if (!result.hold && row.revert?.open && revertReached(row)) {
+    revertClosed = row.revert;
+    row.revert = { ...row.revert, open: false, closedAt: now };
+  }
+  // Document Verification: a document marked "Correction Required" sends the case back to Document Receive and gives this task,
+  // temporarily, to Soniya (the next step clears it again: the explicit assignment is dropped when the case moves on).
   let soniya = null;
-  if (step === "documentReceive" && result.hold && (result.data.correctionDocuments ?? []).length) {
+  if (step === "nameCheck" && result.hold && row.stage === "documentReceive" && (result.data.correctionDocuments ?? []).length) {
     soniya = (await readUsers()).find((u) => u.active && ["soniya", "sonia"].includes(String(u.name ?? "").trim().toLowerCase().split(/\s+/)[0])) ?? null;
     if (soniya) {
       Object.assign(row, {
@@ -230,6 +265,9 @@ export async function POST(request, { params }) {
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
   if (useDb && resolvedIssue) {
     await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);
+  }
+  if (useDb && revertClosed?.issueId) {
+    await resolveRevert(revertClosed.issueId, me, `The case reached ${STAGE_LABEL[row.stage] ?? row.stage} again after the revert from ${STAGE_LABEL[revertClosed.fromStep] ?? revertClosed.fromStep}.`);
   }
   if (soniya) {
     await logAssignments([{

@@ -20,13 +20,14 @@ export async function GET(_request, { params }) {
 
   const src = docData(row) ?? {};
   // Only the documents this case was asked for (by its payment mode) plus the terrace photo.
-  const asked = new Set([...docsForMode(src.paymentMode).map(([key]) => key), "terracePhoto"]);
+  const asked = new Set([...docsForMode(src.paymentMode).map(([key]) => key), "terracePhoto", ...(src.paymentMode === "Subsidy Cheque" ? ["paymentAgreement"] : [])]);
   const documents = RECEIVE_DOCS.filter(([key]) => asked.has(key)).map(([key, label]) => {
-    const files = (key === "terracePhoto" ? src.terracePhotoFiles : src[key]?.files) ?? [];
+    const files = (key === "terracePhoto" ? src.terracePhotoFiles : key === "paymentAgreement" ? src.paymentAgreementFiles : src[key]?.files) ?? [];
     return {
       key, label,
       name: src[key]?.name ?? "",
-      status: key === "terracePhoto" ? "" : src[key]?.reviewStatus ?? "",
+      // the check is done at Document Verification (older cases kept it with the received documents)
+      status: key === "terracePhoto" || key === "paymentAgreement" ? "" : row.steps?.nameCheck?.documentReviews?.[key] ?? src[key]?.reviewStatus ?? "",
       files: files.filter((f) => f?.url).map((f) => ({ url: f.url, name: f.name || label })),
     };
   });
@@ -39,7 +40,7 @@ export async function GET(_request, { params }) {
     },
     received: src.receivedDate ? {
       receivedDate: src.receivedDate, receivedThrough: src.receivedThrough, systemType: src.systemType,
-      correctionType: src.correctionType || "", correctionReason: src.correctionReason || "", remark: src.remark || "",
+      correctionType: (row.steps?.nameCheck?.correctionType || src.correctionType) || "", correctionReason: (row.steps?.nameCheck?.correctionReason || src.correctionReason) || "", remark: src.remark || "",
     } : null,
     documents,
     login: login ? {

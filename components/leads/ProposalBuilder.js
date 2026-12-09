@@ -53,7 +53,7 @@ function Section({ n, title, right, open = false, children }) {
 // The builder column is narrow (the template is on the right), so fields sit two per row.
 const Grid = ({ children }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
 
-export default function ProposalBuilder({ proposal, setProposal, paymentMode, modeOptions, onPaymentMode }) {
+export default function ProposalBuilder({ proposal, setProposal, paymentMode, modeOptions, onPaymentMode, walkIn = false }) {
   const s = proposal.state;
   const media = proposal.media;
   const camera = useCameraDevice(); // phones: a Camera button next to Upload
@@ -76,6 +76,15 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
   const choose = (key, value) => setProposal((cur) => ({ ...cur, state: setKey({ ...cur.state }, key, value) }));
   const pick = (product) => setProposal((cur) => { const next = { ...cur.state }; applyProduct(next, product); return { ...cur, state: next }; });
   const input = (key, extra = {}) => ({ className: "field", value: s[key] ?? "", onChange: (event) => upd(key, event.target.value), ...extra });
+  // Additional Cash Receipt (Loan and Subsidy Cheque only): cash the customer also pays on top of the bank loan / the subsidy
+  // cheques. It is kept in the proposal state and written as one more line of the payment terms.
+  const ADD_CASH = "Additional cash receipt";
+  const withoutAddCash = (text) => String(text ?? "").split("\n").filter((line) => !line.startsWith(ADD_CASH)).join("\n").trimEnd();
+  const setAddCash = (on, amount) => setProposal((cur) => {
+    const base = withoutAddCash(cur.state.payTxt);
+    const line = `${ADD_CASH}${Number(amount) > 0 ? ` of ₹${Number(amount).toLocaleString("en-IN")}` : ""}: paid in cash to Accounts and a receipt is given.`;
+    return { ...cur, state: { ...cur.state, addCash: on ? "yes" : "", addCashAmt: on ? amount : "", payTxt: on ? `${base}\n${line}` : base } };
+  });
   const area = (key, rows = 4) => ({ className: "w-full rounded-[10px] border border-[#d9e0e6] px-3 py-2 text-sm outline-none transition hover:border-[#b9c4cd] focus:border-brand focus:shadow-[0_0_0_3px_rgba(47,168,154,0.18)]", rows, value: s[key] ?? "", onChange: (event) => upd(key, event.target.value) });
 
   const list = useMemo(() => filtered({ ...s }, false), [s.seg, s.sys, s.region, s.dcr, s.q, s.kwF, s.brandF, s.plist]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -208,18 +217,39 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
 
       <Section n="2" title="Customer & site" open>
         <Grid>
-          <Field label={<>Ref. No. <span className="text-rose-500">*</span></>}><input {...input("ref")} placeholder="URC-298/P/1.1" /></Field>
+          <Field label={<>Ref. No. <span className="text-rose-500">*</span> <span className="font-normal text-slate-400">(automatic)</span></>}><input {...input("ref", { readOnly: true, placeholder: "Made automatically", className: "field bg-slate-50 font-mono" })} /></Field>
           <Field label="Date"><input className="field" type="date" value={s.date || ""} onChange={(event) => upd("date", event.target.value)} /></Field>
-          <Field label="Customer / organisation (For,)" className="col-span-2"><input {...input("cust")} /></Field>
+          <Field label={<>Customer / organisation (For,){walkIn && <span className="text-rose-500"> *</span>}</>} className="col-span-2"><input {...input("cust")} /></Field>
           <Field label="Contact person (To, ... Ji)"><input {...input("contact")} placeholder="blank = customer name" /></Field>
-          <Field label="Mobile"><input {...input("phone")} /></Field>
-          <Field label="Address / location" className="col-span-2"><input {...input("addr")} /></Field>
-          <Field label="Payment mode (carried to the case)">
-            <select className="field" value={paymentMode} onChange={(event) => onPaymentMode(event.target.value)}>
-              <option value="">Select payment mode</option>
-              {modeOptions.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
-            </select>
-          </Field>
+          <Field label={<>Mobile{walkIn && <span className="text-rose-500"> *</span>}</>}><input {...input("phone")} /></Field>
+          <Field label={<>Address / location{walkIn && <span className="text-rose-500"> *</span>}</>} className="col-span-2"><input {...input("addr")} /></Field>
+          <div className="col-span-2">
+            <span className="mb-1.5 block text-sm font-medium text-slate-700">Payment mode (carried to the case)</span>
+            {/* Payment mode and, right after it in the same row, the optional Additional Cash Receipt amount (Loan and Subsidy Cheque only). */}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Payment mode">
+                {modeOptions.map((mode) => (
+                  <label key={mode} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition ${paymentMode === mode ? "border-brand bg-brand-50 text-brand-dark" : "border-slate-200 bg-white text-slate-600 hover:border-brand/60"}`}>
+                    <input type="radio" name="proposal-payment-mode" value={mode} checked={paymentMode === mode} className="h-4 w-4 accent-[var(--color-brand)]"
+                      onChange={() => { onPaymentMode(mode); if (mode === "Cash" && s.addCash) setAddCash(false, ""); }} />
+                    {mode}
+                  </label>
+                ))}
+              </div>
+              {["Loan", "Subsidy Cheque"].includes(paymentMode) && (
+                <label className="block w-48 max-w-full">
+                  <span className="mb-1 block text-xs font-medium text-slate-500">Additional Cash Receipt ₹ <span className="text-slate-400">(optional)</span></span>
+                  <input className="field" type="number" min={0} value={s.addCashAmt ?? ""} placeholder="Cash amount" onChange={(event) => setAddCash(Number(event.target.value) > 0, event.target.value)} />
+                </label>
+              )}
+            </div>
+            {["Loan", "Subsidy Cheque"].includes(paymentMode) && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                On a large bill a smaller loan can be taken and the rest paid in cash, for example a loan of ₹2,00,000 and the remaining amount as cash.
+                {paymentMode === "Loan" && Number(s.addCashAmt) > 0 && c.grand > 0 ? ` Cash ₹${Number(s.addCashAmt).toLocaleString("en-IN")} · the rest, about ₹${Math.max(0, Math.round(c.grand - Number(s.addCashAmt))).toLocaleString("en-IN")}, through the bank loan.` : ""}
+              </p>
+            )}
+          </div>
         </Grid>
         <Field label="Site location: place name, Maps link or lat, long">
           <div className="flex gap-2">

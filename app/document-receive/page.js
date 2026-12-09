@@ -23,13 +23,12 @@ export default function DocumentReceivePage() {
     <StepPage
       stepKey="documentReceive"
       title="Document Receive"
-      subtitle="Step 4 · Receive Aadhaar, PAN, Passbook and Bijli Bill, record the name on each, mark Tata or Non-Tata and any correction. Reported issues also come back here. Only proper documents move to Document Verification."
+      subtitle="Step 4 · Upload the received documents and the Terrace geotag photo, and write the name printed on each. The check is done at Document Verification. Reported issues and corrections also come back here."
       columns={columns}
       issuesInPending
       historyColumns={OUT.documentReceive}
       Form={DocumentReceiveForm}
       modalTitle="Document Receive"
-      modalWidth="max-w-5xl"
       headerAction={({ reload, notify }) => <DirectDocumentButton onDone={(message) => { notify(message); reload(); }} />}
     />
   );

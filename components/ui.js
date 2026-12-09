@@ -101,7 +101,8 @@ export function CaseSummary({ row, hide = [] }) {
       {items.map(([k, v]) => (
         <div key={k}>
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{k}</div>
-          <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{v || "-"}</div>
+          {/* The customer name is the most important value of every popup: it wraps instead of being cut. */}
+          <div className={`mt-0.5 text-sm font-semibold text-slate-800 ${k === "Customer" ? "break-words" : "truncate"}`}>{v || "-"}</div>
           {k === "Customer" && row.previousCustomerNames?.length > 0 && (
             <div className="truncate text-xs font-normal text-slate-400" title={row.previousCustomerNames.map((item) => item.name).join(" → ")}>Old name: {row.previousCustomerNames[row.previousCustomerNames.length - 1].name}</div>
           )}

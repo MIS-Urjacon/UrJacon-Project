@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { canAccessPage } from "@/lib/access";
 import { useDb } from "@/lib/pg";
-import { cleanMis, countMis, listMis, MIS_MAX_ROWS, portalLookup, saveMis } from "@/lib/loginMis";
+import { cleanMis, countMis, listMis, MIS_MAX_ROWS, portalLookup, portalLookupMany, saveMis } from "@/lib/loginMis";
 import { readTableQuery } from "@/lib/tablePagination";
 
 const NEED_DB = { error: "Saving the MIS needs the database (set APP_DATABASE_URL in .env)" };
@@ -20,6 +20,12 @@ async function guard() {
 export async function GET(request) {
   // ?bp=<BP SC Number>: is this case in the portal (a saved MIS row) and at which portal step. Any signed-in user, for the
   // Update popups of every page; only the status fields are returned.
+  const bps = request.nextUrl.searchParams.get("bps");
+  if (bps !== null) { // ?bps=a,b,c: the same check for the rows of a History table
+    if (!(await getSession())) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+    if (!useDb) return NextResponse.json({ available: false, map: {} });
+    return NextResponse.json(await portalLookupMany(bps.split(",")));
+  }
   const bp = request.nextUrl.searchParams.get("bp");
   if (bp !== null) {
     if (!(await getSession())) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

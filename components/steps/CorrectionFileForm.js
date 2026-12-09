@@ -28,6 +28,7 @@ export default function CorrectionFileForm({ stepKey, row, readOnly, onSubmit, o
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const onward = "Make Agreement";
   const readyAt = file?.readyAt ?? (readOnly ? previous?.fileReadyAt : null);
   const canPrepare = !readOnly && !readyAt;
   const assigned = correctionAssigned(row, file);
@@ -37,11 +38,11 @@ export default function CorrectionFileForm({ stepKey, row, readOnly, onSubmit, o
     event.preventDefault();
     if (saving || uploading || (!canPrepare && !canComplete)) return;
     setError("");
-    if (canPrepare && !files.length) return setError("Upload at least one document.");
+    if (canComplete && !files.length) return setError("Upload at least one document.");
     setSaving(true);
     try {
       const message = await onSubmit(
-        canPrepare ? { [nameField.key]: name, [fileField.key]: files, remark } : {},
+        canPrepare ? { [nameField.key]: name, remark } : { [fileField.key]: files },
         { action: canPrepare ? "file-ready" : "submit", visit: correctionVisit(row, stepKey), fileRevision: file?.revision }
       );
       if (message) setError(message);
@@ -61,17 +62,19 @@ export default function CorrectionFileForm({ stepKey, row, readOnly, onSubmit, o
         <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <div className="font-semibold">File ready by {file?.readyByName ?? previous?.fileReadyBy} · <DateCell value={readyAt} /></div>
           {!readOnly && !assigned && <p className="mt-1">Tick this case on the list and use Assign to choose the employee who will complete it.</p>}
-          {!readOnly && assigned && <p className="mt-1">Assigned to {row.assignedToName || "an employee"}{canComplete ? ". Complete it here to send the case to Make Agreement." : ": they complete it, then the case moves to Make Agreement."}</p>}
+          {!readOnly && assigned && <p className="mt-1">Assigned to {row.assignedToName || "an employee"}{canComplete ? `. Upload the document and complete this step to send the case to ${onward}.` : `: they complete it, then the case moves to ${onward}.`}</p>}
         </div>
       )}
       <label className="block">
         <Label required={canPrepare}>{nameField.label}</Label>
         <input className="field" value={name} onChange={(event) => setName(event.target.value)} required={canPrepare} readOnly={!canPrepare || saving} />
       </label>
-      <div>
-        <Label required={canPrepare}>{fileField.label}</Label>
-        <FileUpload files={files} onChange={setFiles} onUploadingChange={setUploading} max={fileField.max} readOnly={!canPrepare || saving} showDownload folder="Documents" />
-      </div>
+      {(canComplete || readOnly || (readyAt && files.length > 0)) && (
+        <div>
+          <Label required={canComplete}>{fileField.label}</Label>
+          <FileUpload files={files} onChange={setFiles} onUploadingChange={setUploading} max={fileField.max} readOnly={!canComplete || saving} showDownload folder="Documents" />
+        </div>
+      )}
       <label className="block">
         <Label>Remark</Label>
         <textarea className="field min-h-20" maxLength={1000} value={remark} onChange={(event) => setRemark(event.target.value)} readOnly={!canPrepare || saving} />
@@ -81,7 +84,7 @@ export default function CorrectionFileForm({ stepKey, row, readOnly, onSubmit, o
         onCancel={onCancel}
         saving={saving || uploading}
         error={error}
-        submitLabel={canPrepare ? "Mark File Ready" : "Complete & Send to Make Agreement"}
+        submitLabel={canPrepare ? "Mark File Ready" : `Complete & Send to ${onward}`}
       />
     </form>
   );

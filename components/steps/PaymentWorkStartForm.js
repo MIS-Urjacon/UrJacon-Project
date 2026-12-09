@@ -4,6 +4,7 @@ import DropSelect from "@/components/Select";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "./shared";
 import CaseDetails from "@/components/steps/CaseDetails";
+import CaseDocuments from "@/components/steps/CaseDocuments";
 import { docData } from "@/lib/workflow";
 
 const FIELDS = [
@@ -33,9 +34,10 @@ export default function PaymentWorkStartForm({ row, readOnly, onSubmit, onCancel
   }
 
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={submit} className={f.corridor === "Special" ? "space-y-6 rounded-xl bg-yellow-50/70 p-4" : "space-y-6"}>
       <CaseSummary row={row} />
       <CaseDetails items={importantDetails(row)} />
+      <CaseDocuments row={row} includePrevious defaultOpen title="Previous documents" />
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map((fld) => (
           <label key={fld.key} className="block">
@@ -91,7 +93,6 @@ function importantDetails(row) {
     ["System", kw ? [`${kw} kW`, row.quotationGridType, row.quotationDcrType].filter(Boolean).join(" · ") : ""],
     ["System Price", money(price)],
     ["Subsidy", money(subsidy)],
-    ["Cost After Subsidy", price ? money(Math.max(0, price - subsidy)) : ""],
     ["Payment Mode (lead / receive)", row.steps?.documentReceive?.paymentMode || row.preferredPaymentMode],
     ["PMSG Application No.", row.steps?.login?.applicationNo],
     ["Quotation", row.quotationReference],

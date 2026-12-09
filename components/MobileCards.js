@@ -32,12 +32,12 @@ export function MobileCardSkeleton({ count = 4 }) {
   );
 }
 
-export function MobileCard({ title, sub, badge, fields, footer, checkbox, selected = false, firstFields = FIRST_FIELDS }) {
+export function MobileCard({ title, sub, badge, fields, footer, checkbox, selected = false, highlight = false, issue = false, firstFields = FIRST_FIELDS }) {
   const [open, setOpen] = useState(false);
   const shown = open ? fields : fields.slice(0, firstFields);
   const hidden = fields.length - shown.length;
   return (
-    <div className={`px-4 py-3.5 ${selected ? "bg-brand-50/60" : ""}`}>
+    <div className={`px-4 py-3.5 ${issue ? (selected ? "bg-rose-100" : "bg-rose-50") : selected ? "bg-brand-50/60" : highlight ? "bg-yellow-50" : ""}`}>
       <div className="flex items-start gap-3">
         {checkbox && <div className="pt-0.5">{checkbox}</div>}
         <div className="min-w-0 flex-1">

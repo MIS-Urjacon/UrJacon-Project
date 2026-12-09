@@ -37,6 +37,7 @@ export default function ReferenceStepPage({ stepKey }) {
     BASE.bp,
     BASE.state,
     BASE.village,
+    ...(hasFileHandoff ? [BASE.liaisoning] : []),
     ...(CARRY[stepKey] ?? []),
     ...(hasFileHandoff ? [fileReadyColumn] : []),
   ];

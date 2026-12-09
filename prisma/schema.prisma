@@ -486,6 +486,9 @@ model IssueTracker {
   resolutionRemark  String    @default("") @map("resolution_remark")
   pageKey           String    @default("") @map("page_key") // the page (step key) the problem is on
   caseIssueAt       DateTime? @map("case_issue_at") @db.Timestamptz(3) // reported_at of the linked case issue (Report Issue / Login Hold ...)
+  issueType         String    @default("") @map("issue_type") // "" or "Revert"
+  revertFromStep    String?   @map("revert_from_step") // Revert: the page the case was reverted from (the row closes when the case reaches it again)
+  revertToStep      String?   @map("revert_to_step") // Revert: the page the case was sent back to
   version           Int       @default(1)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   case              Case?     @relation(fields: [caseId], references: [id], onDelete: SetNull)

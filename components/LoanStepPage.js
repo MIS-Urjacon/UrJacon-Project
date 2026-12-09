@@ -10,8 +10,8 @@ const baseColumns = [BASE.bp, BASE.village, BASE.productCode];
 const FORMS = {
   bankFileReady: makeSimpleForm({ stepKey: "bankFileReady", extra: EXTRA_FIELDS.bankFileReady }),
   loanIssue: makeSimpleForm({ stepKey: "loanIssue" }),
-  fileSubmission: makeSimpleForm({ stepKey: "fileSubmission", extra: EXTRA_FIELDS.fileSubmission, noRemark: true }),
-  firstInstallment: makeSimpleForm({ stepKey: "firstInstallment", withAmount: true, amountLabel: "Bank 70% Amount Received (₹)" }),
+  fileSubmission: makeSimpleForm({ stepKey: "fileSubmission", remarkRequired: true }),
+  firstInstallment: makeSimpleForm({ stepKey: "firstInstallment", withAmount: true, extra: EXTRA_FIELDS.firstInstallment, amountLabel: "Bank 70% Amount Received (₹)" }),
   receiveDp: makeSimpleForm({ stepKey: "receiveDp", withAmount: true, amountLabel: "Down Payment Received (₹)" }),
   dispatch: makeSimpleForm({ stepKey: "dispatch" }),
 };
@@ -25,7 +25,7 @@ export default function LoanStepPage({ stepKey, title, subtitle }) {
       stepKey={stepKey}
       title={title}
       subtitle={subtitle}
-      columns={[...baseColumns, ...CARRY[stepKey]]}
+      columns={[...baseColumns, ...(stepKey === "fileSubmission" ? [BASE.liaisoning] : []), ...CARRY[stepKey]]}
       historyColumns={OUT[stepKey]}
       Form={FORMS[stepKey]}
       modalTitle={title}

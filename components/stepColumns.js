@@ -3,7 +3,7 @@ import { Paperclip, FileImage, FileText } from "lucide-react";
 import { Pill, RoutePill } from "@/components/ui";
 import { NAME_DOCS, docData } from "@/lib/workflow";
 import { PROCESS_CONFIG } from "@/lib/processConfig";
-import { PRICE_STEPS } from "@/lib/caseDetails";
+import { PAYMENT_PRICE_STEPS, PRICE_STEPS } from "@/lib/caseDetails";
 
 // Reusable table columns for the step pages.
 //  - A step's own submitted data is shown in its History tab (OUT below).
@@ -107,6 +107,10 @@ function fieldCols(stepKey, items) {
 
 const remarkCol = (key, label = "Remark") => textCol(label, (r) => step(r, key)?.remark);
 
+// Where a case's document check lives: Document Verification's step data, else (older cases) the received-documents data.
+const lastCorrection = (r) => r?.correctionHistory?.at(-1);
+const verifyData = (r) => (r?.steps?.nameCheck?.verificationResult ? r.steps.nameCheck : docData(r));
+
 const SHORT = { aadhaar: "Aadhaar", pan: "PAN", passbook: "Passbook", bill: "Bijli Bill" };
 
 // Name written on each document: red when it does not match, clip opens the file.
@@ -149,6 +153,7 @@ export const BASE = {
 const loginCheckCol = col("Login Check", (r) => (step(r, "login")?.loginCheck ? <Pill color="green">{step(r, "login").loginCheck}</Pill> : dash));
 const loginRemarkCol = textCol("Login Remark", (r) => step(r, "login")?.remark);
 const loginImagesCol = filesCol("Login Images", (r) => step(r, "login")?.images);
+const loginAckCol = filesCol("Acknowledgement", (r) => step(r, "login")?.acknowledgementFiles);
 const dealAmountCol = moneyCol("Deal Amount", (r) => r.dealAmount);
 
 export const C = {
@@ -160,7 +165,7 @@ export const C = {
   loginRemark: [loginRemarkCol, loginImagesCol],
   // PMSG Application No. entered at Login (Login History)
   pmsgNumber: textCol("PMSG Application No.", (r) => step(r, "login")?.applicationNo, { mono: true }),
-  loginDetail: [loginCheckCol, loginRemarkCol, loginImagesCol],
+  loginDetail: [loginCheckCol, loginRemarkCol, loginImagesCol, loginAckCol],
   // Document Receive
   received: [
     dateCol("Received Date", (r) => step(r, "documentReceive")?.receivedDate),
@@ -177,16 +182,33 @@ export const C = {
   ],
   // Name Check
   names: nameCols,
+  // The document check is done at Document Verification (nameCheck); an older case kept it with the received documents.
   verification: [
     col("Document Result", (r) => {
-      const v = docData(r);
+      const v = verifyData(r);
       return v?.verificationResult ? <Pill color={v.verificationResult === "Verified" ? "green" : "amber"}>{v.verificationResult}</Pill> : dash;
     }),
     textCol("Tata / Non-Tata", (r) => docData(r)?.systemType),
-    textCol("Correction Documents", (r) => docData(r)?.correctionDocuments?.join(", "), { tone: "amber" }),
-    textCol("Correction Type", (r) => docData(r)?.correctionType, { tone: "amber" }),
-    textCol("Correction Reason", (r) => docData(r)?.correctionReason, { tone: "amber" }),
+    textCol("Correction Documents", (r) => lastCorrection(r)?.documents?.join(", ") ?? verifyData(r)?.correctionDocuments?.join(", "), { tone: "amber" }),
+    textCol("Correction Type", (r) => lastCorrection(r)?.type ?? verifyData(r)?.correctionType, { tone: "amber" }),
+    textCol("Correction Reason", (r) => lastCorrection(r)?.reason ?? verifyData(r)?.correctionReason, { tone: "amber" }),
   ],
+  // The same without Tata / Non-Tata: Document Verification's own History.
+  verificationOnly: [
+    col("Document Result", (r) => {
+      const v = verifyData(r);
+      return v?.verificationResult ? <Pill color={v.verificationResult === "Verified" ? "green" : "amber"}>{v.verificationResult}</Pill> : dash;
+    }),
+    textCol("Correction Documents", (r) => lastCorrection(r)?.documents?.join(", ") ?? verifyData(r)?.correctionDocuments?.join(", "), { tone: "amber" }),
+    textCol("Correction Type", (r) => lastCorrection(r)?.type ?? verifyData(r)?.correctionType, { tone: "amber" }),
+    textCol("Correction Reason", (r) => lastCorrection(r)?.reason ?? verifyData(r)?.correctionReason, { tone: "amber" }),
+  ],
+  // The last correction found at Document Verification, carried to the pages after it (Name Correction, Owner Change, Login, Agreement).
+  correction: [
+    textCol("Correction Type", (r) => lastCorrection(r)?.type, { tone: "amber" }),
+    textCol("Correction Reason", (r) => lastCorrection(r)?.reason, { tone: "amber" }),
+  ],
+  tata: textCol("Tata / Non-Tata", (r) => docData(r)?.systemType),
   // Site Survey
   contact: [
     textCol("Contact Number", (r) => step(r, "siteSurvey")?.contactNumber, { mono: true }),
@@ -207,12 +229,11 @@ export const C = {
   // Loan steps (the bank details are filled at Bank File Ready; older cases kept them on File Submission)
   bankInfo: [textCol("Bank", bankGet("bank")), textCol("Bank Branch", bankGet("bankBranch"))],
   bankNameBranch: [textCol("Bank Name", bankGet("bank")), textCol("Branch Name", bankGet("bankBranch"))],
-  quotationAmount: [moneyCol("Quotation Amount", bankGet("bankQuotation")), textCol("Responsible Person", bankGet("responsiblePerson"))],
+  quotationAmount: moneyCol("Quotation Amount", bankGet("bankQuotation")),
   bankRouteOffice: [
     textCol("Bank Route", (r) => step(r, "bankFileReady")?.bankRoute),
     textCol("Bank Office", (r) => step(r, "bankFileReady")?.bankOffice),
   ],
-  submittedFile: filesCol("Submitted File", (r) => step(r, "fileSubmission")?.submissionFiles),
   quotation: [moneyCol("Bank Quotation", bankGet("bankQuotation")), textCol("Responsible Person", bankGet("responsiblePerson"))],
   firstAmount: moneyCol("Bank 70% Received", (r) => step(r, "firstInstallment")?.amount),
   dpAmount: moneyCol("Down Payment Received", (r) => step(r, "receiveDp")?.amount),
@@ -252,15 +273,19 @@ export const C = {
 
 // Each step's own submitted data (History tab).
 export const OUT = {
-  documentReceive: [C.received, C.verification, C.names],
+  documentReceive: [C.received, C.tata, C.names],
   login: [C.pmsgNumber, C.loginDetail],
-  nameCheck: [C.verified],
+  nameCheck: [C.verified, C.verificationOnly],
   siteSurvey: [C.contact, C.surveyDate],
   paymentWorkStart: [C.cashLoan],
   bankFileReady: [C.bankNameBranch, C.quotationAmount, C.bankRouteOffice, remarkCol("bankFileReady")],
   loanIssue: [remarkCol("loanIssue")],
-  fileSubmission: [C.submittedFile],
-  firstInstallment: [C.firstAmount, remarkCol("firstInstallment")],
+  fileSubmission: [remarkCol("fileSubmission")],
+  firstInstallment: [
+    C.firstAmount,
+    textCol("Down Payment Required", (r) => step(r, "firstInstallment")?.downPaymentRequired),
+    remarkCol("firstInstallment"),
+  ],
   receiveDp: [C.dpAmount, remarkCol("receiveDp")],
   dispatch: [remarkCol("dispatch")],
   cashAskPayment: [C.paymentSent, remarkCol("cashAskPayment")],
@@ -319,7 +344,7 @@ function configColumns(stepKey) {
 
 const docReviewCols = NAME_DOCS.map(([k]) =>
   col(`${SHORT[k]} Review`, (r) => {
-    const n = docData(r);
+    const n = verifyData(r);
     if (!n) return dash;
     const v = n.documentReviews?.[k] ?? n[k]?.reviewStatus;
     if (!v) return dash;
@@ -491,10 +516,10 @@ const C2 = {
 const addOut = (key, ...cols) => {
   OUT[key] = [...(OUT[key] ?? []), ...cols];
 };
-addOut("documentReceive", C2.docReview, C2.paymentMode, C2.docPricing, C2.terrace, C2.ownershipDoc, remarkCol("documentReceive"));
+addOut("documentReceive", C2.paymentMode, C2.docPricing, C2.terrace, C2.ownershipDoc, remarkCol("documentReceive"));
 addOut("ownerChange", textCol("Old Owner Name", (r) => step(r, "ownerChange")?.previousOwnerName));
 addOut("login", C2.loginHold);
-addOut("nameCheck", C2.verifiedDocs);
+addOut("nameCheck", C2.docReview, C2.verifiedDocs);
 addOut("siteSurvey", C2.surveyMeter, C2.surveyElectrical, C2.surveyRoof, C2.surveyCables, C2.surveyLogistics, C2.surveyPhotos);
 addOut("assignInstaller", C2.assignDate);
 
@@ -510,9 +535,9 @@ const addCarry = (key, ...cols) => {
   CARRY[key] = [...(CARRY[key] ?? []), ...cols];
 };
 addCarry("siteSurvey", loginRemarkCol, C2.paymentMode, C2.systemType, C2.docPricing);
-addCarry("agreementUpload", C.pmsgNumber, C.routeAmount);
-addCarry("nameCorrection", C.pmsgNumber);
-addCarry("ownerChange", C.pmsgNumber);
+addCarry("agreementUpload", C.pmsgNumber, C.routeAmount, C.correction);
+addCarry("nameCorrection", C.pmsgNumber, C.correction);
+addCarry("ownerChange", C.pmsgNumber, C.correction);
 addCarry("janSamarth", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("bankFileReady", C2.janCarry);
 addCarry("loanIssue", C.bankInfo, C.quotation);
@@ -546,7 +571,10 @@ function flatUnique(list) {
 }
 for (const key of Object.keys(OUT)) OUT[key] = flatUnique(OUT[key]);
 for (const key of Object.keys(CARRY)) CARRY[key] = flatUnique(CARRY[key]);
-// System Price / Deal Amount columns appear only on the Dispatch, payment gate and Closure pages (PRICE_STEPS).
+// Ensure the loan and cash pages carry the system price, including steps with no earlier pricing columns.
 for (const key of Object.keys(CARRY)) {
   if (!PRICE_STEPS.includes(key)) CARRY[key] = CARRY[key].filter((c) => c.label !== "Deal Amount" && c.label !== "System Price");
+  else if (PAYMENT_PRICE_STEPS.includes(key) && !CARRY[key].some((c) => c.label === "Deal Amount" || c.label === "System Price")) {
+    CARRY[key].push(dealAmountCol);
+  }
 }

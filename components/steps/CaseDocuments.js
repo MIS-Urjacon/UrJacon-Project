@@ -11,12 +11,11 @@ const safe = (text) => String(text ?? "").replace(/[^\w\- ]+/g, "").trim().repla
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // The case's documents as a flat list: { key, label, name, url }.
-export function caseDocumentFiles(row) {
-  const src = docData(row);
+export function caseDocumentFiles(row, src = docData(row)) {
   if (!src) return [];
   const out = [];
   for (const [key, label] of RECEIVE_DOCS) {
-    const files = key === "terracePhoto" ? src.terracePhotoFiles : src[key]?.files;
+    const files = key === "terracePhoto" ? src.terracePhotoFiles : key === "paymentAgreement" ? src.paymentAgreementFiles : src[key]?.files;
     for (const [index, file] of (files ?? []).entries()) {
       if (!file?.url) continue;
       const fileLabel = key === "aadhaar" ? `${label} (${index === 0 ? "Front Side" : "Back Side"})` : label;
@@ -25,6 +24,38 @@ export function caseDocumentFiles(row) {
   }
   for (const file of src.ownershipFiles ?? []) if (file?.url) out.push({ key: "ownership", label: "Ownership Doc / Salary Slip", name: file.name || "Ownership Doc / Salary Slip", url: file.url });
   return out;
+}
+
+function previousDocumentFiles(row) {
+  const steps = row.steps ?? {};
+  const documents = [
+    ...caseDocumentFiles(row, steps.documentReceive ?? null),
+    ...caseDocumentFiles(row, steps.nameCheck ?? null),
+  ];
+  const uploads = [
+    ["quotationFiles", "Quotation Attachment", row.quotationFiles],
+    ["ownershipDocument", "Ownership Document", row.ownershipDocument],
+    ["acknowledgementFiles", "PMSG Acknowledgement", steps.login?.acknowledgementFiles],
+    ["loginImages", "PMSG Login Document", steps.login?.images],
+    ["correctionFiles", "Corrected Document / Bill", steps.nameCorrection?.correctionFiles],
+    ["ownerFiles", "Owner Change Document", steps.ownerChange?.ownerFiles],
+    ["agreementFiles", "Signed Agreement", steps.agreementUpload?.agreementFiles],
+    ["photoPdf", "Survey Photos", steps.siteSurvey?.photoPdf],
+    ...Object.entries(steps.siteSurvey?.photoItemFiles ?? {}).map(([item, files]) => [
+      `survey-${item}`, `Survey Photo · ${item}`, files,
+    ]),
+  ];
+  for (const [key, label, files] of uploads) {
+    for (const file of files ?? []) {
+      if (file?.url) documents.push({ key, label, name: file.name || label, url: file.url });
+    }
+  }
+  const seen = new Set();
+  return documents.filter(({ url }) => {
+    if (seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  });
 }
 
 // Prints pictures (one per page) in a print window; PDFs open in their own tab, where the viewer prints them.
@@ -44,8 +75,8 @@ function printFiles(files, title) {
   if (left === 0) go();
 }
 
-export default function CaseDocuments({ row, defaultOpen = false, title = "Customer documents" }) {
-  const files = caseDocumentFiles(row);
+export default function CaseDocuments({ row, defaultOpen = false, includePrevious = false, title = "Customer documents" }) {
+  const files = includePrevious ? previousDocumentFiles(row) : caseDocumentFiles(row);
   const [open, setOpen] = useState(defaultOpen);
   if (!files.length) return null;
   const downloadName = (file) => `${safe(row.customerName) || row.id}_${safe(file.label)}.${extOf(file.url)}`;
@@ -89,4 +120,4 @@ export default function CaseDocuments({ row, defaultOpen = false, title = "Custo
 }
 
 // Pages that work from the customer's documents (the popup shows them, collapsed, under Important details).
-export const DOCUMENT_STEPS = ["login", "nameCorrection", "ownerChange", "agreementUpload", "janSamarth", "bankFileReady", "fileSubmission"];
+export const DOCUMENT_STEPS = ["login", "nameCorrection", "ownerChange", "agreementUpload", "janSamarth", "bankFileReady"];

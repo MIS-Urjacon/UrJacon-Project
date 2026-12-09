@@ -22,12 +22,11 @@ export default function NameCheckPage() {
     <StepPage
       stepKey="nameCheck"
       title="Document Verification & Name Check"
-      subtitle="Step 5 · Verify the documents received at Document Receive. Only verified cases move to Login PMSG."
+      subtitle="Step 5 · Check the documents received at Document Receive: mark each Proper or Needs correction. All proper moves to Login PMSG; a correction sends the case back to Document Receive."
       columns={columns}
       historyColumns={OUT.nameCheck}
       Form={NameCheckForm}
       modalTitle="Document Verification & Name Check"
-      modalWidth="max-w-2xl"
     />
   );
 }

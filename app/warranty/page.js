@@ -16,7 +16,6 @@ export default function WarrantyPage() {
       historyColumns={OUT.warranty}
       Form={WarrantyForm}
       modalTitle="Warranty & Handover"
-      modalWidth="max-w-4xl"
     />
   );
 }

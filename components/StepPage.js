@@ -17,6 +17,7 @@ import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/Mob
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import PortalCheck from "@/components/steps/PortalCheck";
+import { POPUP_WIDTH } from "@/lib/popup";
 
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
 const FILTER_DEFS = [
@@ -41,6 +42,7 @@ export default function StepPage({
   historyColumns = [], // this step's own submitted data, shown in History only
   Form,
   pendingStatus,
+  afterAssigned = [], // extra columns right after Assigned To (Survey List: Office)
   statusFirst = false, // show the Status column right after Case ID instead of last
   modalTitle,
   modalWidth,
@@ -105,6 +107,25 @@ export default function StepPage({
     return <span className="whitespace-nowrap text-xs text-slate-400">No TAT</span>;
   };
   const entry = (r) => r.steps?.[stepKey];
+  // History: is the case in the portal (a row of the saved MIS)? One request for the rows shown; nothing is claimed without a MIS.
+  const [portal, setPortal] = useState(null);
+  const portalKey = tab === "history" ? rows.map((r) => String(r.bpScNumber ?? "").replace(/\s+/g, "")).filter(Boolean).join(",") : "";
+  useEffect(() => {
+    if (!portalKey) return undefined;
+    const controller = new AbortController();
+    fetch(`/api/login-mis?bps=${encodeURIComponent(portalKey)}`, { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setPortal(j?.available ? j.map : null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [portalKey]);
+  const portalCell = (r) => {
+    const info = portal?.[String(r.bpScNumber ?? "").replace(/\s+/g, "")];
+    if (!info) return EMPTY;
+    return info.found
+      ? <span className="inline-flex items-center gap-2 whitespace-nowrap"><Pill color="green">In portal</Pill>{info.status ? <span className="text-xs text-slate-500">{info.status}</span> : null}</span>
+      : <Pill color="red">Not in portal</Pill>;
+  };
   const isIssueTab = tab === "issues";
   const isWorkTab = tab === "pending" || isIssueTab;
   const cur = result.page || 1;
@@ -176,24 +197,41 @@ export default function StepPage({
     ...(extraTab ? [[extraTab.key, extraTab.label, null]] : []),
   ];
 
+  const revertOnPage = (row) => {
+    const revert = row.revert;
+    if (!revert?.at) return null;
+    if (isWorkTab) return revert.open && row.stage === stepKey ? revert : null;
+    return stepKey === revert.toStep && entry(row)?.submittedAt >= revert.at ? revert : null;
+  };
+  const issueOnPage = (row) => isIssueTab || (isWorkTab && row.stage === stepKey && Boolean(row.issue?.open));
+  const revertStatus = (revert) => <Pill color={revert.open ? "amber" : "green"}>{revert.open ? "Reverted" : "Revert Resolved"}</Pill>;
+  const revertColumn = { label: "Revert Remark", cell: (row) => {
+    const revert = revertOnPage(row);
+    return revert ? <span className="block min-w-40 max-w-xs whitespace-pre-wrap break-words">{revert.reason || EMPTY}</span> : null;
+  } };
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
+  if (shown.some(revertOnPage)) pageCols.push(revertColumn);
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + pageCols.length + histCols.length + 4 + (tab === "history" ? 2 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + afterAssigned.length + pageCols.length + histCols.length + 4 + (tab === "history" ? 3 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
   // The eye (Details) column sits right after Action, so Customer is pinned after it.
   const detailsLeft = isWorkTab ? 104 : 0;
   const customerStyle = { left: detailsLeft + DETAILS_W };
-  const statusPill = (r) => {
+  const workflowStatus = (r) => {
     const e = entry(r);
     const sch = r.schedule?.[stepKey];
     if (isWorkTab && pendingStatus) return pendingStatus(r);
     return tab === "history" ? (
       e?.status === "hold" ? <Pill color="red">Sent back</Pill> : <Pill color="green">Completed</Pill>
-    ) : e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt) ? (
+    ) : (e?.status === "hold" && !(sch?.timestamp && e.submittedAt && sch.timestamp > e.submittedAt)) || (stepKey === "documentReceive" && r.steps?.nameCheck?.status === "hold") ? (
       <Pill color="red">{stepKey === "documentReceive" ? "Need correction" : "On hold"}</Pill>
     ) : (
       <Pill color="amber">Pending</Pill>
     );
+  };
+  const statusPill = (row) => {
+    const revert = revertOnPage(row);
+    return revert ? <div className="flex flex-wrap gap-1">{revertStatus(revert)}{workflowStatus(row)}</div> : workflowStatus(row);
   };
 
   return (
@@ -271,6 +309,7 @@ export default function StepPage({
                 <th style={detailsStyle(detailsLeft)} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>
                 <th style={customerStyle} className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
                 <th className={T.TH}>Assigned To</th>
+                {afterAssigned.map((c) => <th key={`aa-${c.label}`} className={T.TH}>{c.label}</th>)}
                 <th className={T.TH}>Case ID</th>
                 {statusFirst && <th className={T.TH}>Status</th>}
                 <th className={T.TH}>Timestamp</th>
@@ -284,6 +323,7 @@ export default function StepPage({
                     {c.label}
                   </th>
                 ))}
+                {tab === "history" && <th className={T.TH}>Portal</th>}
                 <th className={T.TH}>Assignment</th>
                 <th className={T.TH}>Planned Date</th>
                 {tab === "history" && <th className={T.TH}>Actual Date</th>}
@@ -306,10 +346,15 @@ export default function StepPage({
                   const sch = r.schedule?.[stepKey];
                   const t = timing(r);
                   const picked = isWorkTab && sel.isChecked(r.id);
-                  const pinBg = picked ? T.PIN_BG_SELECTED : T.PIN_BG;
+                  const special = stepKey === "paymentWorkStart" && r.steps?.paymentWorkStart?.corridor === "Special";
+                  const hasIssue = issueOnPage(r);
+                  const pinBg = hasIssue ? (picked ? "bg-rose-100" : "bg-rose-50 group-hover:bg-rose-100/60")
+                    : picked ? T.PIN_BG_SELECTED : special ? "bg-yellow-50 group-hover:bg-yellow-100/60" : T.PIN_BG;
+                  const rowClass = hasIssue ? (picked ? "bg-rose-100" : "group bg-rose-50 transition-colors hover:bg-rose-100/60")
+                    : picked ? T.ROW_SELECTED : special ? "group bg-yellow-50 transition-colors hover:bg-yellow-100/60" : T.ROW;
                   const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
                   return (
-                    <tr key={r.id} className={picked ? T.ROW_SELECTED : T.ROW}>
+                    <tr key={r.id} className={rowClass}>
                       {isWorkTab && (
                         <td className={`${T.TD} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.ACTION_W} z-10 ${pinBg}`}>
                           <div className="flex items-center gap-3">
@@ -329,6 +374,7 @@ export default function StepPage({
                       <td className={T.TD}>
                         <AssigneeCell row={who} />
                       </td>
+                      {afterAssigned.map((c) => <td key={`aa-${c.label}`} className={cellClass(c)}>{c.cell(r) ?? EMPTY}</td>)}
                       <td className={`${T.TD} ${T.MONO}`}>{r.id}</td>
                       {statusFirst && <td className={T.TD}>{statusPill(r)}</td>}
                       <td className={T.TD}>
@@ -344,6 +390,7 @@ export default function StepPage({
                           {c.cell(r) ?? EMPTY}
                         </td>
                       ))}
+                      {tab === "history" && <td className={T.TD}>{portalCell(r)}</td>}
                       <td className={T.TD}>
                         <AssignmentCell row={who} />
                       </td>
@@ -378,6 +425,8 @@ export default function StepPage({
                   <MobileCard
                     key={r.id}
                     selected={picked}
+                    issue={issueOnPage(r)}
+                    highlight={stepKey === "paymentWorkStart" && r.steps?.paymentWorkStart?.corridor === "Special"}
                     checkbox={isWorkTab && showBoxes ? <RowBox sel={sel} row={r} /> : null}
                     title={<CustomerCell row={r} />}
                     sub={<><span className={T.MONO}>{r.id}</span>{sch?.timestamp ? <> · <DateCell value={sch.timestamp} /></> : null}</>}
@@ -386,6 +435,8 @@ export default function StepPage({
                       ...pageCols.map(field),
                       ...histCols.map(field),
                       { label: "Assigned To", value: <AssigneeCell row={who} /> },
+                      ...afterAssigned.map(field),
+                      ...(tab === "history" ? [{ label: "Portal", value: portalCell(r) }] : []),
                       { label: "Assignment", value: <AssignmentCell row={who} /> },
                       { label: "Planned Date", value: <DateCell value={t.planned} /> },
                       ...(tab === "history" ? [
@@ -433,10 +484,16 @@ export default function StepPage({
         onClose={() => setModal(null)}
         title={modalTitle}
         subtitle={modal ? `${modal.row.customerName} · ${modal.row.bpScNumber}` : ""}
-        maxWidth={modalWidth}
+        maxWidth={POPUP_WIDTH}
         bodyClass={modalBodyClass}
       >
         {modal && !modal.readOnly && <PortalCheck key={`portal-${modal.row.id}`} row={modal.row} />}
+        {modal && revertOnPage(modal.row) && (
+          <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {revertStatus(modal.row.revert)}
+            <p className="mt-2 whitespace-pre-wrap break-words"><b>Revert Remark</b> {modal.row.revert.reason || EMPTY}</p>
+          </div>
+        )}
         {modal && (
           <Form
             key={modal.row.id}

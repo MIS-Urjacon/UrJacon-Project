@@ -5,6 +5,9 @@ import SiteSurveyForm from "@/components/steps/SiteSurveyForm";
 import { BASE, OUT, CARRY } from "@/components/stepColumns";
 import { surveyOpen } from "@/lib/workflow";
 
+// Office chosen at Lead Tracker (Visit required), shown right after Assigned To.
+const officeCol = { label: "Office", cell: (r) => (r.officeCode ? (r.officeAddress ? `${r.officeCode} · ${r.officeAddress}` : r.officeCode) : null) };
+
 const columns = [BASE.bp, BASE.village, BASE.productCode, ...CARRY.siteSurvey];
 
 // A survey saved with "Smart Meter Present? No" stays in Pending until the smart meter is installed.
@@ -24,6 +27,7 @@ export default function SiteSurveyPage() {
       isPending={surveyOpen}
       pendingStatus={pendingStatus}
       statusFirst
+      afterAssigned={[officeCol]}
     />
   );
 }
