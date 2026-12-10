@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { useDb, tx } from "@/lib/pg";
 import { getCase } from "@/lib/store";
-import { sqlSaveCase } from "@/lib/sql";
+import { pageTable, sqlSaveCase } from "@/lib/sql";
 import { findCase, reportRevert, updateRevert } from "@/lib/issueTracker";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readTatConfig } from "@/lib/tatConfig";
@@ -66,8 +66,11 @@ export async function POST(request) {
         const issue = await reportRevert({ row, from: { key: origin, label: label(origin) }, to, reason, user: me }, sql);
         row.revert.issueId = issue.id;
       }
-      // Hard delete: the stored visits of those pages (their detail rows and file rows go with them), then the case itself.
-      await sql`delete from case_steps where case_id = ${row.id} and step_key = any(${removed})`;
+      // Hard delete: the rows of those pages (each page's own table holds its visits, fields and file links), then the case itself.
+      for (const key of removed) {
+        const table = pageTable(key);
+        if (table) await sql`delete from ${sql(table)} where case_id = ${row.id}`;
+      }
       await sqlSaveCase(row, sql);
     });
   } catch (error) {

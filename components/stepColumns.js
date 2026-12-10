@@ -311,7 +311,8 @@ export const CARRY = {
   fileSubmission: [C.cashLoan, C.routeAmount, C.bankNameBranch, C.quotation],
   firstInstallment: [C.bankInfo, C.quotation, C.routeAmount],
   receiveDp: [C.bankInfo, C.quotation, C.firstAmount],
-  dispatch: [C.surveyDispatch, C.quotation, C.firstAmount, C.dpAmount],
+  // One Dispatch page for Loan, Cash and Subsidy Cheque: the loan values and the cash values side by side (— where a case has none).
+  dispatch: [C.surveyDispatch, C.quotation, C.firstAmount, C.dpAmount, C.dealNinety[1], C.payRecv, C.approver],
   cashAskPayment: [C.contact, C.dealNinety],
   cashPaymentReceived: [C.dealNinety, remarkCol("cashAskPayment", "Ask Payment Remark")],
   cashApproval: [C.dealNinety, C.payRecv],
@@ -446,8 +447,8 @@ const C2 = {
   ]),
   // Small carry columns
   dispatchCarry: fieldCols("dispatch", [
-    ["Loan Dispatch Date", "dispatchDate", "date"],
-    ["Loan Dispatched By", "dispatchedBy"],
+    ["Dispatch Date", "dispatchDate", "date"],
+    ["Dispatched By", "dispatchedBy"],
   ]),
   cashDispatchCarry: fieldCols("cashDispatch", [
     ["Cash Dispatch Date", "dispatchDate", "date"],
@@ -537,12 +538,12 @@ addCarry("ownerChange", C.pmsgNumber, C.correction);
 addCarry("janSamarth", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("bankFileReady", C2.janCarry);
 addCarry("loanIssue", C.bankInfo, C.quotation);
-addCarry("dispatch", dealAmountCol, C.cashLoan, C2.receiptCarry, C2.surveyMaterialCarry);
+addCarry("dispatch", dealAmountCol, C.cashLoan, C2.receiptCarry, C2.surveyMaterialCarry, C2.chequeCarry);
 addCarry("cashDispatch", C2.receiptCarry, C2.surveyMaterialCarry);
 addCarry("subsidyChequeReady", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("cashReceipt", C.cashLoan, C.routeAmount, C.payRecv, C2.chequeCarry);
-addCarry("assignInstaller", C2.dispatchCarry, C2.cashDispatchCarry);
-addCarry("installationComplete", C.installer, C2.assignDate, C.contact, C2.dispatchCarry, C2.cashDispatchCarry);
+addCarry("assignInstaller", C2.dispatchCarry);
+addCarry("installationComplete", C.installer, C2.assignDate, C.contact, C2.dispatchCarry);
 addCarry("billDcr", C2.installDone, C.cashLoan, C.payRecv);
 addCarry("portalInstallation", C.pmsgNumber, C2.billCarry);
 addCarry("inspectionFile", C2.portalSubCarry);

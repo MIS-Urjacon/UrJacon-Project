@@ -52,6 +52,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
     return current && !list.includes(current) ? [...list, current] : list;
   };
   const visible = (item) => !item.hidden
+    && !(item.notForLoan && row.steps?.paymentWorkStart?.cashOrLoan === "Loan")
     && (!item.showWhen || form[item.showWhen.key] === item.showWhen.value)
     && (!billDcr || item.key !== (dcrDraft ? "dcrFiles" : "workCompletionFiles"));
   const receipt = Boolean(config.receiptStatus); // Accounts Cash Receipt: Receipt Status replaces Status + Hold Reason Code
@@ -160,7 +161,9 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
                 </a>
               )}
               <Label required={item.required || (billDcr && item.key === "workCompletionFiles")}>{item.label}</Label>
-              {item.readOnlySource && !form[item.key]?.length ? (
+              {item.groups ? (
+                <GroupedFiles item={item} row={row} value={form[item.key]} onChange={(files) => set(item.key, files)} readOnly={readOnly || hold} />
+              ) : item.readOnlySource && !form[item.key]?.length ? (
                 <p className="text-sm text-slate-500">No saved invoice is available for this case.</p>
               ) : <FileUpload
                 files={form[item.key]}
@@ -203,6 +206,42 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
       </label>}
       <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || uploading || locating} error={error} submitLabel={billDcr && !dcrDraft ? "Submit DCR" : hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
     </form>
+  );
+}
+
+// One upload field shown as labelled sections (Inspection File: DCR, Work Completion, Plant Geotag, Additional Files).
+// The saved value stays a single list; each file is placed in the section of the page it came from, anything else in the last one.
+function GroupedFiles({ item, row, value, onChange, readOnly }) {
+  const max = item.max ?? 5;
+  const [groups, setGroups] = useState(() => {
+    const placed = Object.fromEntries(item.groups.map((g) => [g.label, []]));
+    const last = item.groups.at(-1).label;
+    for (const file of value ?? []) {
+      const home = item.groups.find((g) => g.step && (row.steps?.[g.step]?.[g.key] ?? []).some((f) => f.url === file.url));
+      placed[home?.label ?? last].push(file);
+    }
+    return placed;
+  });
+  const total = Object.values(groups).reduce((sum, list) => sum + list.length, 0);
+  const change = (label, files) => {
+    const next = { ...groups, [label]: files };
+    setGroups(next);
+    onChange(item.groups.flatMap((g) => next[g.label]).slice(0, max));
+  };
+  return (
+    <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+      {item.groups.map((g) => (
+        <div key={g.label} className="flex flex-col gap-1.5 px-3 py-2 sm:flex-row sm:items-center sm:gap-4">
+          <div className="shrink-0 sm:w-40">
+            <div className="text-[13px] font-medium text-slate-700">{g.label}</div>
+            <div className="text-[11px] leading-tight text-slate-400">{g.hint}</div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <FileUpload compact files={groups[g.label]} onChange={(files) => change(g.label, files)} max={Math.max(groups[g.label].length, max - (total - groups[g.label].length))} readOnly={readOnly} />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

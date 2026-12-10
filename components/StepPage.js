@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import PortalCheck from "@/components/steps/PortalCheck";
 import { POPUP_WIDTH } from "@/lib/popup";
+import { paymentCounterCell, showsPaymentCounter } from "@/lib/paymentCounter";
 
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
 const FILTER_DEFS = [
@@ -28,6 +29,11 @@ const FILTER_DEFS = [
 // The Customer column is drawn by StepPage itself (pinned on the left, Case ID next to it).
 const IDENTITY = new Set(["Customer", "Customer Name"]);
 const EMPTY = <span className="text-slate-300">—</span>;
+// "Days Since Payment" column (pages after Bank 70% received / 90% Payment Received = Yes): Day 1 is the day after the money came.
+const counterCell = (r) => {
+  const c = paymentCounterCell(r);
+  return c ? <span className="whitespace-nowrap font-medium text-slate-700" title={c.title}>{c.text}</span> : EMPTY;
+};
 const cellClass = (c) => `${T.TD} ${c.num ? T.NUM : ""} ${c.mono ? T.MONO : ""} ${c.tone ? T.TONE[c.tone] : ""}`;
 
 /**
@@ -214,7 +220,7 @@ export default function StepPage({
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
   if (shown.some(revertOnPage)) pageCols.push(revertColumn);
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + afterAssigned.length + pageCols.length + histCols.length + 4 + (tab === "history" ? 3 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + afterAssigned.length + pageCols.length + histCols.length + 4 + (showsPaymentCounter(stepKey) ? 1 : 0) + (tab === "history" ? 3 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
   // The eye (Details) column sits right after Action, so Customer is pinned after it.
   const detailsLeft = isWorkTab ? 104 : 0;
@@ -326,6 +332,7 @@ export default function StepPage({
                   </th>
                 ))}
                 {tab === "history" && <th className={T.TH}>Portal</th>}
+                {showsPaymentCounter(stepKey) && <th className={T.TH}>Days Since Payment</th>}
                 <th className={T.TH}>Assignment</th>
                 <th className={T.TH}>Planned Date</th>
                 {tab === "history" && <th className={T.TH}>Actual Date</th>}
@@ -393,6 +400,7 @@ export default function StepPage({
                         </td>
                       ))}
                       {tab === "history" && <td className={T.TD}>{portalCell(r)}</td>}
+                      {showsPaymentCounter(stepKey) && <td className={T.TD}>{counterCell(r)}</td>}
                       <td className={T.TD}>
                         <AssignmentCell row={who} />
                       </td>
@@ -439,6 +447,7 @@ export default function StepPage({
                       { label: "Assigned To", value: <AssigneeCell row={who} /> },
                       ...afterAssigned.map(field),
                       ...(tab === "history" ? [{ label: "Portal", value: portalCell(r) }] : []),
+                      ...(showsPaymentCounter(stepKey) ? [{ label: "Days Since Payment", value: counterCell(r) }] : []),
                       { label: "Assignment", value: <AssignmentCell row={who} /> },
                       { label: "Planned Date", value: <DateCell value={t.planned} /> },
                       ...(tab === "history" ? [
@@ -544,6 +553,7 @@ export default function StepPage({
             ...pageCols.map(field),
             ...histCols.map(field),
             { label: "Assigned To", value: <AssigneeCell row={r} /> },
+            ...(showsPaymentCounter(stepKey) ? [{ label: "Days Since Payment", value: counterCell(r) }] : []),
             { label: "Assignment", value: <AssignmentCell row={r} /> },
             { label: "Planned Date", value: <DateCell value={t.planned} /> },
             ...(tab === "history" ? [{ label: "Actual Date", value: <DateCell value={t.actual} /> }, { label: "Delay", value: delayCell(t) }] : []),

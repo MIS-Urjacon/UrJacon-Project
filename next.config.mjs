@@ -12,7 +12,10 @@ const nextConfig = {
   // The home page is the dashboard. A config redirect, not redirect() in app/page.js: that throws NEXT_REDIRECT while the
   // route is prerendered and the dev server logged "Could not validate `instant`" for "/" (same result for the user).
   async redirects() {
-    return [{ source: "/", destination: "/dashboard", permanent: false }];
+    return [
+      { source: "/", destination: "/dashboard", permanent: false },
+      { source: "/cash-dispatch", destination: "/dispatch", permanent: false }, // merged into Dispatch
+    ];
   },
   partialPrefetching: true,
   turbopack: {

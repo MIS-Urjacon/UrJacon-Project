@@ -83,7 +83,7 @@ const PLAN = [
   ["fileSubmission", "Loan", 0, "Sarangarh"], ["loanIssue", "Loan", 0, "Jharband"], ["firstInstallment", "Loan", 0, "Saraipali"],
   ["receiveDp", "Loan", 0, "Sohela"], ["dispatch", "Loan", 0, "Sarangarh"],
   ["cashAskPayment", "Cash", 0, "Saraipali"], ["cashPaymentReceived", "Cash", 0, "Sarangarh"], ["cashApproval", "Cash", "No", "Saraipali"],
-  ["subsidyChequeReady", "Subsidy Cheque", 0, "Padampur"], ["cashReceipt", "Cash", "Yes", "Sarangarh"], ["cashDispatch", "Cash", "Yes", "Saraipali"],
+  ["subsidyChequeReady", "Subsidy Cheque", 0, "Padampur"], ["cashReceipt", "Cash", "Yes", "Sarangarh"], ["dispatch", "Cash", "Yes", "Saraipali"],
   ["assignInstaller", "Loan", 0, "Sarangarh"], ["installationComplete", "Cash", "Yes", "Saraipali"], ["billDcr", "Loan", 0, "Bargarh"],
   ["portalInstallation", "Cash", "Yes", "Sarangarh"], ["inspectionFile", "Loan", 0, "Sarangarh"], ["meterInspection", "Cash", "Yes", "Saraipali"],
   ["jeInspection", "Loan", 0, "Saraipali"], ["generationWifi", "Cash", "Yes", "Sarangarh"], ["portalInspectionApproval", "Loan", 0, "Jharband"],
@@ -99,7 +99,7 @@ const WHO = {
   documentReceive: "reshmi",
   nameCheck: "reshmi", login: "tripti", nameCorrection: "soniya", ownerChange: "soniya", siteSurvey: "arun", paymentWorkStart: "ankita", agreementUpload: "soniya",
   janSamarth: "reshmi", bankFileReady: "reshmi", fileSubmission: "alok", loanIssue: "reshmi", firstInstallment: "alok",
-  receiveDp: "chetan", cashReceipt: "chetan", dispatch: "sameer", cashDispatch: "jitendra", cashAskPayment: "ankita",
+  receiveDp: "chetan", cashReceipt: "chetan", dispatch: "sameer", cashAskPayment: "ankita",
   cashPaymentReceived: "ankita", cashApproval: "ankita", subsidyChequeReady: "chetan", assignInstaller: "arun",
   installationComplete: "arun", billDcr: "chetan", portalInstallation: "soniya", inspectionFile: "satya",
   meterInspection: "satya", jeInspection: "khemdas", generationWifi: "arun", portalInspectionApproval: "soniya",
@@ -163,7 +163,7 @@ function payload(step, c) {
       return { ...done, receiptNo: `RCT-${c.bp.slice(-5)}`, amountReceived: c.mode === "Loan" ? Math.round(c.price * 0.75) : Math.round(c.price * 0.9), receiptDate: day(8), signedBy: "Chetan", receiptStatus: c.cashPaid === "No" ? "Dispatch Without Cash or Down Payment" : "90% Cash Received", ...(c.cashPaid === "No" ? { remark: "MD approved dispatch before payment" } : {}), receiptFiles: f(files.pdf) };
     case "dispatch": case "cashDispatch":
       return { ...done, dispatchDate: day(7), materialList: `Solar panel 545 Wp — ${c.kw === 3 ? 6 : 10} nos\n${c.kw} kW on-grid inverter — 1 nos\nDC cable — 36 m\nAC cable — 12 m`, dispatchedBy: "Sameer", deliveredBy: "Jitendra",
-        ...(odisha && step === "cashDispatch" ? { tpwodlReference: `TPW-${c.bp.slice(-6)}` } : {}) };
+        ...(odisha && c.mode !== "Loan" ? { tpwodlReference: `TPW-${c.bp.slice(-6)}` } : {}) };
     case "assignInstaller": return { ...done, installerName: "Ravi Installer Team", remark: "Assigned in Daily Group" };
     case "installationComplete":
       return { ...done, installationDate: day(5), installerName: "Ravi Installer Team", panelSerialFiles: f(files.png), inverterSerialFiles: f(files.png), plantGeotagFiles: f(files.png) };

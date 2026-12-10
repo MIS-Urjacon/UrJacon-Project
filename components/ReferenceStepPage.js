@@ -34,12 +34,16 @@ export default function ReferenceStepPage({ stepKey }) {
     if (!correctionAssigned(row, file)) return <Pill color="blue">File Ready · Awaiting Assignment</Pill>;
     return <Pill color="green">Assigned for Completion</Pill>;
   };
+  // Dispatch serves every payment mode, so "Cash or Loan" comes first (no sideways scrolling to see the mode).
+  const frontLabels = stepKey === "dispatch" ? ["Cash or Loan"] : [];
+  const carry = CARRY[stepKey] ?? [];
   const columns = [
+    ...carry.filter((c) => frontLabels.includes(c.label)),
     BASE.bp,
     BASE.state,
     BASE.village,
     ...(hasFileHandoff ? [BASE.liaisoning] : []),
-    ...(CARRY[stepKey] ?? []),
+    ...carry.filter((c) => !frontLabels.includes(c.label)),
     ...(hasFileHandoff ? [fileReadyColumn] : []),
   ];
   // History: the result (done / hold reason / who submitted) plus every field the popup saved (OUT, built from the step config in stepColumns.js).
