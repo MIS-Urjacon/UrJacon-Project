@@ -538,7 +538,7 @@ addCarry("ownerChange", C.pmsgNumber, C.correction);
 addCarry("janSamarth", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("bankFileReady", C2.janCarry);
 addCarry("loanIssue", C.bankInfo, C.quotation);
-addCarry("dispatch", dealAmountCol, C.cashLoan, C2.receiptCarry, C2.surveyMaterialCarry, C2.chequeCarry);
+addCarry("dispatch", dealAmountCol, C.cashLoan, C2.receiptCarry, C2.chequeCarry);
 addCarry("cashDispatch", C2.receiptCarry, C2.surveyMaterialCarry);
 addCarry("subsidyChequeReady", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("cashReceipt", C.cashLoan, C.routeAmount, C.payRecv, C2.chequeCarry);
