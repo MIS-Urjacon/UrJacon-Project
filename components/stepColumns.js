@@ -424,13 +424,8 @@ const C2 = {
     ["Ladder Needed", "ladderNeeded"],
     ["Storage", "storageAvailable"],
     ["Obstacles", "obstacles"],
-    ["Tentative Install Date", "installationDate", "date"],
   ]),
-  surveyPhotos: [
-    filesCol("Survey Photos", (r) => [...(step(r, "siteSurvey")?.photoPdf ?? []), ...Object.values(step(r, "siteSurvey")?.photoItemFiles ?? {}).flat()]),
-    col("Photo Points", (r) => (Array.isArray(step(r, "siteSurvey")?.photosTaken) ? step(r, "siteSurvey").photosTaken.length : dash), { num: true }),
-    textCol("Surveyor Remarks", (r) => step(r, "siteSurvey")?.surveyorRemarks),
-  ],
+  surveyRemarks: textCol("Surveyor Remarks", (r) => step(r, "siteSurvey")?.surveyorRemarks),
   surveyMaterialCarry: textCol("Survey Material", (r) => step(r, "siteSurvey")?.materialNeeded),
   // Installation: Assign Installer date
   assignDate: dateCol("Installation Date", (r) => step(r, "assignInstaller")?.assignDate),
@@ -520,7 +515,7 @@ addOut("documentReceive", C2.paymentMode, C2.docPricing, C2.terrace, C2.ownershi
 addOut("ownerChange", textCol("Old Owner Name", (r) => step(r, "ownerChange")?.previousOwnerName));
 addOut("login", C2.loginHold);
 addOut("nameCheck", C2.docReview, C2.verifiedDocs);
-addOut("siteSurvey", C2.surveyMeter, C2.surveyElectrical, C2.surveyRoof, C2.surveyCables, C2.surveyLogistics, C2.surveyPhotos);
+addOut("siteSurvey", C2.surveyMeter, C2.surveyElectrical, C2.surveyRoof, C2.surveyCables, C2.surveyLogistics, C2.surveyRemarks);
 addOut("assignInstaller", C2.assignDate);
 
 // Steps built from lib/processConfig.js: every configured field + remark (shown by ReferenceStepPage in History).
@@ -529,6 +524,7 @@ for (const key of Object.keys(PROCESS_CONFIG)) {
   else if (key === "meterInspection") OUT[key] = [C.meterImage, C2.meterGeotag, remarkCol(key)];
   else OUT[key] = configColumns(key);
 }
+addOut("installationComplete", ...fieldCols("installationComplete", [["Latitude", "latitude"], ["Longitude", "longitude"]]));
 
 // ---- Carry (CARRY): earlier data the next step needs. ----
 const addCarry = (key, ...cols) => {

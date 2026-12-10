@@ -154,6 +154,8 @@ export default function StepPage({
     notify(
       options?.action === "file-ready"
         ? "File ready. Assign the case to a different employee for submission."
+        : options?.action === "save-dcr"
+        ? "DCR saved. Reopen the pending case to upload Work Completion."
         : options?.action === "return-file"
         ? "File returned for preparation."
         : j.stage === stepKey

@@ -828,6 +828,9 @@ Light theme is the default (`color-scheme: light`); **dark mode** is optional (o
   - _User Management_: add, edit (name, role, password, active) and delete users.
     Passwords are stored hashed, so nobody can read them. A user who forgot theirs gets a new one through *Change password*
     in this popup (no temporary-password feature, owner decision 2026-12-04). The Password field exists only when adding a user.
+    **Mobile and email (2026-12-10):** each user has an optional **Mobile number** (10 digits) and **Email** (`users.mobile_number`,
+    `users.email`, migration `20261210100000_user_mobile_email`, rules in `lib/userContact.js`, checked in the form and in
+    `POST /api/users` / `PUT /api/users/[id]`). An email can belong to one user only. Both show as columns in the Users table.
   - _System Masters_: lists of values: Branch, Dealer, Liaisoning, Product Code,
     Bank, Responsible Person, Installer (`lib/masterTypes.js`, stored in
     `data/masters.json`). Branch, Dealer, Liaisoning and Product Code feed the

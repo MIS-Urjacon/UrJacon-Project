@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readUsers, createUser, hashPassword, publicUser } from "@/lib/users";
 import { requireAdmin } from "@/lib/session";
+import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
 import { ROLE_KEYS, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 
 const ROLES = ROLE_KEYS;
@@ -37,6 +38,10 @@ export async function POST(request) {
   if (!name || name.length > 80) {
     return NextResponse.json({ error: "Enter the user's name" }, { status: 400 });
   }
+  const mobileNumber = cleanMobile(b.mobileNumber);
+  const email = cleanEmail(b.email);
+  const contactError = mobileProblem(mobileNumber) || emailProblem(email);
+  if (contactError) return NextResponse.json({ error: contactError }, { status: 400 });
   if (!ROLES.includes(b.role)) return NextResponse.json({ error: "Select a role" }, { status: 400 });
   if (password.length < 6) {
     return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
@@ -47,9 +52,14 @@ export async function POST(request) {
   if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
     return NextResponse.json({ error: "This username already exists" }, { status: 409 });
   }
+  if (email && users.some((u) => (u.email ?? "").toLowerCase() === email)) {
+    return NextResponse.json({ error: "This email is already used by another user" }, { status: 409 });
+  }
   const user = {
     username,
     name,
+    mobileNumber,
+    email,
     role: b.role,
     active: true,
     ...(pages ? { pages } : {}),

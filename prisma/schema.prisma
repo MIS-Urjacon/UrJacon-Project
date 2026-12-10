@@ -37,6 +37,8 @@ model User {
   id           String   @id // U-0001
   username     String   @unique
   name         String   @default("")
+  mobileNumber String   @default("") @map("mobile_number") // 10 digits, optional
+  email        String   @default("") // optional
   role         Role     @default(user)
   active       Boolean  @default(true)
   pages        Json? // custom page access (list of page slugs); NULL = follow the role

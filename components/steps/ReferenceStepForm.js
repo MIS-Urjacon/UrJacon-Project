@@ -10,7 +10,7 @@ import { materialDefault, materialItems } from "@/lib/materials";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "./shared";
 import { HOLD_REASONS, PROCESS_CONFIG, RECEIPT_STATUS } from "@/lib/processConfig";
-import { surveyReportDone } from "@/lib/workflow";
+import { billDcrVisit, pendingBillDcr, surveyReportDone } from "@/lib/workflow";
 
 // Steps whose "no" answer sends the case to Document Receive as an issue.
 const SEND_BACK = {
@@ -21,18 +21,23 @@ const SEND_BACK = {
 export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, onCancel }) {
   const config = PROCESS_CONFIG[stepKey];
   const previous = row.steps?.[stepKey];
+  const installation = stepKey === "installationComplete";
+  const billDcr = stepKey === "billDcr" && !readOnly;
+  const dcrDraft = billDcr ? pendingBillDcr(row) : null;
   const [form, setForm] = useState(() => ({
     workStatus: config.noStatus ? "Done" : previous?.workStatus ?? "",
     receiptStatus: previous?.receiptStatus ?? "",
     holdCode: previous?.holdCode ?? "",
     retryDate: previous?.retryDate ?? "",
     remark: previous?.remark ?? "",
+    ...(installation ? { latitude: previous?.latitude ?? null, longitude: previous?.longitude ?? null } : {}),
     ...Object.fromEntries(config.fields.map((item) => [item.key, initialFieldValue(row, previous, item)])),
     // A JE rejection is shown above; the approval and remark start empty so the new result is recorded fresh.
     ...(SEND_BACK[stepKey] && previous?.[SEND_BACK[stepKey].key] === SEND_BACK[stepKey].value ? { [SEND_BACK[stepKey].key]: "", remark: "" } : {}),
   }));
   const [saving, setSaving] = useState(false);
-  const [quotationUploading, setQuotationUploading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
   // Dropdowns that read Settings > System Masters (e.g. Installer); a saved value that left the list stays selectable.
   const [masters, setMasters] = useState({});
@@ -46,7 +51,9 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
     const current = form[item.key];
     return current && !list.includes(current) ? [...list, current] : list;
   };
-  const visible = (item) => !item.hidden && (!item.showWhen || form[item.showWhen.key] === item.showWhen.value);
+  const visible = (item) => !item.hidden
+    && (!item.showWhen || form[item.showWhen.key] === item.showWhen.value)
+    && (!billDcr || item.key !== (dcrDraft ? "dcrFiles" : "workCompletionFiles"));
   const receipt = Boolean(config.receiptStatus); // Accounts Cash Receipt: Receipt Status replaces Status + Hold Reason Code
   const hold = receipt ? form.receiptStatus === RECEIPT_STATUS.BELOW : form.workStatus === "Not Done";
   // Rejected / reverted: the remark is mandatory and the case goes to Document Receive as an issue.
@@ -55,14 +62,51 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
   const remarkRequired = hold || jeRejected || (receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
+  function captureLocation() {
+    setError("");
+    if (!navigator.geolocation || !window.isSecureContext) {
+      setError("Live location requires a supported browser and a secure connection.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setForm((current) => ({
+          ...current,
+          latitude: Number(coords.latitude.toFixed(7)),
+          longitude: Number(coords.longitude.toFixed(7)),
+        }));
+        setLocating(false);
+      },
+      (failure) => {
+        setLocating(false);
+        setError(failure.code === 1 ? "Allow location access in your browser and try again." : "Could not capture the location. Please try again.");
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  }
+
   async function submit(event) {
     event.preventDefault();
-    if (quotationUploading) return;
+    if (uploading || locating) return;
     setError("");
+    if (installation && (form.latitude == null || form.longitude == null)) return setError("Capture the installation location.");
+    if (billDcr && !form[dcrDraft ? "workCompletionFiles" : "dcrFiles"].length) {
+      return setError(dcrDraft ? "Upload a Work Completion image." : "Upload DCR.");
+    }
     setSaving(true);
-    const message = await onSubmit(receipt ? { ...form, workStatus: hold ? "Not Done" : "Done", holdCode: hold ? "H11" : "" } : form);
-    setSaving(false);
-    if (message) setError(message);
+    try {
+      const message = billDcr
+        ? await onSubmit(form, {
+          action: dcrDraft ? "complete-bill-dcr" : "save-dcr",
+          visit: billDcrVisit(row),
+          fileRevision: dcrDraft?.revision,
+        })
+        : await onSubmit(receipt ? { ...form, workStatus: hold ? "Not Done" : "Done", holdCode: hold ? "H11" : "" } : form);
+      if (message) setError(message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -85,6 +129,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
       <div className="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-700">
         <b>Owner:</b> {config.owner} · {config.subtitle}
       </div>
+      {dcrDraft && <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">DCR saved. Upload Work Completion to complete this step.</p>}
       {receipt && (
         <fieldset disabled={readOnly}>
           <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Receipt result</legend>
@@ -114,16 +159,18 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
                   Make Quotation in Google Sheets
                 </a>
               )}
-              <Label required={item.required}>{item.label}</Label>
-              <FileUpload
+              <Label required={item.required || (billDcr && item.key === "workCompletionFiles")}>{item.label}</Label>
+              {item.readOnlySource && !form[item.key]?.length ? (
+                <p className="text-sm text-slate-500">No saved invoice is available for this case.</p>
+              ) : <FileUpload
                 files={form[item.key]}
                 onChange={(files) => set(item.key, files)}
                 max={item.max ?? 5}
-                readOnly={readOnly || hold || (Boolean(item.sheetUrl) && saving)}
+                readOnly={readOnly || hold || Boolean(item.readOnlySource) || ((billDcr || Boolean(item.sheetUrl)) && saving)}
                 imageOnly={item.imageOnly}
                 folder={item.sheetUrl ? "Quotations" : undefined}
-                onUploadingChange={item.sheetUrl ? setQuotationUploading : undefined}
-              />
+                onUploadingChange={item.sheetUrl || (billDcr && !item.readOnlySource) ? setUploading : undefined}
+              />}
               {item.autoFrom && form[item.key]?.length > 0 && <AutoHint>{item.autoFrom}</AutoHint>}
             </div>
           ) : item.type === "materials" ? (
@@ -135,19 +182,36 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
           ) : (
             <Field key={item.key} label={item.label} required={item.required || Boolean(item.showWhen)} type={item.type} value={form[item.key]} onChange={(value) => set(item.key, value)} hint={form[item.key] !== "" ? item.autoFrom : ""} />
           ))}
+          {installation && (
+            <div className="sm:col-span-2">
+              <Label required>Installation Location</Label>
+              {!readOnly && (
+                <button type="button" onClick={captureLocation} disabled={locating || saving} className="rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-50 disabled:opacity-50">
+                  {locating ? "Capturing..." : form.latitude != null ? "Capture Again" : "Capture Live Location"}
+                </button>
+              )}
+              {form.latitude != null && form.longitude != null && (
+                <p className="mt-2 text-sm text-slate-600">Latitude {form.latitude} · Longitude {form.longitude}</p>
+              )}
+            </div>
+          )}
         </div>
       </fieldset>
-      <label className="block">
+      {(!billDcr || dcrDraft) && <label className="block">
         <Label required={remarkRequired}>Remark</Label>
         <textarea className="field !h-auto py-2.5" rows={3} disabled={readOnly} value={form.remark} onChange={(event) => set("remark", event.target.value)} placeholder={hold ? "Explain the hold and next action" : jeRejected ? sendBack?.placeholder : receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT ? "Who approved dispatch without cash or down payment, and when the payment is expected" : "Optional remark"} />
-      </label>
-      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || quotationUploading} error={error} submitLabel={hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
+      </label>}
+      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || uploading || locating} error={error} submitLabel={billDcr && !dcrDraft ? "Submit DCR" : hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
     </form>
   );
 }
 
 function initialFieldValue(row, previous, item) {
   const saved = previous?.[item.key];
+  if (item.readOnlySource) {
+    const files = row.steps?.[item.readOnlySource]?.[item.key];
+    return (files?.length ? files : saved ?? []).slice(0, item.max ?? 5);
+  }
   if (hasValue(saved)) return saved;
   if (item.defaultSources?.length && item.type === "files") {
     const files = item.defaultSources.flatMap(({ step, key }) => row.steps?.[step]?.[key] ?? []);

@@ -2,9 +2,8 @@
 import { useState } from "react";
 import DropSelect from "@/components/Select";
 import { CaseSummary } from "@/components/ui";
-import FileUpload from "@/components/FileUpload";
 import { FormActions, Label } from "./shared";
-import { SURVEY_CHOICES, SURVEY_MATERIALS, SURVEY_NUMBERS, SURVEY_PHOTOS } from "@/lib/surveyFields";
+import { SURVEY_CHOICES, SURVEY_MATERIALS, SURVEY_NUMBERS } from "@/lib/surveyFields";
 import { MapPin } from "lucide-react";
 import { defaultInverter, defaultPanelCount, DEFAULT_PANEL_WP } from "@/lib/quotationFormat";
 
@@ -16,10 +15,6 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
     ...Object.fromEntries(SURVEY_NUMBERS.map((q) => [q.key, prev?.[q.key] ?? ""])),
     materialsAvailable: prev?.materialsAvailable ?? [],
     obstacles: prev?.obstacles ?? "",
-    installationDate: prev?.installationDate ?? "",
-    photosTaken: prev?.photosTaken ?? [],
-    photoPdf: prev?.photoPdf ?? [],
-    photoItemFiles: prev?.photoItemFiles ?? {},
     surveyorRemarks: prev?.surveyorRemarks ?? "",
   });
   const [saving, setSaving] = useState(false);
@@ -31,8 +26,6 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
     setErr("");
     const unanswered = SURVEY_CHOICES.find((q) => q.required && !f[q.key]);
     if (unanswered) return setErr(`Select ${unanswered.label}`);
-    const itemPhotos = SURVEY_PHOTOS.some((item) => (f.photoItemFiles[item] ?? []).length > 0);
-    if (f.photoPdf.length === 0 && !itemPhotos) return setErr("Upload the survey photos (PDF or images)");
     setSaving(true);
     const msg = await onSubmit(f);
     setSaving(false);
@@ -103,38 +96,15 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
                 </div>
               </div>
             )}
-            {section === "Site logistics & access" && (<>
+            {section === "Site logistics & access" && (
               <label className="block"><Label>Potential Installation Obstacles</Label><input className="field" value={f.obstacles} onChange={(e) => set("obstacles", e.target.value)} /></label>
-              <label className="block"><Label>Tentative Installation Date</Label><input type="date" className="field" value={f.installationDate} onChange={(e) => set("installationDate", e.target.value)} /></label>
-            </>)}
+            )}
           </div>
         </fieldset>
       ))}
 
       <fieldset disabled={readOnly}>
-        <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Photo checklist &amp; remarks</legend>
-        <p className="mb-3 text-sm text-slate-500">Take clear photos of each item during the survey and make one PDF of them (or upload the photos as images). Tick each photo that was taken, then upload the file(s) and share them with Manoj Bhoi or Sameer.</p>
-        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-          {SURVEY_PHOTOS.map((item) => (
-            <div key={item}>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[var(--color-brand)]" checked={f.photosTaken.includes(item)} onChange={(e) => set("photosTaken", e.target.checked ? [...f.photosTaken, item] : f.photosTaken.filter((x) => x !== item))} />
-                {item}
-              </label>
-              <div className="mt-1.5 pl-6">
-                <FileUpload files={f.photoItemFiles[item] ?? []} onChange={(files) => setF((cur) => ({ ...cur, photosTaken: files.length > 0 && !cur.photosTaken.includes(item) ? [...cur.photosTaken, item] : cur.photosTaken, photoItemFiles: { ...cur.photoItemFiles, [item]: files } }))} max={2} readOnly={readOnly} compact folder="Site-Survey" />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label required={!SURVEY_PHOTOS.some((item) => (f.photoItemFiles[item] ?? []).length > 0)}>Survey Photos (PDF / images)</Label>
-            <FileUpload files={f.photoPdf} onChange={(files) => set("photoPdf", files)} max={5} readOnly={readOnly} compact folder="Site-Survey" />
-            <p className="mt-1 text-xs text-slate-400">One PDF or up to 5 images (JPG, PNG, WEBP), each up to 5 MB. Not needed when every photo is uploaded against its item above.</p>
-          </div>
-          <label className="block sm:col-span-2"><Label required>Surveyor Remarks</Label><textarea rows={3} className="field !h-auto py-2.5" required value={f.surveyorRemarks} onChange={(e) => set("surveyorRemarks", e.target.value)} /></label>
-        </div>
+        <label className="block"><Label required>Surveyor Remarks</Label><textarea rows={3} className="field !h-auto py-2.5" required value={f.surveyorRemarks} onChange={(e) => set("surveyorRemarks", e.target.value)} /></label>
       </fieldset>
 
       <FormActions

@@ -9,8 +9,9 @@ import { useMe } from "@/lib/useMe";
 import { ROLE_LABEL, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 import { STEPS } from "@/lib/steps";
 import { passwordProblem } from "@/lib/passwordPolicy";
+import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
 
-const EMPTY = { name: "", username: "", role: "user", password: "", active: true, pages: defaultPages("user") };
+const EMPTY = { name: "", username: "", mobileNumber: "", email: "", role: "user", password: "", active: true, pages: defaultPages("user") };
 // Grantable pages grouped for the checkbox list, in sidebar order.
 const PAGE_GROUPS = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug)).reduce((acc, s) => {
   (acc[s.group] ??= []).push(s);
@@ -53,7 +54,7 @@ export default function UsersTab() {
     setModal({ mode: "add" });
   }
   function openEdit(u) {
-    setForm({ name: u.name, username: u.username, role: u.role, password: "", active: u.active, pages: u.pages ?? defaultPages(u.role) });
+    setForm({ name: u.name, username: u.username, mobileNumber: u.mobileNumber ?? "", email: u.email ?? "", role: u.role, password: "", active: u.active, pages: u.pages ?? defaultPages(u.role) });
     setErr("");
     setPw({ next: "", again: "", busy: false, error: "" });
     setModal({ mode: "edit", user: u });
@@ -62,6 +63,8 @@ export default function UsersTab() {
   async function save(e) {
     e.preventDefault();
     setErr("");
+    const problem = mobileProblem(cleanMobile(form.mobileNumber)) || emailProblem(cleanEmail(form.email));
+    if (problem) return setErr(problem);
     setSaving(true);
     const editing = modal.mode === "edit";
     const res = await fetch(editing ? `/api/users/${modal.user.id}` : "/api/users", {
@@ -119,12 +122,14 @@ export default function UsersTab() {
       </div>
 
       <div className="overflow-x-auto border-t border-slate-100">
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-left text-[13px]">
+        <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-left text-[13px]">
           <thead>
             <tr className="bg-slate-50 text-slate-500">
               <th className={`${th} text-center`}>Action</th>
               <th className={th}>Name</th>
               <th className={th}>Username</th>
+              <th className={th}>Mobile</th>
+              <th className={th}>Email</th>
               <th className={th}>Role</th>
               <th className={th}>Page access</th>
               <th className={th}>Status</th>
@@ -134,7 +139,7 @@ export default function UsersTab() {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={7} className="border-t border-slate-100 px-4 py-4">
+                <td colSpan={9} className="border-t border-slate-100 px-4 py-4">
                   <div className="skeleton h-5 w-full" />
                 </td>
               </tr>
@@ -159,6 +164,8 @@ export default function UsersTab() {
                   </div>
                 </td>
                 <td className={`${td} font-mono text-[13px] font-medium text-slate-700`}>{u.username}</td>
+                <td className={`${td} tabular-nums text-slate-700`}>{u.mobileNumber || <span className="text-slate-300">—</span>}</td>
+                <td className={`${td} text-slate-700`}>{u.email || <span className="text-slate-300">—</span>}</td>
                 <td className={td}>
                   <Pill color={u.role === "admin" ? "blue" : "gray"}>{ROLE_LABEL[u.role] ?? u.role}</Pill>
                 </td>
@@ -203,6 +210,18 @@ export default function UsersTab() {
                 <input className="field" required disabled={editing} value={form.username} placeholder="Username"
                   autoComplete="off"
                   onChange={(e) => setForm({ ...form, username: e.target.value })} />
+              </label>
+              <label className="block">
+                <Label>Mobile number</Label>
+                <input className="field" type="tel" inputMode="numeric" maxLength={10} value={form.mobileNumber}
+                  placeholder="10-digit mobile number" autoComplete="off"
+                  onChange={(e) => setForm({ ...form, mobileNumber: e.target.value.replace(/\D/g, "").slice(0, 10) })} />
+              </label>
+              <label className="block">
+                <Label>Email</Label>
+                <input className="field" type="email" maxLength={120} value={form.email}
+                  placeholder="name@example.com" autoComplete="off"
+                  onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </label>
               <label className="block">
                 <Label required>Role</Label>

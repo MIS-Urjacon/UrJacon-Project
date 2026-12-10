@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readUsers, saveUser, removeUser, hashPassword, publicUser } from "@/lib/users";
 import { requireAdmin } from "@/lib/session";
 import { revokeUserTokens } from "@/lib/refreshTokens";
+import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
 import { ROLE_KEYS, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
 
 const ROLES = ROLE_KEYS;
@@ -33,6 +34,13 @@ export async function PUT(request, { params }) {
   const active = b.active ?? user.active;
   if (!name || name.length > 80) return bad("Enter the user's name");
   if (!ROLES.includes(role)) return bad("Select a role");
+  const mobileNumber = "mobileNumber" in b ? cleanMobile(b.mobileNumber) : user.mobileNumber ?? "";
+  const email = "email" in b ? cleanEmail(b.email) : user.email ?? "";
+  const contactError = mobileProblem(mobileNumber) || emailProblem(email);
+  if (contactError) return bad(contactError);
+  if (email && users.some((u) => u.id !== id && (u.email ?? "").toLowerCase() === email)) {
+    return bad("This email is already used by another user", 409);
+  }
   if (id === auth.user.id && (role !== "admin" || !active)) {
     return bad("You cannot remove your own admin access or deactivate yourself");
   }
@@ -40,7 +48,7 @@ export async function PUT(request, { params }) {
     if (String(b.password).length < 6) return bad("Password must be at least 6 characters");
     user.passwordHash = hashPassword(String(b.password));
   }
-  Object.assign(user, { name, role, active: Boolean(active) });
+  Object.assign(user, { name, mobileNumber, email, role, active: Boolean(active) });
   if ("pages" in b) {
     const pages = cleanPages(b.pages, role);
     if (pages === false) return bad("Invalid page list");

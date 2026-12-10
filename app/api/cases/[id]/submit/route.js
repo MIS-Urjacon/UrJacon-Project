@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCase, readCases, saveCase } from "@/lib/store";
-import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, normName, nextStage, newSchedule, surveyOpen } from "@/lib/workflow";
+import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen } from "@/lib/workflow";
 import { revertReached } from "@/lib/revert";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
@@ -50,6 +50,28 @@ export async function POST(request, { params }) {
   const file = fileField ? correctionFileFor(row, step) : null;
   const now = new Date().toISOString();
   const fail = (error, status = 409) => NextResponse.json({ error }, { status });
+  const isBillDcr = step === "billDcr";
+  const billDcrDraft = isBillDcr ? pendingBillDcr(row) : null;
+  if (isBillDcr) {
+    if (visit !== billDcrVisit(row) || (fileRevision ?? null) !== (billDcrDraft?.revision ?? null)) {
+      return fail("The DCR status changed. Reload the case and try again.");
+    }
+    if (action === "save-dcr") {
+      if (billDcrDraft) return fail("DCR is already saved. Reopen the case to upload Work Completion.");
+      const prepared = evaluate(step, { dcrFiles: data?.dcrFiles }, row);
+      if (prepared.error) return fail(prepared.error, 400);
+      row.billDcrDraft = { visit, revision: crypto.randomUUID(), dcrFiles: prepared.data.dcrFiles };
+      try {
+        await saveCase(row, { checkRevision: true });
+      } catch (error) {
+        if (error.code === "CASE_CHANGED") return fail(error.message);
+        throw error;
+      }
+      return NextResponse.json(row);
+    }
+    if (action !== "complete-bill-dcr") return fail("Select a valid Bill & DCR action.", 400);
+    if (!billDcrDraft) return fail("Submit DCR before uploading Work Completion.");
+  }
 
   if (fileField) {
     // Name Correction / Owner Change in two steps. 1) "file-ready": the status changes, the case stays on this page.
@@ -83,8 +105,12 @@ export async function POST(request, { params }) {
 
   const result = evaluate(step, fileField
     ? { ...file.data, [fileField]: data?.[fileField] ?? file.data[fileField] }
-    : surveyInput, row);
+    : isBillDcr ? { ...data, dcrFiles: billDcrDraft.dcrFiles } : surveyInput, row);
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (isBillDcr) {
+    if (!result.data.workCompletionFiles?.length) return fail("Upload a Work Completion image.", 400);
+    delete row.billDcrDraft;
+  }
   if (fileField) {
     if (result.hold || !result.data[fileField]?.length) return fail("Upload at least one document before completing this step.", 400);
     Object.assign(result.data, { fileReadyAt: file.readyAt, fileReadyBy: file.readyByName });
@@ -254,7 +280,7 @@ export async function POST(request, { params }) {
     }
   }
   try {
-    await saveCase(row, { checkRevision: Boolean(fileField) });
+    await saveCase(row, { checkRevision: Boolean(fileField) || isBillDcr });
   } catch (error) {
     if (error.code === "CASE_CHANGED") return fail(error.message);
     if (error.code === "23505" && error.constraint_name === "cases_bp_sc_number_key") {

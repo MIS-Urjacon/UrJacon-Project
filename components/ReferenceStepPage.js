@@ -8,6 +8,7 @@ import { DateCell, Pill } from "@/components/ui";
 import { BASE, CARRY, OUT } from "@/components/stepColumns";
 import { HOLD_REASONS, PROCESS_CONFIG } from "@/lib/processConfig";
 import { CORRECTION_FILE_FIELDS, correctionAssigned, correctionFileFor } from "@/lib/correctionFile";
+import { pendingBillDcr } from "@/lib/workflow";
 
 export default function ReferenceStepPage({ stepKey }) {
   const config = PROCESS_CONFIG[stepKey];
@@ -68,5 +69,8 @@ export default function ReferenceStepPage({ stepKey }) {
   const subtitle = hasFileHandoff
     ? "Prepare the file and mark it ready, assign any employee, and they complete it: then the case moves to Make Agreement."
     : `${config.owner} · ${config.subtitle}`;
-  return <StepPage stepKey={stepKey} title={config.title} subtitle={subtitle} columns={columns} historyColumns={historyColumns} Form={Form} pendingStatus={hasFileHandoff ? pendingStatus : undefined} modalTitle={config.title} modalWidth="max-w-3xl" />;
+  const pending = stepKey === "billDcr"
+    ? (row) => pendingBillDcr(row) ? <Pill color="blue">Work Completion Pending</Pill> : <Pill color="amber">DCR Pending</Pill>
+    : hasFileHandoff ? pendingStatus : undefined;
+  return <StepPage stepKey={stepKey} title={config.title} subtitle={subtitle} columns={columns} historyColumns={historyColumns} Form={Form} pendingStatus={pending} modalTitle={config.title} modalWidth="max-w-3xl" />;
 }
