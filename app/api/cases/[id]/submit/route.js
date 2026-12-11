@@ -14,6 +14,7 @@ import { useDb } from "@/lib/pg";
 import { sqlCaseNumberExists } from "@/lib/sql";
 import { readTatConfig } from "@/lib/tatConfig";
 import { linkCaseIssue, resolveLinkedCaseIssue, resolveRevert } from "@/lib/issueTracker";
+import { notifyAfterSubmit } from "@/lib/whatsapp/events";
 import { CORRECTION_FILE_FIELDS, correctionAssigned, correctionFileFor, correctionVisit } from "@/lib/correctionFile";
 
 // Submit one pipeline step for a case. On success the case moves to the next
@@ -289,6 +290,8 @@ export async function POST(request, { params }) {
     throw error;
   }
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
+  // WhatsApp to the customer (never blocks or fails the step; logged in whatsapp_messages).
+  await notifyAfterSubmit({ step, hold: result.hold, data: result.data, row });
   if (useDb && resolvedIssue) {
     await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);
   }

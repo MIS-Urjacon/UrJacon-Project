@@ -5,6 +5,10 @@ const nextConfig = {
   // dev assets (JS chunks, HMR) for any host not listed here, so the page loads but React never starts (login seems stuck).
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   cacheComponents: true,
+  // The quotation PDF is made with headless Chrome (lib/quotationPdf.js): these packages must stay outside the bundle.
+  serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium"],
+  // ...and the pictures of the proposal (public/proposal) are read from disk by that route, so they must ship with it.
+  outputFileTracingIncludes: { "/api/leads/[id]/send-quotation": ["./public/proposal/**/*"] },
   // Dev only. Turbopack's saved dev cache (.next/dev/cache) is restored on every `npm run dev`; after a restart with a
   // tab still open (and files changed meanwhile) the dev server kept rebuilding and the browser reloaded the page many
   // times. Starting without that cache is a little slower but stable. Production (build / start) is not affected.

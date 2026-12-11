@@ -102,3 +102,7 @@ select.field option {
   animation: shimmer 1.4s infinite linear;
   border-radius: 6px;
 }
+
+/* Scrolls but shows no scrollbar (sidebar). */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

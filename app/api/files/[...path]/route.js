@@ -1,9 +1,11 @@
 import { loadUpload } from "@/lib/db";
 
-// "<uuid>.ext" (older uploads) or "<Folder>/<uuid>.ext".
-const NAME_RE = /^([A-Za-z-]+\/)?[a-f0-9-]{36}\.(jpg|png|webp|gif|pdf)$/;
+// "<uuid>.ext" (older uploads) or "<Folder>/<uuid>.ext"; also the images migrated from the Bitrix folder:
+// "Documents/<bp>-<document>[-<n>]-<hash8>.ext" (lib: scripts of the bucket migration).
+const NAME_RE = /^([A-Za-z-]+\/)?([a-f0-9-]{36}|[0-9]{3,13}-[a-z0-9-]+-[a-f0-9]{8})\.(jpg|jpeg|png|webp|gif|pdf)$/;
 const MIME = {
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
   gif: "image/gif",

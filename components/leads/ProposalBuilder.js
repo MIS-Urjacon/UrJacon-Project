@@ -62,6 +62,7 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
   const [mapNote, setMapNote] = useState("");
   const [mapChoices, setMapChoices] = useState([]);
   const [busy, setBusy] = useState("");
+  const [ll, setLl] = useState({ lat: "", lng: "" }); // latitude / longitude boxes while they are being typed
 
   // Today's date is set after mount (no new Date() while prerendering).
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -125,12 +126,38 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
       const dataUrl = await buildMap(found.lat, found.lng, 15);
       const blob = await (await fetch(dataUrl)).blob();
       const url = await uploadImage(new File([blob], "location-map.jpg", { type: "image/jpeg" }));
+      setLl({ lat: "", lng: "" });
       setProposal((cur) => ({ media: { ...cur.media, map: url }, state: { ...cur.state, locLink: `${found.lat.toFixed(6)}, ${found.lng.toFixed(6)}` } }));
       setMapNote(`Map added${found.name ? `: ${found.name}` : ""}. If the pin is wrong, paste exact coordinates from Google Maps and search again.`);
     } catch {
       setMapNote("The map could not load. Check the internet, or upload a screenshot of the location instead.");
     }
     setBusy("");
+  }
+
+  // Current location of this device (browser permission), then the map is built and the coordinates are saved.
+  function useCurrentLocation() {
+    if (!navigator.geolocation) return setMapNote("This browser cannot give the current location. Paste the latitude and longitude instead.");
+    setBusy("geo");
+    setMapNote("Getting the current location...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setBusy(""); findMap({ lat: pos.coords.latitude, lng: pos.coords.longitude, name: "current location" }); },
+      () => { setBusy(""); setMapNote("Location permission was not given. Allow it in the browser, or paste the latitude and longitude."); },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
+  // Latitude / Longitude boxes: typing a number sets that part; pasting "lat, long" or a Maps link into either box fills both.
+  function setCoord(which, text) {
+    const both = siteLoc(text);
+    if (both && both.lat != null && (/[,;\s]/.test(text.trim()) || /https?:/i.test(text))) {
+      setLl({ lat: "", lng: "" });
+      upd("locLink", `${both.lat.toFixed(6)}, ${both.lng.toFixed(6)}`);
+      return findMap({ lat: both.lat, lng: both.lng, name: "" }); // the Project Location map follows the pasted coordinates
+    }
+    const next = { ...(ll.lat === "" && ll.lng === "" && loc?.lat != null ? { lat: String(loc.lat), lng: String(loc.lng) } : ll), [which]: text };
+    setLl(next);
+    const a = Number(next.lat), b = Number(next.lng);
+    if (next.lat !== "" && next.lng !== "" && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180) upd("locLink", `${a}, ${b}`);
   }
 
   async function uploadImage(file) {
@@ -257,6 +284,14 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
             <button type="button" disabled={busy === "map"} onClick={() => findMap()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand px-3 text-sm font-semibold text-brand-dark hover:bg-brand-50 disabled:opacity-60"><MapPin size={15} />{busy === "map" ? "Searching..." : "Find & add map"}</button>
           </div>
         </Field>
+        <Grid>
+          <Field label="Latitude"><input className="field" inputMode="decimal" placeholder="21.33456" value={ll.lat !== "" || ll.lng !== "" ? ll.lat : loc?.lat != null ? String(loc.lat) : ""} onChange={(event) => setCoord("lat", event.target.value)} /></Field>
+          <Field label="Longitude"><input className="field" inputMode="decimal" placeholder="82.98765" value={ll.lat !== "" || ll.lng !== "" ? ll.lng : loc?.lng != null ? String(loc.lng) : ""} onChange={(event) => setCoord("lng", event.target.value)} /></Field>
+        </Grid>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy === "geo" || busy === "map"} onClick={useCurrentLocation} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:border-brand hover:text-brand-dark disabled:opacity-60"><MapPin size={15} />{busy === "geo" ? "Locating..." : "Use current location"}</button>
+        </div>
+        <Hint>Paste lat, long or a Google Maps link into either box and both fill. Find & add map saves these coordinates with the quotation.</Hint>
         {mapNote && <Hint>{mapNote}</Hint>}
         {mapChoices.length > 0 && <div className="grid gap-1.5">{mapChoices.map((choice) => <button key={`${choice.lat}-${choice.lng}`} type="button" onClick={() => findMap(choice)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs hover:border-brand">{choice.name}</button>)}</div>}
         <Hint>{loc ? (loc.lat != null ? `Location found: ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}. The Project Location page shows a QR and link.` : "Link added. The Project Location page shows a QR and link.") : "Type the place name (or a Google Maps link / coordinates) and press Find. If empty, the address above is searched."}</Hint>
@@ -429,7 +464,12 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
             )}
           </div>
         ))}
+        {loc?.lat != null && (
+          <button type="button" disabled={busy === "map"} onClick={() => findMap({ lat: loc.lat, lng: loc.lng, name: "" })} className="inline-flex h-9 items-center gap-1.5 self-start rounded-lg border border-brand px-3 text-sm font-semibold text-brand-dark hover:bg-brand-50 disabled:opacity-60"><MapPin size={15} />{busy === "map" ? "Building..." : `Make map from ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`}</button>
+        )}
+        {mapNote && <Hint>{mapNote}</Hint>}
         <Field label="3D design link (clickable in the PDF)"><input {...input("designLink")} placeholder="https://" /></Field>
+        {s.designLink && !/^https?:\/\/\S+$/i.test(String(s.designLink).trim()) && <p className="text-xs text-rose-600">The link must start with http:// or https://</p>}
       </Section>
 
       <Section n="9" title="Texts, terms & bank details">

@@ -17,6 +17,7 @@ import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/Mob
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import PortalCheck from "@/components/steps/PortalCheck";
+import RowDocuments from "@/components/steps/RowDocuments";
 import { POPUP_WIDTH } from "@/lib/popup";
 import { paymentCounterCell, showsPaymentCounter } from "@/lib/paymentCounter";
 
@@ -154,7 +155,8 @@ export default function StepPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ step: stepKey, data, ...options }),
     });
-    const j = await res.json();
+    // A server crash answers with an empty body: show a readable message instead of a JSON error.
+    const j = await res.json().catch(() => ({ error: `The server could not save this (error ${res.status}). Please try again.` }));
     if (!res.ok) return j.error;
     setModal(null);
     notify(
@@ -220,7 +222,7 @@ export default function StepPage({
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
   if (shown.some(revertOnPage)) pageCols.push(revertColumn);
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 1 + 3 + afterAssigned.length + pageCols.length + histCols.length + 4 + (showsPaymentCounter(stepKey) ? 1 : 0) + (tab === "history" ? 3 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 1 + 4 + afterAssigned.length + pageCols.length + histCols.length + 4 + (showsPaymentCounter(stepKey) ? 1 : 0) + (tab === "history" ? 3 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
   // The eye (Details) column sits right after Action, so Customer is pinned after it.
   const detailsLeft = isWorkTab ? 104 : 0;
@@ -331,6 +333,7 @@ export default function StepPage({
                     {c.label}
                   </th>
                 ))}
+                <th className={T.TH}>Documents</th>
                 {tab === "history" && <th className={T.TH}>Portal</th>}
                 {showsPaymentCounter(stepKey) && <th className={T.TH}>Days Since Payment</th>}
                 <th className={T.TH}>Assignment</th>
@@ -399,6 +402,7 @@ export default function StepPage({
                           {c.cell(r) ?? EMPTY}
                         </td>
                       ))}
+                      <td className={T.TD}>{r.documents?.length ? <RowDocuments row={r} /> : EMPTY}</td>
                       {tab === "history" && <td className={T.TD}>{portalCell(r)}</td>}
                       {showsPaymentCounter(stepKey) && <td className={T.TD}>{counterCell(r)}</td>}
                       <td className={T.TD}>
@@ -441,6 +445,7 @@ export default function StepPage({
                     title={<CustomerCell row={r} />}
                     sub={<><span className={T.MONO}>{r.id}</span>{sch?.timestamp ? <> · <DateCell value={sch.timestamp} /></> : null}</>}
                     badge={statusPill(r)}
+                    documents={r.documents?.length ? <RowDocuments row={r} /> : null}
                     fields={[
                       ...pageCols.map(field),
                       ...histCols.map(field),

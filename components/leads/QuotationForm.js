@@ -5,7 +5,7 @@ import { MessageCircle, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
 import { Label } from "@/components/steps/shared";
 import QuotationSummary from "@/components/leads/QuotationSummary";
-import ProposalFrame from "@/components/leads/ProposalFrame";
+import ProposalFrame, { renderProposalHtml } from "@/components/leads/ProposalFrame";
 import ProposalBuilder from "@/components/leads/ProposalBuilder";
 import { initialProposal, leadFieldsFrom } from "@/lib/proposal/lead";
 import { compute } from "@/lib/proposal/engine";
@@ -124,7 +124,10 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
       return;
     }
 
-    const send = await fetch(`/api/leads/${updated.id}/send-quotation`, { method: "POST" });
+    // The server makes the PDF of exactly this document and keeps it in the bucket: History opens that file later, whatever happens to the lead's data.
+    let snapshotHtml = "";
+    try { snapshotHtml = await renderProposalHtml(proposal); } catch (error) { console.error("sent copy failed", error); setSaving(false); return setError("Could not prepare the PDF of the quotation. Please try again."); }
+    const send = await fetch(`/api/leads/${updated.id}/send-quotation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ snapshotHtml }) });
     const result = await send.json();
     setSaving(false);
     if (!send.ok) return setError(result.error ?? "Could not mark the quotation as sent");
@@ -200,6 +203,19 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
 // (like the interaction history of Lead Tracker).
 function SendHistory({ lead }) {
   const records = quotationRecords(lead);
+  // The PDF of each send (table quotation_sent): a link, and the kW / price shown are the ones that went out.
+  const [copies, setCopies] = useState([]);
+  const sentCount = records.reduce((n, record) => n + record.sends.length, 0);
+  useEffect(() => {
+    if (!lead?.id || !sentCount) return undefined;
+    const controller = new AbortController();
+    fetch(`/api/quotation-sent?lead=${encodeURIComponent(lead.id)}`, { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => setCopies(Array.isArray(list) ? list : []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [lead?.id, sentCount]);
+  const copyOf = (send) => copies.find((c) => new Date(c.sentAt).getTime() === new Date(send.sentAt).getTime());
   const total = records.reduce((n, record) => n + record.sends.length, 0);
   if (!total) return null;
   const when = (value) => new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -222,10 +238,11 @@ function SendHistory({ lead }) {
               {[...record.sends].reverse().map((send, index) => (
                 <li key={send.sentAt} className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-semibold text-slate-700">#{record.sends.length - index} · {send.revisionNo > 0 ? `Revision R${send.revisionNo}` : "Original"}</span>
-                  {send.kw > 0 && <span>{send.kw} kW</span>}
+                  {(copyOf(send)?.kw ?? send.kw) > 0 && <span>{copyOf(send)?.kw ?? send.kw} kW</span>}
                   <span>{when(send.sentAt)}</span>
                   {send.sentBy && <span>by {send.sentBy}</span>}
-                  {send.price > 0 && <span className="text-slate-400">· ₹{send.price.toLocaleString("en-IN")}</span>}
+                  {(copyOf(send)?.price ?? send.price) > 0 && <span className="text-slate-400">· ₹{(copyOf(send)?.price ?? send.price).toLocaleString("en-IN")}</span>}
+                  {copyOf(send) && <a href={copyOf(send).pdfUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-dark hover:underline">PDF</a>}
                 </li>
               ))}
             </ul>

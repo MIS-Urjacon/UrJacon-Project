@@ -9,10 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "@supabase/supabase-js": "^2.119.0",
     "lucide-react": "^1.73.0",
     "next": "16.4.6",
     "postgres": "^3.4.9",
+    "puppeteer-core": "^26.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

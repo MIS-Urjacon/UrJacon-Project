@@ -4,11 +4,15 @@ import { getSession, requireLeadWriter } from "@/lib/session";
 import { canSee, assigneeIds, NO_ASSIGNMENT } from "@/lib/assign";
 import { canSeeRecord } from "@/lib/defaultAssignees";
 import { withQuotationSnapshot } from "@/lib/quotation";
+import { recordSentQuotation } from "@/lib/quotationSent";
+
+// Making the PDF with headless Chrome takes a few seconds (more on a cold start).
+export const maxDuration = 60;
 
 // This is the single integration point for quotation delivery. Today it records
 // a manual send. When WhatsApp is connected, dispatch the message here first and
 // only mark the quotation sent after the provider confirms delivery acceptance.
-export async function POST(_request, { params }) {
+export async function POST(request, { params }) {
   const guard = await requireLeadWriter();
   if (guard.error) return guard.error;
   const { id } = await params;
@@ -43,6 +47,15 @@ export async function POST(_request, { params }) {
     updatedAt: now,
     updatedBy: by,
   };
+  // Make and keep the PDF first: if it cannot be kept, the quotation is not marked as sent.
+  const { snapshotHtml } = await request.json().catch(() => ({}));
+  try {
+    await recordSentQuotation(updated, snapshotHtml, { sentAt: now, sentBy: by });
+  } catch (error) {
+    if (error.code === "23505") return NextResponse.json({ error: "This quotation was just sent. Refresh the page." }, { status: 409 });
+    console.error("quotation sent copy failed:", error);
+    return NextResponse.json({ error: error.message?.startsWith("The ") ? error.message : "Could not keep the PDF of the quotation. Please try again." }, { status: 400 });
+  }
   await saveLead(updated);
   return NextResponse.json({
     lead: updated,

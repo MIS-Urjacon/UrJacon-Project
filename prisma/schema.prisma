@@ -224,6 +224,7 @@ model Lead {
 
   calls       CallTracker[]
   quotations  Quotation[]
+  quotationSent QuotationSent[]
   case        Case?
   assignments Assignment[]
   attachments Attachment[] // locationPhoto, ownershipDocument
@@ -254,6 +255,32 @@ model CallTracker {
 
   @@index([leadId])
   @@map("call_tracker")
+}
+
+// The quotation that went to the customer, kept as a PDF in the bucket (insert-only for the app login): one row per send.
+model QuotationSent {
+  id           Int      @id @default(autoincrement())
+  leadId       String   @map("lead_id")
+  sentAt       DateTime @map("sent_at") @db.Timestamptz(3)
+  sentBy       String   @default("") @map("sent_by")
+  reference    String   @default("")
+  number       String   @default("")
+  series       Int      @default(1)
+  revisionNo   Int      @default(0) @map("revision_no")
+  customerName String   @default("") @map("customer_name")
+  mobile       String   @default("")
+  kwWanted     Decimal  @default(0) @map("kw_wanted") @db.Decimal(8, 2)
+  price        Decimal  @default(0) @db.Decimal(14, 2)
+  paymentMode  String   @default("") @map("payment_mode")
+  pdfUrl       String   @map("pdf_url") // /api/files/Quotations/<uuid>.pdf (the bucket)
+  sha256       String
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, sentAt], map: "quotation_sent_lead_sent_key")
+  @@index([leadId], map: "quotation_sent_lead_idx")
+  @@map("quotation_sent")
 }
 
 // Quotation page: one row per version (revision 0, R1, R2 ...).
@@ -394,6 +421,7 @@ model Case {
   issues       Issue[]
   issueTracker IssueTracker[]
   paymentSends PaymentDetailsSent[]
+  whatsappMessages WhatsappMessage[]
   assignments  Assignment[]
   attachments  Attachment[] // ownershipDocument and every page file
 
@@ -463,6 +491,42 @@ model PaymentDetailsSent {
 
   @@index([caseId], map: "payment_details_sent_case_idx")
   @@map("payment_details_sent")
+}
+
+// WhatsApp template messages sent (or dry-run) by lib/whatsapp/send.js
+model WhatsappMessage {
+  id            Int       @id @default(autoincrement())
+  caseId        String    @map("case_id")
+  event         String
+  template      String
+  dedupeKey     String    @default("once") @map("dedupe_key")
+  recipientType String    @default("customer") @map("recipient_type")
+  toMobile      String    @default("") @map("to_mobile")
+  params        Json      @default("[]")
+  status        String
+  reason        String    @default("")
+  waMessageId   String    @default("") @map("wa_message_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
+  case          Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, event, dedupeKey, recipientType], map: "whatsapp_messages_dedupe_key")
+  @@index([caseId], map: "whatsapp_messages_case_idx")
+  @@map("whatsapp_messages")
+}
+
+// Raw log of Runo CRM webhook calls (Runo integration, step 1).
+model RunoWebhookEvent {
+  id         Int      @id @default(autoincrement())
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  verified   Boolean  @default(false)
+  eventId    String   @default("") @map("event_id")
+  headers    Json     @default("{}")
+  payload    Json     @default("{}")
+  rawBody    String   @default("") @map("raw_body")
+
+  @@index([receivedAt], map: "runo_webhook_events_received_idx")
+  @@map("runo_webhook_events")
 }
 
 // Issues & Problems page (PMSG Issues and Problems sheet): report -> assign responsible person -> resolution.
@@ -895,6 +959,7 @@ model Jansamarth {
   version     Int       @default(1) // optimistic lock: raised by a trigger on every update
   approvalDate DateTime? @map("approval_date") @db.Date
   bankFileFiles          Json @default("[]") @map("bank_file_files") // janSamarth upload: [{url, name, type?}]
+  quotationFiles         Json @default("[]") @map("quotation_files") // JanSamarth Quotation Image: [{url, name, type?}]
   case        Case      @relation("JansamarthCase", fields: [caseId], references: [id], onDelete: Cascade)
   hold        HoldCode? @relation("JansamarthHold", fields: [holdCode], references: [code])
 

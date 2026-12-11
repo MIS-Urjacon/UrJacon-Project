@@ -12,6 +12,30 @@ const FRAME_CSS = `html,body{height:auto!important;margin:0}body{background:#e9e
 .pages{gap:18px!important}`;
 const SRC_DOC = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap"><style>${DOC_CSS}${FRAME_CSS}</style></head><body><div class="pages" id="pages">${PAGES_HTML}</div></body></html>`;
 
+// The page shell for the PDF: the document's own styles only (no preview padding / gaps, which add blank pages when printed).
+const PDF_DOC = SRC_DOC.replace(`${DOC_CSS}${FRAME_CSS}`, DOC_CSS);
+
+// The finished 11-page document as one standalone HTML text (the server turns it into the PDF that is kept when a quotation is sent). It is drawn in a hidden
+// frame from the proposal data, so it never depends on what the preview on screen happens to show.
+export function renderProposalHtml(proposal) {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden";
+    const done = (fn, value) => { clearTimeout(timer); frame.remove(); fn(value); };
+    const timer = setTimeout(() => done(reject, new Error("The document took too long to prepare")), 20000);
+    frame.onload = () => {
+      try {
+        const doc = frame.contentDocument;
+        renderDocument(doc, { ...DEF, ...proposal.state }, proposal.media ?? {});
+        done(resolve, `<!doctype html>\n${doc.documentElement.outerHTML}`);
+      } catch (error) { done(reject, error); }
+    };
+    frame.srcdoc = PDF_DOC;
+    document.body.appendChild(frame);
+  });
+}
+
 // Shows the proposal for a builder state ({ state, media }). `ref` gives print().
 export default function ProposalFrame({ proposal, height = 640, className = "", ref }) {
   const frame = useRef(null);

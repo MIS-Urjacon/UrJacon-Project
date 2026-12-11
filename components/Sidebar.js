@@ -61,7 +61,7 @@ export default function Sidebar({ open = false, onClose }) {
         )}
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
+      <nav className="no-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
         {steps.map((s, i) => (
           <Fragment key={s.slug}>
             {s.group !== steps[i - 1]?.group && (

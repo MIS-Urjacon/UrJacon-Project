@@ -5,7 +5,7 @@ import { RECEIVE_DOCS, docData } from "@/lib/workflow";
 
 // The documents the customer handed over at Document Receive (Aadhaar, PAN, Passbook, Bijli Bill, Terrace geotag photo),
 // shown as icons (click an icon to open the file) with Download / Print, so the team can print them. Nothing is shown for a case without documents.
-const IMAGE = /\.(jpe?g|png|webp|gif)$/i;
+export const IMAGE = /\.(jpe?g|png|webp|gif)$/i;
 const extOf = (url) => (String(url).match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase();
 const safe = (text) => String(text ?? "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_");
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -59,7 +59,7 @@ function previousDocumentFiles(row) {
 }
 
 // Prints pictures (one per page) in a print window; PDFs open in their own tab, where the viewer prints them.
-function printFiles(files, title) {
+export function printFiles(files, title) {
   const images = files.filter((file) => IMAGE.test(file.url));
   files.filter((file) => !IMAGE.test(file.url)).forEach((file) => window.open(file.url, "_blank", "noopener"));
   if (!images.length) return;

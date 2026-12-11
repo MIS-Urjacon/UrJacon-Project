@@ -32,7 +32,7 @@ export function MobileCardSkeleton({ count = 4 }) {
   );
 }
 
-export function MobileCard({ title, sub, badge, fields, footer, checkbox, selected = false, highlight = false, issue = false, firstFields = FIRST_FIELDS }) {
+export function MobileCard({ title, sub, badge, documents, fields, footer, checkbox, selected = false, highlight = false, issue = false, firstFields = FIRST_FIELDS }) {
   const [open, setOpen] = useState(false);
   const shown = open ? fields : fields.slice(0, firstFields);
   const hidden = fields.length - shown.length;
@@ -46,6 +46,12 @@ export function MobileCard({ title, sub, badge, fields, footer, checkbox, select
         </div>
         {badge && <div className="shrink-0">{badge}</div>}
       </div>
+      {documents && (
+        <div className="mt-2.5 flex items-center gap-2.5">
+          <span className="text-[11px] text-slate-500">Documents</span>
+          {documents}
+        </div>
+      )}
       {fields.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
           {shown.map((f, i) => (

@@ -9,6 +9,7 @@ import { logAssignments } from "@/lib/assignments";
 import { STEPS } from "@/lib/steps";
 import { STEP_PAGE } from "@/lib/access";
 import { CORRECTION_FILE_FIELDS } from "@/lib/correctionFile";
+import { notifySurveyAssigned } from "@/lib/whatsapp/events";
 
 // Assign leads / cases to one or several employees: { type: "lead" | "case", ids: [], userIds: [] }.
 // An empty userIds list removes the assignment (everyone with the page access sees the work again).
@@ -94,6 +95,10 @@ export async function POST(request) {
   await logAssignments(saved.flatMap((record) => assignees.length
     ? assignees.map((u) => ({ ...entry(record), action: "assigned", assignedToId: u.id, assignedToName: u.name }))
     : [{ ...entry(record), action: "removed", assignedToId: "", assignedToName: "" }]));
+  // Survey List: a surveyor was chosen by hand -> WhatsApp to the customer and to the surveyor (never blocks the assignment).
+  if (page === "site-survey" && type === "case" && assignees.length) {
+    await Promise.all(saved.map((record) => notifySurveyAssigned(record, assignees))).catch(() => {});
+  }
   const noun = `${done} ${type === "case" ? "case" : "lead"}${done > 1 ? "s" : ""}`;
   return NextResponse.json({
     ok: true,

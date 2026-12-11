@@ -1,0 +1,24 @@
+import puppeteer from "puppeteer-core"; import fs from "fs"; import postgres from "postgres"; import { createHash, randomUUID } from "crypto";
+const rd=f=>Object.fromEntries(fs.readFileSync(f,"utf8").split(/\r?\n/).filter(l=>/^[A-Z_]+=/.test(l)).map(l=>[l.slice(0,l.indexOf("=")),l.slice(l.indexOf("=")+1).replace(/^["']|["']$/g,"")]));
+Object.assign(process.env, rd(".env"));
+const { htmlToPdf } = await import("./qpdf.mjs"); const { saveUpload, signedUploadUrl } = await import("../lib/db.js");
+const s=postgres(process.env.DIRECT_URL,{max:1,ssl:"require",prepare:false,idle_timeout:5});
+const [q]=await s`select proposal from quotation where lead_id='L-0358' and revision=0`;
+const prop=typeof q.proposal==="string"?JSON.parse(q.proposal):q.proposal;
+console.log("proposal keys:",Object.keys(prop),"cust:",prop.state?.cust,"kw/ref:",prop.state?.ref, "media:",JSON.stringify(prop.media||{}).slice(0,200));
+const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true,args:["--no-sandbox"]});
+const p=await b.newPage(); await p.setContent("<html><body></body></html>"); await p.addScriptTag({content:fs.readFileSync("_pdf_test/bundle.js","utf8")});
+const html=await p.evaluate((st,m)=>window.__make(st,m),prop.state,prop.media??{}); await b.close();
+const pdf=await htmlToPdf(html); fs.writeFileSync(process.argv[2],pdf);
+const name=`Quotations/${randomUUID()}.pdf`; await saveUpload(name,pdf,"application/pdf");
+const url=(await signedUploadUrl(name))||`/api/files/${name}`;
+await s.begin(async t=>{
+  await t`select set_config('app.user','Quotation PDF rebuilt (images)',true)`;
+  const [o]=await t`select * from quotation_sent where lead_id='L-0358' order by id desc limit 1`;
+  await t`delete from quotation_sent where id=${o.id}`;
+  await t`insert into quotation_sent (lead_id,sent_at,sent_by,reference,number,series,revision_no,customer_name,mobile,kw_wanted,price,payment_mode,pdf_url,sha256,size_bytes,created_at) values (${o.lead_id},${o.sent_at},${o.sent_by},${o.reference},${o.number},${o.series},${o.revision_no},${o.customer_name},${o.mobile},${o.kw_wanted},${o.price},${o.payment_mode},${url},${createHash("sha256").update(pdf).digest("hex")},${pdf.length},${o.created_at})`;
+});
+console.log("new pdf",pdf.length,"bytes ->",url.slice(0,80)+"...");
+const r=await fetch(url); console.log("opens without login:",r.status,r.headers.get("content-type"),(await r.arrayBuffer()).byteLength);
+console.log(await s`select id,sent_at,reference,kw_wanted,price from quotation_sent where lead_id='L-0358'`);
+await s.end();
