@@ -6,6 +6,7 @@ import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
 import { lostDealCount } from "@/lib/lostDeals";
+import { TABLE_PAGE_SIZES, DEFAULT_PAGE_SIZE } from "@/lib/tablePagination";
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 const NEED_DB = { error: "Issues & Problems needs the database (set the database variables in .env)" };
@@ -24,7 +25,7 @@ export async function GET(request) {
     return NextResponse.json(q.length < 3 ? [] : await suggestBp(q));
   }
   if (params.get("bp") != null) return NextResponse.json(await findCase(text(params.get("bp"), 40)));
-  const pageSize = Math.min(200, Math.max(1, Number(params.get("pageSize")) || 100));
+  const pageSize = TABLE_PAGE_SIZES.includes(Number(params.get("pageSize"))) ? Number(params.get("pageSize")) : DEFAULT_PAGE_SIZE;
   const scope = await issueScope(me);
   // The page's default assignee(s): shown in Assigned To while nobody is assigned as the responsible person.
   const users = await readUsers();

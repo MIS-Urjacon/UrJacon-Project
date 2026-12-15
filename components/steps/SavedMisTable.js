@@ -55,7 +55,7 @@ export default function SavedMisTable({ refresh }) {
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(25);
   const [details, setDetails] = useState(null); // saved MIS row whose every column is shown (eye icon, uses the loaded row)
   // The answer of the latest request; loading = the answer is for an older request.
   const key = JSON.stringify([page, pageSize, group, debounced, refresh]);

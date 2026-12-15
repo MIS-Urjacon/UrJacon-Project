@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Label } from "@/components/steps/shared";
 import DropSelect from "@/components/Select";
 import FileUpload from "@/components/FileUpload";
@@ -30,7 +31,7 @@ export function validatePacket(form) {
 
 // Handover details (no document tick boxes: Document Receive receives the documents) shown in Lead Tracker when the customer confirms "Document Given".
 export default function DocumentPacket({ form, setForm, set, masters = {}, hideBp = false }) {
-  return <fieldset><legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Lead handover details</legend><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{!hideBp && <Field label="BP SC Number" value={form.bpScNumber} onChange={(v) => set("bpScNumber", v)} />}<Pick label="Branch" value={form.branch} options={masters.branch} onChange={(v) => set("branch", v)} /><Pick label="Dealer" value={form.dealer} options={masters.dealer} onChange={(v) => set("dealer", v)} /><Pick label="Liaisoning" value={form.liaisoning} options={masters.liaisoning} onChange={(v) => set("liaisoning", v)} /><label><Label required>Route</Label><DropSelect className="field" value={form.route ?? ""} onChange={(event) => set("route", event.target.value)}><option value="">Select</option>{[...(masters.route ?? []), ...(form.route && !(masters.route ?? []).includes(form.route) ? [form.route] : [])].map((option) => <option key={option}>{option}</option>)}</DropSelect></label></div><div className="mt-4 max-w-md"><Label required={ownershipRequired(form.branch)}>Ownership Document (image / PDF){ownershipRequired(form.branch) ? "" : " (optional)"}</Label><FileUpload files={form.ownershipDocument ?? []} onChange={(files) => set("ownershipDocument", files)} max={1} compact folder="Documents" /></div></fieldset>;
+  return <fieldset><legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Lead handover details</legend><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{!hideBp && <Field label="BP SC Number" value={form.bpScNumber} onChange={(v) => set("bpScNumber", v)} />}<Pick label="Branch" value={form.branch} options={masters.branch} onChange={(v) => set("branch", v)} /><Pick label="Dealer" value={form.dealer} options={masters.dealer} searchable onChange={(v) => set("dealer", v)} /><Pick label="Liaisoning" value={form.liaisoning} options={masters.liaisoning} onChange={(v) => set("liaisoning", v)} /><label><Label required>Route</Label><DropSelect className="field" value={form.route ?? ""} onChange={(event) => set("route", event.target.value)}><option value="">Select</option>{[...(masters.route ?? []), ...(form.route && !(masters.route ?? []).includes(form.route) ? [form.route] : [])].map((option) => <option key={option}>{option}</option>)}</DropSelect></label></div><div className="mt-4 max-w-md"><Label required={ownershipRequired(form.branch)}>Ownership Document (image / PDF){ownershipRequired(form.branch) ? "" : " (optional)"}</Label><FileUpload files={form.ownershipDocument ?? []} onChange={(files) => set("ownershipDocument", files)} max={1} compact folder="Documents" /></div></fieldset>;
 }
 
 function Field({ label, value, onChange, suggestions = [] }) {
@@ -39,7 +40,11 @@ function Field({ label, value, onChange, suggestions = [] }) {
 }
 
 // Same dropdown as Route: the Settings > System Masters list, plus the lead's own value if it is not in the list.
-function Pick({ label, value, onChange, options = [] }) {
+function Pick({ label, value, onChange, options = [], searchable = false }) {
+  const [term, setTerm] = useState("");
   const list = value && !options.includes(value) ? [...options, value] : options;
-  return <label><Label required>{label}</Label><DropSelect variant="dropdown" className="field" value={value ?? ""} onChange={(event) => onChange(event.target.value)}><option value="">Select</option>{list.map((option) => <option key={option}>{option}</option>)}</DropSelect></label>;
+  const q = term.trim().toLowerCase();
+  const shown = searchable && q ? list.filter((option) => String(option).toLowerCase().includes(q)) : list;
+  const search = searchable ? { searchable: true, searchValue: term, onSearchChange: setTerm, searchPlaceholder: `Search ${label}` } : {};
+  return <label><Label required>{label}</Label><DropSelect variant="dropdown" className="field" value={value ?? ""} {...search} onChange={(event) => { onChange(event.target.value); setTerm(""); }}><option value="">Select</option>{shown.map((option) => <option key={option}>{option}</option>)}</DropSelect></label>;
 }

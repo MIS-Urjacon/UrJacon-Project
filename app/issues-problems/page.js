@@ -370,7 +370,7 @@ export default function IssuesProblemsPage() {
   const [tab, setTab] = useState("pending");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(25);
   const [reportOpen, setReportOpen] = useState(false);
   const [modal, setModal] = useState(null);
   const [details, setDetails] = useState(null); // issue whose every column is shown (eye icon)

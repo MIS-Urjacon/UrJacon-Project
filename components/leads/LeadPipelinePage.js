@@ -31,7 +31,7 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState("pending");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(25);
   const filterDefs = useMemo(() => pipelineFilters(tab === "history" ? [...extraColumns, ...historyColumns] : extraColumns), [tab, extraColumns, historyColumns]);
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const debouncedQuery = useDebouncedValue(query);

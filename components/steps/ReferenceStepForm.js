@@ -38,6 +38,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [error, setError] = useState("");
   // Dropdowns that read Settings > System Masters (e.g. Installer); a saved value that left the list stays selectable.
   const [masters, setMasters] = useState({});
@@ -63,10 +64,15 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
   const remarkRequired = hold || jeRejected || (receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
+  // True when this page sits inside another site's frame (for example an embedded copy): the browser then asks for
+  // location only if that site allows it (allow="geolocation" on its iframe), otherwise it refuses without any pop-up.
+  const inFrame = () => { try { return window.self !== window.top; } catch { return true; } };
+
   function captureLocation() {
     setError("");
+    setLocationError("");
     if (!navigator.geolocation || !window.isSecureContext) {
-      setError("Live location requires a supported browser and a secure connection.");
+      setLocationError("Live location needs a browser that supports it and a secure (https) connection.");
       return;
     }
     setLocating(true);
@@ -81,9 +87,17 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
       },
       (failure) => {
         setLocating(false);
-        setError(failure.code === 1 ? "Allow location access in your browser and try again." : "Could not capture the location. Please try again.");
+        setLocationError(
+          failure.code === 1
+            ? inFrame()
+              ? "The browser blocked location because this page is opened inside another site. Open it in its own tab with the link below, then capture the location."
+              : "Location is blocked for this site. Click the lock icon next to the address bar, set Location to Allow, reload the page and try again. Also check that the device's location (GPS) is on."
+            : failure.code === 3
+            ? "The location took too long. Go to an open area, make sure GPS / location is on, and try again."
+            : "Could not read the device location. Make sure location is turned on for this device and try again.",
+        );
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 },
     );
   }
 
@@ -203,6 +217,12 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
               )}
               {form.latitude != null && form.longitude != null && (
                 <p className="mt-2 text-sm text-slate-600">Latitude {form.latitude} · Longitude {form.longitude}</p>
+              )}
+              {locationError && (
+                <p className="mt-2 text-sm text-red-600">
+                  {locationError}
+                  {inFrame() && <> <a href={typeof window !== "undefined" ? window.location.href : "#"} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open in a new tab</a></>}
+                </p>
               )}
             </div>
           )}
