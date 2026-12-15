@@ -9,7 +9,12 @@ const baseColumns = [BASE.bp, BASE.village, BASE.productCode];
 
 // Build each form once (module level) so its identity stays stable across renders.
 const FORMS = {
-  cashAskPayment: makeSimpleForm({ stepKey: "cashAskPayment", statuses: ["Send For Approval"] }),
+  cashAskPayment: makeSimpleForm({
+    stepKey: "cashAskPayment",
+    statuses: ["Send For Approval"],
+    // Optional: the date the customer promised to pay (shown on 90% Payment Received).
+    extra: [{ key: "paymentDate", label: "Customer Payment Date", type: "date", optional: true }],
+  }),
   cashPaymentReceived: PaymentReceivedForm,
   cashApproval: makeSimpleForm({ stepKey: "cashApproval", extra: EXTRA_FIELDS.cashApproval, remarkRequired: true }),
   cashDispatch: makeSimpleForm({ stepKey: "cashDispatch" }),

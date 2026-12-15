@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCase, readCases, saveCase } from "@/lib/store";
-import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen } from "@/lib/workflow";
+import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen, referenceOpen } from "@/lib/workflow";
 import { revertReached } from "@/lib/revert";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
@@ -10,8 +10,10 @@ import { canSeeRecord } from "@/lib/defaultAssignees";
 import { documentIssueReturnStep } from "@/lib/issues";
 import { readUsers } from "@/lib/users";
 import { logAssignments } from "@/lib/assignments";
-import { useDb } from "@/lib/pg";
-import { sqlCaseNumberExists } from "@/lib/sql";
+import { tx, useDb } from "@/lib/pg";
+import { pageTable, sqlCaseNumberExists, sqlSaveCase } from "@/lib/sql";
+import { applyLoanRejection } from "@/lib/loanRejection";
+import { applyJeRejection } from "@/lib/jeRejection";
 import { readTatConfig } from "@/lib/tatConfig";
 import { linkCaseIssue, resolveLinkedCaseIssue, resolveRevert } from "@/lib/issueTracker";
 import { notifyAfterSubmit } from "@/lib/whatsapp/events";
@@ -36,7 +38,9 @@ export async function POST(request, { params }) {
   if (step === "login" && Number(row.workflowVersion) < 3 && !row.steps?.paymentWorkStart && !row.steps?.agreementUpload) row.workflowVersion = 3;
   // Site Survey is filled in parallel with Payment Work Start, so the case is not "at" it.
   const parallelSurvey = step === "siteSurvey" && row.stage !== "siteSurvey" && surveyOpen(row);
-  if (row.stage !== step && !parallelSurvey) {
+  // Make Reference (Odisha only) runs beside Assign Installer, so the case is not "at" it either.
+  const parallelReference = step === "makeReference" && row.stage !== "makeReference" && referenceOpen(row);
+  if (row.stage !== step && !parallelSurvey && !parallelReference) {
     return NextResponse.json({ error: "This case is not at this step" }, { status: 409 });
   }
   // Site Survey: the survey date and the surveyor are the day and the signed-in user, never typed.
@@ -173,6 +177,8 @@ export async function POST(request, { params }) {
   };
   if (!result.hold && parallelSurvey) {
     row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now, tat)), actualDate: now } };
+  } else if (!result.hold && parallelReference) {
+    row.schedule = { ...row.schedule, makeReference: { ...(row.schedule?.makeReference ?? newSchedule("makeReference", now, tat)), actualDate: now } };
   } else if (step === "nameCheck" && result.hold) {
     // Document Verification found a document that needs correction. By the correction type: Document Correction goes back to Document
     // Receive (the corrected document is uploaded again and the case returns here); Name Correction / Owner Change go to Login PMSG
@@ -211,6 +217,10 @@ export async function POST(request, { params }) {
     row.stage = next;
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT); // next step: back to automatic
     if (next in TAT_DAYS) row.schedule[next] = newSchedule(next, now, tat);
+    // Dispatch of an Odisha case also opens Make Reference (it runs beside Assign Installer; the case itself moves on as usual).
+    if (step === "dispatch" && row.state === "Odisha" && row.steps.makeReference?.status !== "done") {
+      row.schedule.makeReference = row.schedule.makeReference?.timestamp ? row.schedule.makeReference : newSchedule("makeReference", now, tat);
+    }
     // Document Verification done also opens Survey List (it runs at the same time as Login PMSG and the rest of the flow).
     if ((step === "nameCheck" || step === "login") && row.steps.siteSurvey?.status !== "done") {
       row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now, tat);
@@ -238,9 +248,8 @@ export async function POST(request, { params }) {
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
-  // A rejected JE inspection or reverted portal approval goes back to Document Receive.
+  // A reverted portal approval goes back to Document Receive. (A rejected JE inspection goes back to Inspection Pending, below.)
   const RETURN_ISSUE = {
-    jeInspection: { type: "Site / technical issue", text: "JE rejected the site inspection" },
     portalInspectionApproval: { type: "Portal / DISCOM issue", text: "Portal reverted the inspection" },
   };
   if (RETURN_ISSUE[step] && result.hold) {
@@ -262,6 +271,11 @@ export async function POST(request, { params }) {
     if (assigneeIds(row).length) Object.assign(row, NO_ASSIGNMENT);
     row.schedule = { ...row.schedule, documentReceive: newSchedule("documentReceive", now, tat) };
   }
+  // PHS & Loan Decision = Rejected: the bank said no, so the case goes back to JanSamarth and the loan work starts again from there
+  // (lib/loanRejection.js). A case whose path has no JanSamarth keeps the old behaviour (stays on hold here).
+  const loanRejected = step === "loanIssue" && result.hold && result.data.loanDecision === "Rejected" ? applyLoanRejection(row, now, tat, me) : null;
+  // JE Site Inspection = Rejected: back to Inspection Pending with the JE's remark; Meter -> JE run again (lib/jeRejection.js).
+  const jeRejected = step === "jeInspection" && result.hold ? applyJeRejection(row, now, tat, me) : null;
   // A reverted case that has got back to the page it was reverted from: its Revert row in Issues & Problems goes to History.
   let revertClosed = null;
   if (!result.hold && row.revert?.open && revertReached(row)) {
@@ -281,7 +295,19 @@ export async function POST(request, { params }) {
     }
   }
   try {
-    await saveCase(row, { checkRevision: Boolean(fileField) || isBillDcr });
+    const cleared = loanRejected ?? jeRejected;
+    if (cleared && useDb) {
+      // The pages that were cleared lose their stored visits in the same transaction that saves the case (like Revert).
+      await tx(async (sql) => {
+        for (const key of cleared.removed) {
+          const table = pageTable(key);
+          if (table) await sql`delete from ${sql(table)} where case_id = ${row.id}`;
+        }
+        await sqlSaveCase(row, sql);
+      });
+    } else {
+      await saveCase(row, { checkRevision: Boolean(fileField) || isBillDcr });
+    }
   } catch (error) {
     if (error.code === "CASE_CHANGED") return fail(error.message);
     if (error.code === "23505" && error.constraint_name === "cases_bp_sc_number_key") {
@@ -291,7 +317,8 @@ export async function POST(request, { params }) {
   }
   if (useDb && openedIssue) await linkCaseIssue(row, openedIssue, me);
   // WhatsApp to the customer (never blocks or fails the step; logged in whatsapp_messages).
-  await notifyAfterSubmit({ step, hold: result.hold, data: result.data, row });
+  // (After a loan rejection the PHS page was cleared from the case; the message still needs its submit time to be sent once per rejection.)
+  await notifyAfterSubmit({ step, hold: result.hold, data: result.data, row: loanRejected ? { ...row, steps: { ...row.steps, loanIssue: loanRejected.rejectedStep } } : row });
   if (useDb && resolvedIssue) {
     await resolveLinkedCaseIssue(row.id, resolvedIssue.reportedAt, me, `Fixed in Document Receive; the case returned to ${STAGE_LABEL[row.stage] ?? row.stage}.`);
   }

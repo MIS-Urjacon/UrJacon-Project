@@ -14,7 +14,7 @@ import { billDcrVisit, pendingBillDcr, surveyReportDone } from "@/lib/workflow";
 
 // Steps whose "no" answer sends the case to Document Receive as an issue.
 const SEND_BACK = {
-  jeInspection: { key: "jeApproval", value: "Rejected", earlier: "Earlier JE rejection", placeholder: "Why the JE rejected the site inspection (required)", button: "Reject & send to Document Receive" },
+  jeInspection: { key: "jeApproval", value: "Rejected", earlier: "Earlier JE rejection", placeholder: "Correction needed before the JE inspects again (required)", button: "Reject & send to Inspection Pending" },
   portalInspectionApproval: { key: "portalStatus", value: "Revert", earlier: "Earlier portal revert", placeholder: "Why the portal reverted the inspection (required)", button: "Revert & send to Document Receive" },
 };
 
@@ -131,6 +131,14 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
         <b>Owner:</b> {config.owner} · {config.subtitle}
       </div>
       {dcrDraft && <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">DCR saved. Upload Work Completion to complete this step.</p>}
+      {config.sheetLink && (
+        <div>
+          <a href={config.sheetLink.url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-50">
+            {config.sheetLink.label}
+          </a>
+          <p className="mt-1.5 text-xs text-slate-500">Track and make the reference in this sheet, then complete the step here.</p>
+        </div>
+      )}
       {receipt && (
         <fieldset disabled={readOnly}>
           <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Receipt result</legend>
@@ -150,7 +158,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
           {hold && <Field label="Retry / Follow-up Date" type="date" value={form.retryDate} onChange={(value) => set("retryDate", value)} />}
         </div>
       </fieldset>}
-      <fieldset disabled={readOnly || hold}>
+      {config.fields.length > 0 && <fieldset disabled={readOnly || hold}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Required details</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {config.fields.filter(visible).map((item) => item.type === "files" ? (
@@ -199,12 +207,12 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
             </div>
           )}
         </div>
-      </fieldset>
+      </fieldset>}
       {(!billDcr || dcrDraft) && <label className="block">
         <Label required={remarkRequired}>Remark</Label>
         <textarea className="field !h-auto py-2.5" rows={3} disabled={readOnly} value={form.remark} onChange={(event) => set("remark", event.target.value)} placeholder={hold ? "Explain the hold and next action" : jeRejected ? sendBack?.placeholder : receipt && form.receiptStatus === RECEIPT_STATUS.WITHOUT ? "Who approved dispatch without cash or down payment, and when the payment is expected" : "Optional remark"} />
       </label>}
-      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || uploading || locating} error={error} submitLabel={billDcr && !dcrDraft ? "Submit DCR" : hold ? "Save on Hold" : jeRejected ? sendBack.button : "Complete Step"} />
+      <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving || uploading || locating} error={error} submitLabel={billDcr && !dcrDraft ? "Submit DCR" : hold ? "Save on Hold" : jeRejected ? sendBack.button : stepKey === "inspectionFile" && row.state === "Odisha" ? "Move to Commissioning" : "Complete Step"} />
     </form>
   );
 }

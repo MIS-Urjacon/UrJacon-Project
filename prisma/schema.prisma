@@ -92,19 +92,22 @@ model PageDefaultAssignee {
 
 // Every case page (plus "done" = Completed). TAT lives here.
 model Step {
-  key       String  @id @map("step_key") // documentReceive, login, ...
-  slug      String  @unique // page route
-  label     String
-  groupName String  @map("group_name") // sidebar group
-  sortOrder Int     @map("sort_order")
-  tatDays   Decimal @default(0) @map("tat_days") @db.Decimal(6, 2) // old; the app reads tat_unit + tat_value
-  tatUnit   String  @default("days") @map("tat_unit") // days | hours (Settings > TAT)
-  tatMode   String  @default("inside") @map("tat_mode") // hours only: timestamp inside | outside the working hours
-  tatValue  Decimal @default(0) @map("tat_value") @db.Decimal(8, 2) // planned_date = timestamp + tat_value tat_unit
-  canHold   Boolean @default(false) @map("can_hold") // only these pages may save a hold
+  key          String  @id @map("step_key") // documentReceive, login, ...
+  slug         String  @unique // page route
+  label        String
+  groupName    String  @map("group_name") // sidebar group
+  sortOrder    Int     @map("sort_order")
+  tatDays      Decimal @default(0) @map("tat_days") @db.Decimal(6, 2) // old; the app reads tat_unit + tat_value
+  tatUnit      String  @default("days") @map("tat_unit") // days | hours | minutes | time (Settings > TAT)
+  tatMode      String  @default("inside") @map("tat_mode") // hours / minutes: timestamp inside | outside the working hours; days: working = working days
+  tatValue     Decimal @default(0) @map("tat_value") @db.Decimal(8, 2) // planned_date = timestamp + tat_value tat_unit
+  tatTime      String  @default("17:00") @map("tat_time") // Specific Time (tat_unit = time): HH:MM India time
+  tatDaysAfter Int     @default(0) @map("tat_days_after") // Specific Time: working days after
+  tatCutoff    Boolean @default(true) @map("tat_cutoff") // Specific Time: a start past the time counts from the next day
+  canHold      Boolean @default(false) @map("can_hold") // only these pages may save a hold
 
-  cases     Case[]
-  issues    Issue[]
+  cases  Case[]
+  issues Issue[]
 
   @@map("steps")
 }
@@ -114,43 +117,45 @@ model HoldCode {
   code   String @id
   reason String
 
-  documentReceiveRows DocumentReceive[] @relation("DocumentReceiveHold")
-  documentVerificationRows DocumentVerification[] @relation("DocumentVerificationHold")
-  loginPmsgRows LoginPmsg[] @relation("LoginPmsgHold")
-  nameCorrectionRows NameCorrection[] @relation("NameCorrectionHold")
-  ownerChangeRows OwnerChange[] @relation("OwnerChangeHold")
-  agreementRows Agreement[] @relation("AgreementHold")
-  siteSurveyRows SiteSurvey[] @relation("SiteSurveyHold")
-  paymentWorkStartRows PaymentWorkStart[] @relation("PaymentWorkStartHold")
-  jansamarthRows Jansamarth[] @relation("JansamarthHold")
-  bankFileReadyRows BankFileReady[] @relation("BankFileReadyHold")
-  loanIssueResolutionRows LoanIssueResolution[] @relation("LoanIssueResolutionHold")
-  firstInstallmentRows FirstInstallment[] @relation("FirstInstallmentHold")
-  receiveDpRows ReceiveDp[] @relation("ReceiveDpHold")
-  cashPaymentReceivedRows CashPaymentReceived[] @relation("CashPaymentReceivedHold")
-  cashApprovalRows CashApproval[] @relation("CashApprovalHold")
-  subsidyChequeReadyRows SubsidyChequeReady[] @relation("SubsidyChequeReadyHold")
-  cashReceiptRows CashReceipt[] @relation("CashReceiptHold")
-  dispatchRows Dispatch[] @relation("DispatchHold")
-  assignInstallerRows AssignInstaller[] @relation("AssignInstallerHold")
-  installationCompleteRows InstallationComplete[] @relation("InstallationCompleteHold")
-  billDcrRows BillDcr[] @relation("BillDcrHold")
-  portalInstallationRows PortalInstallation[] @relation("PortalInstallationHold")
-  inspectionFileRows InspectionFile[] @relation("InspectionFileHold")
-  jeInspectionRows JeInspection[] @relation("JeInspectionHold")
-  generationWifiRows GenerationWifi[] @relation("GenerationWifiHold")
+  documentReceiveRows          DocumentReceive[]          @relation("DocumentReceiveHold")
+  documentVerificationRows     DocumentVerification[]     @relation("DocumentVerificationHold")
+  loginPmsgRows                LoginPmsg[]                @relation("LoginPmsgHold")
+  nameCorrectionRows           NameCorrection[]           @relation("NameCorrectionHold")
+  ownerChangeRows              OwnerChange[]              @relation("OwnerChangeHold")
+  agreementRows                Agreement[]                @relation("AgreementHold")
+  siteSurveyRows               SiteSurvey[]               @relation("SiteSurveyHold")
+  paymentWorkStartRows         PaymentWorkStart[]         @relation("PaymentWorkStartHold")
+  jansamarthRows               Jansamarth[]               @relation("JansamarthHold")
+  bankFileReadyRows            BankFileReady[]            @relation("BankFileReadyHold")
+  loanIssueResolutionRows      LoanIssueResolution[]      @relation("LoanIssueResolutionHold")
+  firstInstallmentRows         FirstInstallment[]         @relation("FirstInstallmentHold")
+  receiveDpRows                ReceiveDp[]                @relation("ReceiveDpHold")
+  cashPaymentReceivedRows      CashPaymentReceived[]      @relation("CashPaymentReceivedHold")
+  cashApprovalRows             CashApproval[]             @relation("CashApprovalHold")
+  subsidyChequeReadyRows       SubsidyChequeReady[]       @relation("SubsidyChequeReadyHold")
+  cashReceiptRows              CashReceipt[]              @relation("CashReceiptHold")
+  dispatchRows                 Dispatch[]                 @relation("DispatchHold")
+  assignInstallerRows          AssignInstaller[]          @relation("AssignInstallerHold")
+  installationCompleteRows     InstallationComplete[]     @relation("InstallationCompleteHold")
+  billDcrRows                  BillDcr[]                  @relation("BillDcrHold")
+  portalInstallationRows       PortalInstallation[]       @relation("PortalInstallationHold")
+  inspectionFileRows           InspectionFile[]           @relation("InspectionFileHold")
+  jeInspectionRows             JeInspection[]             @relation("JeInspectionHold")
+  generationWifiRows           GenerationWifi[]           @relation("GenerationWifiHold")
   portalInspectionApprovalRows PortalInspectionApproval[] @relation("PortalInspectionApprovalHold")
-  finalBankFileRows FinalBankFile[] @relation("FinalBankFileHold")
-  finalBankPaymentRows FinalBankPayment[] @relation("FinalBankPaymentHold")
-  subsidyRedeemRows SubsidyRedeem[] @relation("SubsidyRedeemHold")
-  subsidyDisbursalRows SubsidyDisbursal[] @relation("SubsidyDisbursalHold")
-  chequeDepositRows ChequeDeposit[] @relation("ChequeDepositHold")
-  balanceClearanceRows BalanceClearance[] @relation("BalanceClearanceHold")
-  warrantyRows Warranty[] @relation("WarrantyHold")
-  fileSubmissionRows FileSubmission[] @relation("FileSubmissionHold")
-  meterInstallationRows MeterInstallation[] @relation("MeterInstallationHold")
-  askPaymentRows AskPayment[] @relation("AskPaymentHold")
-  tariffCheckRows TariffCheck[] @relation("TariffCheckHold")
+  finalBankFileRows            FinalBankFile[]            @relation("FinalBankFileHold")
+  finalBankPaymentRows         FinalBankPayment[]         @relation("FinalBankPaymentHold")
+  subsidyRedeemRows            SubsidyRedeem[]            @relation("SubsidyRedeemHold")
+  subsidyDisbursalRows         SubsidyDisbursal[]         @relation("SubsidyDisbursalHold")
+  chequeDepositRows            ChequeDeposit[]            @relation("ChequeDepositHold")
+  balanceClearanceRows         BalanceClearance[]         @relation("BalanceClearanceHold")
+  warrantyRows                 Warranty[]                 @relation("WarrantyHold")
+  fileSubmissionRows           FileSubmission[]           @relation("FileSubmissionHold")
+  meterInstallationRows        MeterInstallation[]        @relation("MeterInstallationHold")
+  askPaymentRows               AskPayment[]               @relation("AskPaymentHold")
+  tariffCheckRows              TariffCheck[]              @relation("TariffCheckHold")
+  makeReferenceRows            MakeReference[]            @relation("MakeReferenceHold")
+  handoverRows                 Handover[]                 @relation("HandoverHold")
 
   @@map("hold_codes")
 }
@@ -222,12 +227,12 @@ model Lead {
   docTerracePhoto    Boolean @default(false) @map("doc_terrace_photo")
   extra              Json? // assignment and any other value the app keeps on the lead
 
-  calls       CallTracker[]
-  quotations  Quotation[]
+  calls         CallTracker[]
+  quotations    Quotation[]
   quotationSent QuotationSent[]
-  case        Case?
-  assignments Assignment[]
-  attachments Attachment[] // locationPhoto, ownershipDocument
+  case          Case?
+  assignments   Assignment[]
+  attachments   Attachment[] // locationPhoto, ownershipDocument
 
   @@index([mobile])
   @@index([status])
@@ -238,20 +243,20 @@ model Lead {
 // Call Tracker page: one row per call / visit / WhatsApp.
 // planned_date = the follow-up that was due, actual_date = when it was really done.
 model CallTracker {
-  id           Int       @id @default(autoincrement())
-  leadId       String    @map("lead_id")
-  timestamp    DateTime  @default(now()) @db.Timestamptz(3)
-  plannedDate  DateTime? @map("planned_date") @db.Timestamptz(3)
-  actualDate   DateTime? @map("actual_date") @db.Timestamptz(3)
-  contactType  String    @default("") @map("contact_type") // Call / Visit / WhatsApp
-  response     String    @default("") // Call back later / Visit required / Document given / Not interested
-  nextFollowUp DateTime? @map("next_follow_up") @db.Timestamptz(3)
-  visitBy      String    @default("") @map("visit_by")
-  remark       String    @default("")
-  byUser       String    @default("") @map("by_user")
-  officeCode   String    @default("") @map("office_code") // Visit required: the office chosen (Settings > Office)
-  officeAddress String   @default("") @map("office_address")
-  lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  id            Int       @id @default(autoincrement())
+  leadId        String    @map("lead_id")
+  timestamp     DateTime  @default(now()) @db.Timestamptz(3)
+  plannedDate   DateTime? @map("planned_date") @db.Timestamptz(3)
+  actualDate    DateTime? @map("actual_date") @db.Timestamptz(3)
+  contactType   String    @default("") @map("contact_type") // Call / Visit / WhatsApp
+  response      String    @default("") // Call back later / Visit required / Document given / Not interested
+  nextFollowUp  DateTime? @map("next_follow_up") @db.Timestamptz(3)
+  visitBy       String    @default("") @map("visit_by")
+  remark        String    @default("")
+  byUser        String    @default("") @map("by_user")
+  officeCode    String    @default("") @map("office_code") // Visit required: the office chosen (Settings > Office)
+  officeAddress String    @default("") @map("office_address")
+  lead          Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
   @@map("call_tracker")
@@ -381,49 +386,52 @@ model Case {
   lead      Lead? @relation(fields: [leadId], references: [id])
   stageStep Step  @relation(fields: [stage], references: [key])
 
-  documentReceiveRows DocumentReceive[] @relation("DocumentReceiveCase")
-  documentVerificationRows DocumentVerification[] @relation("DocumentVerificationCase")
-  loginPmsgRows LoginPmsg[] @relation("LoginPmsgCase")
-  nameCorrectionRows NameCorrection[] @relation("NameCorrectionCase")
-  ownerChangeRows OwnerChange[] @relation("OwnerChangeCase")
-  agreementRows Agreement[] @relation("AgreementCase")
-  siteSurveyRows SiteSurvey[] @relation("SiteSurveyCase")
-  paymentWorkStartRows PaymentWorkStart[] @relation("PaymentWorkStartCase")
-  jansamarthRows Jansamarth[] @relation("JansamarthCase")
-  bankFileReadyRows BankFileReady[] @relation("BankFileReadyCase")
-  loanIssueResolutionRows LoanIssueResolution[] @relation("LoanIssueResolutionCase")
-  firstInstallmentRows FirstInstallment[] @relation("FirstInstallmentCase")
-  receiveDpRows ReceiveDp[] @relation("ReceiveDpCase")
-  cashPaymentReceivedRows CashPaymentReceived[] @relation("CashPaymentReceivedCase")
-  cashApprovalRows CashApproval[] @relation("CashApprovalCase")
-  subsidyChequeReadyRows SubsidyChequeReady[] @relation("SubsidyChequeReadyCase")
-  cashReceiptRows CashReceipt[] @relation("CashReceiptCase")
-  dispatchRows Dispatch[] @relation("DispatchCase")
-  assignInstallerRows AssignInstaller[] @relation("AssignInstallerCase")
-  installationCompleteRows InstallationComplete[] @relation("InstallationCompleteCase")
-  billDcrRows BillDcr[] @relation("BillDcrCase")
-  portalInstallationRows PortalInstallation[] @relation("PortalInstallationCase")
-  inspectionFileRows InspectionFile[] @relation("InspectionFileCase")
-  jeInspectionRows JeInspection[] @relation("JeInspectionCase")
-  generationWifiRows GenerationWifi[] @relation("GenerationWifiCase")
+  documentReceiveRows          DocumentReceive[]          @relation("DocumentReceiveCase")
+  documentVerificationRows     DocumentVerification[]     @relation("DocumentVerificationCase")
+  loginPmsgRows                LoginPmsg[]                @relation("LoginPmsgCase")
+  nameCorrectionRows           NameCorrection[]           @relation("NameCorrectionCase")
+  ownerChangeRows              OwnerChange[]              @relation("OwnerChangeCase")
+  agreementRows                Agreement[]                @relation("AgreementCase")
+  siteSurveyRows               SiteSurvey[]               @relation("SiteSurveyCase")
+  paymentWorkStartRows         PaymentWorkStart[]         @relation("PaymentWorkStartCase")
+  jansamarthRows               Jansamarth[]               @relation("JansamarthCase")
+  bankFileReadyRows            BankFileReady[]            @relation("BankFileReadyCase")
+  loanIssueResolutionRows      LoanIssueResolution[]      @relation("LoanIssueResolutionCase")
+  firstInstallmentRows         FirstInstallment[]         @relation("FirstInstallmentCase")
+  receiveDpRows                ReceiveDp[]                @relation("ReceiveDpCase")
+  cashPaymentReceivedRows      CashPaymentReceived[]      @relation("CashPaymentReceivedCase")
+  cashApprovalRows             CashApproval[]             @relation("CashApprovalCase")
+  subsidyChequeReadyRows       SubsidyChequeReady[]       @relation("SubsidyChequeReadyCase")
+  cashReceiptRows              CashReceipt[]              @relation("CashReceiptCase")
+  dispatchRows                 Dispatch[]                 @relation("DispatchCase")
+  assignInstallerRows          AssignInstaller[]          @relation("AssignInstallerCase")
+  installationCompleteRows     InstallationComplete[]     @relation("InstallationCompleteCase")
+  billDcrRows                  BillDcr[]                  @relation("BillDcrCase")
+  portalInstallationRows       PortalInstallation[]       @relation("PortalInstallationCase")
+  inspectionFileRows           InspectionFile[]           @relation("InspectionFileCase")
+  jeInspectionRows             JeInspection[]             @relation("JeInspectionCase")
+  generationWifiRows           GenerationWifi[]           @relation("GenerationWifiCase")
   portalInspectionApprovalRows PortalInspectionApproval[] @relation("PortalInspectionApprovalCase")
-  finalBankFileRows FinalBankFile[] @relation("FinalBankFileCase")
-  finalBankPaymentRows FinalBankPayment[] @relation("FinalBankPaymentCase")
-  subsidyRedeemRows SubsidyRedeem[] @relation("SubsidyRedeemCase")
-  subsidyDisbursalRows SubsidyDisbursal[] @relation("SubsidyDisbursalCase")
-  chequeDepositRows ChequeDeposit[] @relation("ChequeDepositCase")
-  balanceClearanceRows BalanceClearance[] @relation("BalanceClearanceCase")
-  warrantyRows Warranty[] @relation("WarrantyCase")
-  fileSubmissionRows FileSubmission[] @relation("FileSubmissionCase")
-  meterInstallationRows MeterInstallation[] @relation("MeterInstallationCase")
-  askPaymentRows AskPayment[] @relation("AskPaymentCase")
-  tariffCheckRows TariffCheck[] @relation("TariffCheckCase")
-  issues       Issue[]
-  issueTracker IssueTracker[]
-  paymentSends PaymentDetailsSent[]
-  whatsappMessages WhatsappMessage[]
-  assignments  Assignment[]
-  attachments  Attachment[] // ownershipDocument and every page file
+  finalBankFileRows            FinalBankFile[]            @relation("FinalBankFileCase")
+  finalBankPaymentRows         FinalBankPayment[]         @relation("FinalBankPaymentCase")
+  subsidyRedeemRows            SubsidyRedeem[]            @relation("SubsidyRedeemCase")
+  subsidyDisbursalRows         SubsidyDisbursal[]         @relation("SubsidyDisbursalCase")
+  chequeDepositRows            ChequeDeposit[]            @relation("ChequeDepositCase")
+  balanceClearanceRows         BalanceClearance[]         @relation("BalanceClearanceCase")
+  warrantyRows                 Warranty[]                 @relation("WarrantyCase")
+  fileSubmissionRows           FileSubmission[]           @relation("FileSubmissionCase")
+  meterInstallationRows        MeterInstallation[]        @relation("MeterInstallationCase")
+  askPaymentRows               AskPayment[]               @relation("AskPaymentCase")
+  tariffCheckRows              TariffCheck[]              @relation("TariffCheckCase")
+  makeReferenceRows            MakeReference[]            @relation("MakeReferenceCase")
+  inverterReadings             InverterReading[]
+  handoverRows                 Handover[]                 @relation("HandoverCase")
+  issues                       Issue[]
+  issueTracker                 IssueTracker[]
+  paymentSends                 PaymentDetailsSent[]
+  whatsappMessages             WhatsappMessage[]
+  assignments                  Assignment[]
+  attachments                  Attachment[] // ownershipDocument and every page file
 
   @@index([stage])
   @@map("cases")
@@ -529,6 +537,36 @@ model RunoWebhookEvent {
   @@map("runo_webhook_events")
 }
 
+// Calls reported by Runo CRM through the webhook (call event + recording link), one row per Runo callId.
+model CallLog {
+  callId          String    @id @map("call_id")
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  callerId        String    @default("") @map("caller_id")
+  calledBy        String    @default("") @map("called_by")
+  userPhone       String    @default("") @map("user_phone")
+  customerName    String    @default("") @map("customer_name")
+  customerId      String    @default("") @map("customer_id")
+  phoneNumber     String    @default("") @map("phone_number")
+  phoneDigits     String    @default("") @map("phone_digits")
+  callType        String    @default("") @map("call_type")
+  tag             String?
+  startTime       DateTime? @map("start_time") @db.Timestamptz(3)
+  durationSeconds Int       @default(0) @map("duration_seconds")
+  runoCreatedAt   DateTime? @map("runo_created_at") @db.Timestamptz(3)
+  processId       String    @default("") @map("process_id")
+  recordingUrl    String    @default("") @map("recording_url")
+  recordingAt     DateTime? @map("recording_at") @db.Timestamptz(3)
+  leadId          String?   @map("lead_id")
+  caseId          String?   @map("case_id")
+
+  @@index([phoneDigits], map: "call_logs_phone_idx")
+  @@index([startTime], map: "call_logs_start_idx")
+  @@index([leadId], map: "call_logs_lead_idx")
+  @@index([caseId], map: "call_logs_case_idx")
+  @@map("call_logs")
+}
+
 // Issues & Problems page (PMSG Issues and Problems sheet): report -> assign responsible person -> resolution.
 // The case does not move. Not the same as `Issue` above (send-back to Document Receive).
 model IssueTracker {
@@ -559,6 +597,7 @@ model IssueTracker {
   issueType         String    @default("") @map("issue_type") // "" or "Revert"
   revertFromStep    String?   @map("revert_from_step") // Revert: the page the case was reverted from (the row closes when the case reaches it again)
   revertToStep      String?   @map("revert_to_step") // Revert: the page the case was sent back to
+  customerInforms   Json      @default("[]") @map("customer_informs") // Inform Customer: manual messages [{at, by, message, mobile}]
   version           Int       @default(1)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   case              Case?     @relation(fields: [caseId], references: [id], onDelete: SetNull)
@@ -590,16 +629,22 @@ model RefreshToken {
 
 // Login PMSG > Upload MIS: one row per BP SC Number of every uploaded MIS file (later uploads update it).
 model LoginMis {
-  id               Int      @id @default(autoincrement())
-  bpScNumber       String   @unique @map("bp_sc_number")
-  discomName       String   @default("") @map("discom_name")
-  subDivisionName  String   @default("") @map("sub_division_name")
-  customerName     String   @default("") @map("customer_name")
-  mobileNumber     String   @default("") @map("mobile_number")
-  proposedCapacity String   @default("") @map("proposed_capacity") // Proposed Capacity (kWp)
-  status           String   @default("") // portal Status as written in the file
-  version          Int      @default(1)
-  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  id                   Int       @id @default(autoincrement())
+  bpScNumber           String    @unique @map("bp_sc_number")
+  discomName           String    @default("") @map("discom_name")
+  subDivisionName      String    @default("") @map("sub_division_name")
+  customerName         String    @default("") @map("customer_name")
+  mobileNumber         String    @default("") @map("mobile_number")
+  proposedCapacity     String    @default("") @map("proposed_capacity") // Proposed Capacity (kWp)
+  status               String    @default("") // portal Status as written in the file
+  statusChangedAt      DateTime  @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  portalApprovalDate   DateTime? @map("portal_approval_date") @db.Date
+  subsidyRedeemDate    DateTime? @map("subsidy_redeem_date") @db.Date
+  subsidyReference     String?   @map("subsidy_reference")
+  centralDisbursalDate DateTime? @map("central_disbursal_date") @db.Date
+  stateDisbursalDate   DateTime? @map("state_disbursal_date") @db.Date
+  version              Int       @default(1)
+  updatedAt            DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   @@map("login_mis")
 }
@@ -664,20 +709,20 @@ model Assignment {
 // the BP SC Number typed here is cases.bp_sc_number.
 model DocumentReceive {
   id                 Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId             String    @map("case_id")
+  attempt            Int       @default(1)
+  timestamp          DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate        DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate         DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode           String?   @map("hold_code") // H01..H22
+  holdReason         String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate          DateTime? @map("retry_date") @db.Date
+  workStatus         String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark             String?
+  submittedBy        String?   @map("submitted_by")
+  extra              Json? // any other value saved by the page (older fields included)
+  version            Int       @default(1) // optimistic lock: raised by a trigger on every update
   receivedThrough    String?   @map("received_through")
   receivedDate       DateTime? @map("received_date") @db.Date
   systemType         String?   @map("system_type")
@@ -704,14 +749,14 @@ model DocumentReceive {
   correctionType     String?   @map("correction_type")
   correctionReason   String?   @map("correction_reason")
   verificationResult String?   @map("verification_result")
-  aadhaarFiles           Json @default("[]") @map("aadhaar_files") // documentReceive upload: [{url, name, type?}]
-  panFiles               Json @default("[]") @map("pan_files") // documentReceive upload: [{url, name, type?}]
-  passbookFiles          Json @default("[]") @map("passbook_files") // documentReceive upload: [{url, name, type?}]
-  billFiles              Json @default("[]") @map("bill_files") // documentReceive upload: [{url, name, type?}]
-  terracePhotoFiles      Json @default("[]") @map("terrace_photo_files") // documentReceive upload: [{url, name, type?}]
-  ownershipFiles         Json @default("[]") @map("ownership_files") // documentReceive upload: [{url, name, type?}]
-  case        Case      @relation("DocumentReceiveCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("DocumentReceiveHold", fields: [holdCode], references: [code])
+  aadhaarFiles       Json      @default("[]") @map("aadhaar_files") // documentReceive upload: [{url, name, type?}]
+  panFiles           Json      @default("[]") @map("pan_files") // documentReceive upload: [{url, name, type?}]
+  passbookFiles      Json      @default("[]") @map("passbook_files") // documentReceive upload: [{url, name, type?}]
+  billFiles          Json      @default("[]") @map("bill_files") // documentReceive upload: [{url, name, type?}]
+  terracePhotoFiles  Json      @default("[]") @map("terrace_photo_files") // documentReceive upload: [{url, name, type?}]
+  ownershipFiles     Json      @default("[]") @map("ownership_files") // documentReceive upload: [{url, name, type?}]
+  case               Case      @relation("DocumentReceiveCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold               HoldCode? @relation("DocumentReceiveHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -720,27 +765,27 @@ model DocumentReceive {
 
 // Document Verification & Name Check: each document ticked Verified (step key: nameCheck)
 model DocumentVerification {
-  id               Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  aadhaarVerified  Boolean? @map("aadhaar_verified")
-  panVerified      Boolean? @map("pan_verified")
-  passbookVerified Boolean? @map("passbook_verified")
-  billVerified     Boolean? @map("bill_verified")
-  case        Case      @relation("DocumentVerificationCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("DocumentVerificationHold", fields: [holdCode], references: [code])
+  id               Int       @id @default(autoincrement())
+  caseId           String    @map("case_id")
+  attempt          Int       @default(1)
+  timestamp        DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate      DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate       DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode         String?   @map("hold_code") // H01..H22
+  holdReason       String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate        DateTime? @map("retry_date") @db.Date
+  workStatus       String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark           String?
+  submittedBy      String?   @map("submitted_by")
+  extra            Json? // any other value saved by the page (older fields included)
+  version          Int       @default(1) // optimistic lock: raised by a trigger on every update
+  aadhaarVerified  Boolean?  @map("aadhaar_verified")
+  panVerified      Boolean?  @map("pan_verified")
+  passbookVerified Boolean?  @map("passbook_verified")
+  billVerified     Boolean?  @map("bill_verified")
+  case             Case      @relation("DocumentVerificationCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold             HoldCode? @relation("DocumentVerificationHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -749,26 +794,26 @@ model DocumentVerification {
 
 // Login PMSG (step key: login)
 model LoginPmsg {
-  id            Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  loginCheck    String?  @map("login_check")
-  applicationNo String?  @map("application_no")
+  id            Int       @id @default(autoincrement())
+  caseId        String    @map("case_id")
+  attempt       Int       @default(1)
+  timestamp     DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate   DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate    DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode      String?   @map("hold_code") // H01..H22
+  holdReason    String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate     DateTime? @map("retry_date") @db.Date
+  workStatus    String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark        String?
+  submittedBy   String?   @map("submitted_by")
+  extra         Json? // any other value saved by the page (older fields included)
+  version       Int       @default(1) // optimistic lock: raised by a trigger on every update
+  loginCheck    String?   @map("login_check")
+  applicationNo String?   @map("application_no")
   route         String?
-  case        Case      @relation("LoginPmsgCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("LoginPmsgHold", fields: [holdCode], references: [code])
+  case          Case      @relation("LoginPmsgCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold          HoldCode? @relation("LoginPmsgHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -777,25 +822,25 @@ model LoginPmsg {
 
 // Name Correction (step key: nameCorrection)
 model NameCorrection {
-  id            Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  correctedName String?  @map("corrected_name")
-  correctionFiles        Json @default("[]") @map("correction_files") // nameCorrection upload: [{url, name, type?}]
-  case        Case      @relation("NameCorrectionCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("NameCorrectionHold", fields: [holdCode], references: [code])
+  id              Int       @id @default(autoincrement())
+  caseId          String    @map("case_id")
+  attempt         Int       @default(1)
+  timestamp       DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate     DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate      DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode        String?   @map("hold_code") // H01..H22
+  holdReason      String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate       DateTime? @map("retry_date") @db.Date
+  workStatus      String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark          String?
+  submittedBy     String?   @map("submitted_by")
+  extra           Json? // any other value saved by the page (older fields included)
+  version         Int       @default(1) // optimistic lock: raised by a trigger on every update
+  correctedName   String?   @map("corrected_name")
+  correctionFiles Json      @default("[]") @map("correction_files") // nameCorrection upload: [{url, name, type?}]
+  case            Case      @relation("NameCorrectionCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold            HoldCode? @relation("NameCorrectionHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -804,26 +849,26 @@ model NameCorrection {
 
 // Owner Change (step key: ownerChange)
 model OwnerChange {
-  id           Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  newOwnerName String?  @map("new_owner_name")
-  previousOwnerName String? @map("previous_owner_name") // the name before the change (the case then carries the new one)
-  ownerFiles             Json @default("[]") @map("owner_files") // ownerChange upload: [{url, name, type?}]
-  case        Case      @relation("OwnerChangeCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("OwnerChangeHold", fields: [holdCode], references: [code])
+  id                Int       @id @default(autoincrement())
+  caseId            String    @map("case_id")
+  attempt           Int       @default(1)
+  timestamp         DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate       DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate        DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode          String?   @map("hold_code") // H01..H22
+  holdReason        String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate         DateTime? @map("retry_date") @db.Date
+  workStatus        String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark            String?
+  submittedBy       String?   @map("submitted_by")
+  extra             Json? // any other value saved by the page (older fields included)
+  version           Int       @default(1) // optimistic lock: raised by a trigger on every update
+  newOwnerName      String?   @map("new_owner_name")
+  previousOwnerName String?   @map("previous_owner_name") // the name before the change (the case then carries the new one)
+  ownerFiles        Json      @default("[]") @map("owner_files") // ownerChange upload: [{url, name, type?}]
+  case              Case      @relation("OwnerChangeCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold              HoldCode? @relation("OwnerChangeHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -832,26 +877,26 @@ model OwnerChange {
 
 // Consumer-Vendor Agreement (step key: agreementUpload)
 model Agreement {
-  id            Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  agreementDate DateTime? @map("agreement_date") @db.Date
-  stampAmount   Decimal?  @map("stamp_amount") @db.Decimal(14, 2)
-  agreementFiles         Json @default("[]") @map("agreement_files") // agreementUpload upload: [{url, name, type?}]
-  case        Case      @relation("AgreementCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("AgreementHold", fields: [holdCode], references: [code])
+  id             Int       @id @default(autoincrement())
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
+  agreementDate  DateTime? @map("agreement_date") @db.Date
+  stampAmount    Decimal?  @map("stamp_amount") @db.Decimal(14, 2)
+  agreementFiles Json      @default("[]") @map("agreement_files") // agreementUpload upload: [{url, name, type?}]
+  case           Case      @relation("AgreementCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("AgreementHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -861,20 +906,20 @@ model Agreement {
 // Survey List (step key: siteSurvey)
 model SiteSurvey {
   id                    Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId                String    @map("case_id")
+  attempt               Int       @default(1)
+  timestamp             DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate           DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate            DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt              DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode              String?   @map("hold_code") // H01..H22
+  holdReason            String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate             DateTime? @map("retry_date") @db.Date
+  workStatus            String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark                String?
+  submittedBy           String?   @map("submitted_by")
+  extra                 Json? // any other value saved by the page (older fields included)
+  version               Int       @default(1) // optimistic lock: raised by a trigger on every update
   surveyDate            DateTime? @map("survey_date") @db.Date
   surveyorName          String?   @map("surveyor_name")
   smartMeterPresent     String?   @map("smart_meter_present")
@@ -904,9 +949,9 @@ model SiteSurvey {
   installationDate      DateTime? @map("installation_date") @db.Date
   photosTaken           Json?     @map("photos_taken")
   surveyorRemarks       String?   @map("surveyor_remarks")
-  photoFiles             Json @default("[]") @map("photo_files") // siteSurvey upload: [{url, name, type?}]
-  case        Case      @relation("SiteSurveyCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("SiteSurveyHold", fields: [holdCode], references: [code])
+  photoFiles            Json      @default("[]") @map("photo_files") // siteSurvey upload: [{url, name, type?}]
+  case                  Case      @relation("SiteSurveyCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                  HoldCode? @relation("SiteSurveyHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -915,7 +960,7 @@ model SiteSurvey {
 
 // Payment Work Start (step key: paymentWorkStart)
 model PaymentWorkStart {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   caseId      String    @map("case_id")
   attempt     Int       @default(1)
   timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
@@ -930,7 +975,7 @@ model PaymentWorkStart {
   submittedBy String?   @map("submitted_by")
   extra       Json? // any other value saved by the page (older fields included)
   version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  paymentMode String?  @map("payment_mode")
+  paymentMode String?   @map("payment_mode")
   corridor    String?
   case        Case      @relation("PaymentWorkStartCase", fields: [caseId], references: [id], onDelete: Cascade)
   hold        HoldCode? @relation("PaymentWorkStartHold", fields: [holdCode], references: [code])
@@ -942,26 +987,26 @@ model PaymentWorkStart {
 
 // JanSamarth Application (step key: janSamarth)
 model Jansamarth {
-  id           Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  approvalDate DateTime? @map("approval_date") @db.Date
-  bankFileFiles          Json @default("[]") @map("bank_file_files") // janSamarth upload: [{url, name, type?}]
-  quotationFiles         Json @default("[]") @map("quotation_files") // JanSamarth Quotation Image: [{url, name, type?}]
-  case        Case      @relation("JansamarthCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("JansamarthHold", fields: [holdCode], references: [code])
+  id             Int       @id @default(autoincrement())
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
+  approvalDate   DateTime? @map("approval_date") @db.Date
+  bankFileFiles  Json      @default("[]") @map("bank_file_files") // janSamarth upload: [{url, name, type?}]
+  quotationFiles Json      @default("[]") @map("quotation_files") // JanSamarth Quotation Image: [{url, name, type?}]
+  case           Case      @relation("JansamarthCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("JansamarthHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -970,33 +1015,33 @@ model Jansamarth {
 
 // Bank File Ready (step key: bankFileReady)
 model BankFileReady {
-  id                      Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  id                      Int       @id @default(autoincrement())
+  caseId                  String    @map("case_id")
+  attempt                 Int       @default(1)
+  timestamp               DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate             DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate              DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt                DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode                String?   @map("hold_code") // H01..H22
+  holdReason              String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate               DateTime? @map("retry_date") @db.Date
+  workStatus              String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark                  String?
+  submittedBy             String?   @map("submitted_by")
+  extra                   Json? // any other value saved by the page (older fields included)
+  version                 Int       @default(1) // optimistic lock: raised by a trigger on every update
   bank                    String?
-  bankBranch              String?  @map("bank_branch")
-  bankQuotation           Decimal? @map("bank_quotation") @db.Decimal(14, 2)
-  responsiblePerson       String?  @map("responsible_person")
-  responsiblePersonType   String   @default("responsiblePerson") @map("responsible_person_type")
-  responsiblePersonMaster Master?  @relation("BankFileReady_responsiblePerson", fields: [responsiblePersonType, responsiblePerson], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
-  bankRoute               String?  @map("bank_route")
-  bankRouteType           String   @default("route") @map("bank_route_type")
-  bankRouteMaster         Master?  @relation("BankFileReady_bankRoute", fields: [bankRouteType, bankRoute], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
-  bankOffice              String?  @map("bank_office")
-  case        Case      @relation("BankFileReadyCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("BankFileReadyHold", fields: [holdCode], references: [code])
+  bankBranch              String?   @map("bank_branch")
+  bankQuotation           Decimal?  @map("bank_quotation") @db.Decimal(14, 2)
+  responsiblePerson       String?   @map("responsible_person")
+  responsiblePersonType   String    @default("responsiblePerson") @map("responsible_person_type")
+  responsiblePersonMaster Master?   @relation("BankFileReady_responsiblePerson", fields: [responsiblePersonType, responsiblePerson], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
+  bankRoute               String?   @map("bank_route")
+  bankRouteType           String    @default("route") @map("bank_route_type")
+  bankRouteMaster         Master?   @relation("BankFileReady_bankRoute", fields: [bankRouteType, bankRoute], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
+  bankOffice              String?   @map("bank_office")
+  case                    Case      @relation("BankFileReadyCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                    HoldCode? @relation("BankFileReadyHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1005,26 +1050,26 @@ model BankFileReady {
 
 // PHS & Loan Decision (step key: loanIssue)
 model LoanIssueResolution {
-  id               Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  loanDecision     String?  @map("loan_decision")
-  sanctionedAmount Decimal? @map("sanctioned_amount") @db.Decimal(14, 2)
-  rejectionReason  String?  @map("rejection_reason")
-  case        Case      @relation("LoanIssueResolutionCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("LoanIssueResolutionHold", fields: [holdCode], references: [code])
+  id               Int       @id @default(autoincrement())
+  caseId           String    @map("case_id")
+  attempt          Int       @default(1)
+  timestamp        DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate      DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate       DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode         String?   @map("hold_code") // H01..H22
+  holdReason       String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate        DateTime? @map("retry_date") @db.Date
+  workStatus       String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark           String?
+  submittedBy      String?   @map("submitted_by")
+  extra            Json? // any other value saved by the page (older fields included)
+  version          Int       @default(1) // optimistic lock: raised by a trigger on every update
+  loanDecision     String?   @map("loan_decision")
+  sanctionedAmount Decimal?  @map("sanctioned_amount") @db.Decimal(14, 2)
+  rejectionReason  String?   @map("rejection_reason")
+  case             Case      @relation("LoanIssueResolutionCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold             HoldCode? @relation("LoanIssueResolutionHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1033,24 +1078,24 @@ model LoanIssueResolution {
 
 // Receive First Installment (bank 70%) (step key: firstInstallment)
 model FirstInstallment {
-  id             Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  amountReceived Decimal? @map("amount_received") @db.Decimal(14, 2)
-  case        Case      @relation("FirstInstallmentCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("FirstInstallmentHold", fields: [holdCode], references: [code])
+  id             Int       @id @default(autoincrement())
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
+  amountReceived Decimal?  @map("amount_received") @db.Decimal(14, 2)
+  case           Case      @relation("FirstInstallmentCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("FirstInstallmentHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1059,24 +1104,24 @@ model FirstInstallment {
 
 // Receive DP (down payment) (step key: receiveDp)
 model ReceiveDp {
-  id             Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  amountReceived Decimal? @map("amount_received") @db.Decimal(14, 2)
-  case        Case      @relation("ReceiveDpCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("ReceiveDpHold", fields: [holdCode], references: [code])
+  id             Int       @id @default(autoincrement())
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
+  amountReceived Decimal?  @map("amount_received") @db.Decimal(14, 2)
+  case           Case      @relation("ReceiveDpCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("ReceiveDpHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1085,24 +1130,24 @@ model ReceiveDp {
 
 // 90% Payment Received? (Yes / No) (step key: cashPaymentReceived)
 model CashPaymentReceived {
-  id              Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  paymentReceived String?  @map("payment_received")
-  case        Case      @relation("CashPaymentReceivedCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("CashPaymentReceivedHold", fields: [holdCode], references: [code])
+  id              Int       @id @default(autoincrement())
+  caseId          String    @map("case_id")
+  attempt         Int       @default(1)
+  timestamp       DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate     DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate      DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode        String?   @map("hold_code") // H01..H22
+  holdReason      String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate       DateTime? @map("retry_date") @db.Date
+  workStatus      String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark          String?
+  submittedBy     String?   @map("submitted_by")
+  extra           Json? // any other value saved by the page (older fields included)
+  version         Int       @default(1) // optimistic lock: raised by a trigger on every update
+  paymentReceived String?   @map("payment_received")
+  case            Case      @relation("CashPaymentReceivedCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold            HoldCode? @relation("CashPaymentReceivedHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1111,25 +1156,25 @@ model CashPaymentReceived {
 
 // Check for Approval (Director) (step key: cashApproval)
 model CashApproval {
-  id         Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  approver   String?
-  approvalFiles          Json @default("[]") @map("approval_files") // cashApproval upload: [{url, name, type?}]
-  case        Case      @relation("CashApprovalCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("CashApprovalHold", fields: [holdCode], references: [code])
+  id            Int       @id @default(autoincrement())
+  caseId        String    @map("case_id")
+  attempt       Int       @default(1)
+  timestamp     DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate   DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate    DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode      String?   @map("hold_code") // H01..H22
+  holdReason    String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate     DateTime? @map("retry_date") @db.Date
+  workStatus    String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark        String?
+  submittedBy   String?   @map("submitted_by")
+  extra         Json? // any other value saved by the page (older fields included)
+  version       Int       @default(1) // optimistic lock: raised by a trigger on every update
+  approver      String?
+  approvalFiles Json      @default("[]") @map("approval_files") // cashApproval upload: [{url, name, type?}]
+  case          Case      @relation("CashApprovalCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold          HoldCode? @relation("CashApprovalHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1138,28 +1183,28 @@ model CashApproval {
 
 // Subsidy Cheque Documents (Odisha) (step key: subsidyChequeReady)
 model SubsidyChequeReady {
-  id                 Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  balanceAmount      Decimal? @map("balance_amount") @db.Decimal(14, 2)
-  balanceReceived    Decimal? @map("balance_received") @db.Decimal(14, 2)
-  centralChequeNo    String?  @map("central_cheque_no")
-  stateChequeNo      String?  @map("state_cheque_no")
-  agreementConfirmed String?  @map("agreement_confirmed")
-  case        Case      @relation("SubsidyChequeReadyCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("SubsidyChequeReadyHold", fields: [holdCode], references: [code])
+  id                 Int       @id @default(autoincrement())
+  caseId             String    @map("case_id")
+  attempt            Int       @default(1)
+  timestamp          DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate        DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate         DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode           String?   @map("hold_code") // H01..H22
+  holdReason         String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate          DateTime? @map("retry_date") @db.Date
+  workStatus         String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark             String?
+  submittedBy        String?   @map("submitted_by")
+  extra              Json? // any other value saved by the page (older fields included)
+  version            Int       @default(1) // optimistic lock: raised by a trigger on every update
+  balanceAmount      Decimal?  @map("balance_amount") @db.Decimal(14, 2)
+  balanceReceived    Decimal?  @map("balance_received") @db.Decimal(14, 2)
+  centralChequeNo    String?   @map("central_cheque_no")
+  stateChequeNo      String?   @map("state_cheque_no")
+  agreementConfirmed String?   @map("agreement_confirmed")
+  case               Case      @relation("SubsidyChequeReadyCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold               HoldCode? @relation("SubsidyChequeReadyHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1169,29 +1214,29 @@ model SubsidyChequeReady {
 // Accounts Cash Receipt (step key: cashReceipt)
 model CashReceipt {
   id             Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
   receiptStatus  String?   @map("receipt_status")
   receiptNo      String?   @map("receipt_no")
   amountReceived Decimal?  @map("amount_received") @db.Decimal(14, 2)
   receiptDate    DateTime? @map("receipt_date") @db.Date
   signedBy       String?   @map("signed_by")
-  receiptFiles           Json @default("[]") @map("receipt_files") // cashReceipt upload: [{url, name, type?}]
-  invoiceFiles           Json @default("[]") @map("invoice_files") // cashReceipt upload: [{url, name, type?}]
-  case        Case      @relation("CashReceiptCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("CashReceiptHold", fields: [holdCode], references: [code])
+  receiptFiles   Json      @default("[]") @map("receipt_files") // cashReceipt upload: [{url, name, type?}]
+  invoiceFiles   Json      @default("[]") @map("invoice_files") // cashReceipt upload: [{url, name, type?}]
+  case           Case      @relation("CashReceiptCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("CashReceiptHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1200,58 +1245,57 @@ model CashReceipt {
 
 // Dispatch (Loan) (step key: dispatch)
 model Dispatch {
-  id           Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  dispatchDate DateTime? @map("dispatch_date") @db.Date
-  materialList String?   @map("material_list")
-  dispatchedBy String?   @map("dispatched_by")
-  deliveredBy  String?   @map("delivered_by")
-  tpwodlReference String? @map("tpwodl_reference") // Odisha, Cash / Subsidy Cheque (merged from cash_dispatch)
-  case        Case      @relation("DispatchCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("DispatchHold", fields: [holdCode], references: [code])
+  id              Int       @id @default(autoincrement())
+  caseId          String    @map("case_id")
+  attempt         Int       @default(1)
+  timestamp       DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate     DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate      DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode        String?   @map("hold_code") // H01..H22
+  holdReason      String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate       DateTime? @map("retry_date") @db.Date
+  workStatus      String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark          String?
+  submittedBy     String?   @map("submitted_by")
+  extra           Json? // any other value saved by the page (older fields included)
+  version         Int       @default(1) // optimistic lock: raised by a trigger on every update
+  dispatchDate    DateTime? @map("dispatch_date") @db.Date
+  materialList    String?   @map("material_list")
+  dispatchedBy    String?   @map("dispatched_by")
+  deliveredBy     String?   @map("delivered_by")
+  tpwodlReference String?   @map("tpwodl_reference") // Odisha, Cash / Subsidy Cheque (merged from cash_dispatch)
+  case            Case      @relation("DispatchCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold            HoldCode? @relation("DispatchHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
   @@map("dispatch")
 }
 
-
 // Assign Installer (step key: assignInstaller)
 model AssignInstaller {
   id                  Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId              String    @map("case_id")
+  attempt             Int       @default(1)
+  timestamp           DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate         DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate          DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode            String?   @map("hold_code") // H01..H22
+  holdReason          String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate           DateTime? @map("retry_date") @db.Date
+  workStatus          String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark              String?
+  submittedBy         String?   @map("submitted_by")
+  extra               Json? // any other value saved by the page (older fields included)
+  version             Int       @default(1) // optimistic lock: raised by a trigger on every update
   installerName       String?   @map("installer_name")
   installerNameType   String    @default("installer") @map("installer_type")
   installerNameMaster Master?   @relation("AssignInstaller_installerName", fields: [installerNameType, installerName], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
   assignDate          DateTime? @map("assign_date") @db.Date
-  case        Case      @relation("AssignInstallerCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("AssignInstallerHold", fields: [holdCode], references: [code])
+  case                Case      @relation("AssignInstallerCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                HoldCode? @relation("AssignInstallerHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1261,29 +1305,29 @@ model AssignInstaller {
 // Installation Pending (step key: installationComplete)
 model InstallationComplete {
   id                  Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId              String    @map("case_id")
+  attempt             Int       @default(1)
+  timestamp           DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate         DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate          DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode            String?   @map("hold_code") // H01..H22
+  holdReason          String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate           DateTime? @map("retry_date") @db.Date
+  workStatus          String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark              String?
+  submittedBy         String?   @map("submitted_by")
+  extra               Json? // any other value saved by the page (older fields included)
+  version             Int       @default(1) // optimistic lock: raised by a trigger on every update
   installationDate    DateTime? @map("installation_date") @db.Date
   installerName       String?   @map("installer_name")
   installerNameType   String    @default("installer") @map("installer_type")
   installerNameMaster Master?   @relation("InstallationComplete_installerName", fields: [installerNameType, installerName], references: [type, value], onUpdate: Cascade, onDelete: Restrict)
-  panelSerialFiles       Json @default("[]") @map("panel_serial_files") // installationComplete upload: [{url, name, type?}]
-  inverterSerialFiles    Json @default("[]") @map("inverter_serial_files") // installationComplete upload: [{url, name, type?}]
-  plantGeotagFiles       Json @default("[]") @map("plant_geotag_files") // installationComplete upload: [{url, name, type?}]
-  case        Case      @relation("InstallationCompleteCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("InstallationCompleteHold", fields: [holdCode], references: [code])
+  panelSerialFiles    Json      @default("[]") @map("panel_serial_files") // installationComplete upload: [{url, name, type?}]
+  inverterSerialFiles Json      @default("[]") @map("inverter_serial_files") // installationComplete upload: [{url, name, type?}]
+  plantGeotagFiles    Json      @default("[]") @map("plant_geotag_files") // installationComplete upload: [{url, name, type?}]
+  case                Case      @relation("InstallationCompleteCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                HoldCode? @relation("InstallationCompleteHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1292,29 +1336,29 @@ model InstallationComplete {
 
 // Bill & DCR (step key: billDcr)
 model BillDcr {
-  id           Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  billNo       String?   @map("bill_no")
-  dcrNo        String?   @map("dcr_no")
-  documentDate DateTime? @map("document_date") @db.Date
-  invoiceFiles           Json @default("[]") @map("invoice_files") // billDcr upload: [{url, name, type?}]
-  dcrFiles               Json @default("[]") @map("dcr_files") // billDcr upload: [{url, name, type?}]
-  workCompletionFiles    Json @default("[]") @map("work_completion_files") // billDcr upload: [{url, name, type?}]
-  case        Case      @relation("BillDcrCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("BillDcrHold", fields: [holdCode], references: [code])
+  id                  Int       @id @default(autoincrement())
+  caseId              String    @map("case_id")
+  attempt             Int       @default(1)
+  timestamp           DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate         DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate          DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode            String?   @map("hold_code") // H01..H22
+  holdReason          String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate           DateTime? @map("retry_date") @db.Date
+  workStatus          String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark              String?
+  submittedBy         String?   @map("submitted_by")
+  extra               Json? // any other value saved by the page (older fields included)
+  version             Int       @default(1) // optimistic lock: raised by a trigger on every update
+  billNo              String?   @map("bill_no")
+  dcrNo               String?   @map("dcr_no")
+  documentDate        DateTime? @map("document_date") @db.Date
+  invoiceFiles        Json      @default("[]") @map("invoice_files") // billDcr upload: [{url, name, type?}]
+  dcrFiles            Json      @default("[]") @map("dcr_files") // billDcr upload: [{url, name, type?}]
+  workCompletionFiles Json      @default("[]") @map("work_completion_files") // billDcr upload: [{url, name, type?}]
+  case                Case      @relation("BillDcrCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                HoldCode? @relation("BillDcrHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1324,25 +1368,25 @@ model BillDcr {
 // Portal Installation Submission (step key: portalInstallation)
 model PortalInstallation {
   id             Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
   applicationNo  String?   @map("application_no")
   submissionDate DateTime? @map("submission_date") @db.Date
   portalFiles    Json      @default("[]") @map("portal_files") // portalInstallation upload: [{url, name, type?}]
-  case        Case      @relation("PortalInstallationCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("PortalInstallationHold", fields: [holdCode], references: [code])
+  case           Case      @relation("PortalInstallationCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("PortalInstallationHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1352,27 +1396,27 @@ model PortalInstallation {
 // Submit Inspection File (step key: inspectionFile)
 model InspectionFile {
   id              Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId          String    @map("case_id")
+  attempt         Int       @default(1)
+  timestamp       DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate     DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate      DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode        String?   @map("hold_code") // H01..H22
+  holdReason      String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate       DateTime? @map("retry_date") @db.Date
+  workStatus      String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark          String?
+  submittedBy     String?   @map("submitted_by")
+  extra           Json? // any other value saved by the page (older fields included)
+  version         Int       @default(1) // optimistic lock: raised by a trigger on every update
   inspectionRoute String?   @map("inspection_route")
   filedDate       DateTime? @map("filed_date") @db.Date
   filedBy         String?   @map("filed_by")
   routeLeadTime   Decimal?  @map("route_lead_time") @db.Decimal(8, 2)
-  inspectionFiles        Json @default("[]") @map("inspection_files") // inspectionFile upload: [{url, name, type?}]
-  case        Case      @relation("InspectionFileCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("InspectionFileHold", fields: [holdCode], references: [code])
+  inspectionFiles Json      @default("[]") @map("inspection_files") // inspectionFile upload: [{url, name, type?}]
+  case            Case      @relation("InspectionFileCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold            HoldCode? @relation("InspectionFileHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1409,26 +1453,26 @@ model JeInspection {
 // Generation & Wi-Fi (step key: generationWifi)
 model GenerationWifi {
   id                Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId            String    @map("case_id")
+  attempt           Int       @default(1)
+  timestamp         DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate       DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate        DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode          String?   @map("hold_code") // H01..H22
+  holdReason        String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate         DateTime? @map("retry_date") @db.Date
+  workStatus        String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark            String?
+  submittedBy       String?   @map("submitted_by")
+  extra             Json? // any other value saved by the page (older fields included)
+  version           Int       @default(1) // optimistic lock: raised by a trigger on every update
   configurationDate DateTime? @map("configuration_date") @db.Date
   inverterId        String?   @map("inverter_id")
   loginShared       String?   @map("login_shared")
   plantSwitchedOn   String?   @map("plant_switched_on")
-  case        Case      @relation("GenerationWifiCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("GenerationWifiHold", fields: [holdCode], references: [code])
+  case              Case      @relation("GenerationWifiCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold              HoldCode? @relation("GenerationWifiHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1438,26 +1482,26 @@ model GenerationWifi {
 // Portal Inspection Approval (step key: portalInspectionApproval)
 model PortalInspectionApproval {
   id                 Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId             String    @map("case_id")
+  attempt            Int       @default(1)
+  timestamp          DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate        DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate         DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode           String?   @map("hold_code") // H01..H22
+  holdReason         String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate          DateTime? @map("retry_date") @db.Date
+  workStatus         String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark             String?
+  submittedBy        String?   @map("submitted_by")
+  extra              Json? // any other value saved by the page (older fields included)
+  version            Int       @default(1) // optimistic lock: raised by a trigger on every update
   portalStatus       String?   @map("portal_status") // Approved / Revert
   portalApprovalDate DateTime? @map("portal_approval_date") @db.Date
   reverification     String?
   duplicateSerial    String?   @map("duplicate_serial")
-  case        Case      @relation("PortalInspectionApprovalCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("PortalInspectionApprovalHold", fields: [holdCode], references: [code])
+  case               Case      @relation("PortalInspectionApprovalCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold               HoldCode? @relation("PortalInspectionApprovalHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1466,25 +1510,25 @@ model PortalInspectionApproval {
 
 // Final 30% Bank File (loan) (step key: finalBankFile)
 model FinalBankFile {
-  id            Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  submittedDate DateTime? @map("submitted_date") @db.Date
-  finalBankFiles         Json @default("[]") @map("final_bank_files") // finalBankFile upload: [{url, name, type?}]
-  case        Case      @relation("FinalBankFileCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("FinalBankFileHold", fields: [holdCode], references: [code])
+  id             Int       @id @default(autoincrement())
+  caseId         String    @map("case_id")
+  attempt        Int       @default(1)
+  timestamp      DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate    DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate     DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode       String?   @map("hold_code") // H01..H22
+  holdReason     String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate      DateTime? @map("retry_date") @db.Date
+  workStatus     String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark         String?
+  submittedBy    String?   @map("submitted_by")
+  extra          Json? // any other value saved by the page (older fields included)
+  version        Int       @default(1) // optimistic lock: raised by a trigger on every update
+  submittedDate  DateTime? @map("submitted_date") @db.Date
+  finalBankFiles Json      @default("[]") @map("final_bank_files") // finalBankFile upload: [{url, name, type?}]
+  case           Case      @relation("FinalBankFileCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold           HoldCode? @relation("FinalBankFileHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1494,24 +1538,24 @@ model FinalBankFile {
 // Final 30% Received (loan) (step key: finalBankPayment)
 model FinalBankPayment {
   id           Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId       String    @map("case_id")
+  attempt      Int       @default(1)
+  timestamp    DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate  DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate   DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode     String?   @map("hold_code") // H01..H22
+  holdReason   String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate    DateTime? @map("retry_date") @db.Date
+  workStatus   String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark       String?
+  submittedBy  String?   @map("submitted_by")
+  extra        Json? // any other value saved by the page (older fields included)
+  version      Int       @default(1) // optimistic lock: raised by a trigger on every update
   amount       Decimal?  @db.Decimal(14, 2)
   receivedDate DateTime? @map("received_date") @db.Date
-  case        Case      @relation("FinalBankPaymentCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("FinalBankPaymentHold", fields: [holdCode], references: [code])
+  case         Case      @relation("FinalBankPaymentCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold         HoldCode? @relation("FinalBankPaymentHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1521,24 +1565,24 @@ model FinalBankPayment {
 // Subsidy Redeem (step key: subsidyRedeem)
 model SubsidyRedeem {
   id               Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId           String    @map("case_id")
+  attempt          Int       @default(1)
+  timestamp        DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate      DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate       DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode         String?   @map("hold_code") // H01..H22
+  holdReason       String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate        DateTime? @map("retry_date") @db.Date
+  workStatus       String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark           String?
+  submittedBy      String?   @map("submitted_by")
+  extra            Json? // any other value saved by the page (older fields included)
+  version          Int       @default(1) // optimistic lock: raised by a trigger on every update
   redeemDate       DateTime? @map("redeem_date") @db.Date
   subsidyReference String?   @map("subsidy_reference")
-  case        Case      @relation("SubsidyRedeemCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("SubsidyRedeemHold", fields: [holdCode], references: [code])
+  case             Case      @relation("SubsidyRedeemCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold             HoldCode? @relation("SubsidyRedeemHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1548,24 +1592,24 @@ model SubsidyRedeem {
 // Subsidy Disbursal (step key: subsidyDisbursal)
 model SubsidyDisbursal {
   id                   Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId               String    @map("case_id")
+  attempt              Int       @default(1)
+  timestamp            DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate          DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate           DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt             DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode             String?   @map("hold_code") // H01..H22
+  holdReason           String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate            DateTime? @map("retry_date") @db.Date
+  workStatus           String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark               String?
+  submittedBy          String?   @map("submitted_by")
+  extra                Json? // any other value saved by the page (older fields included)
+  version              Int       @default(1) // optimistic lock: raised by a trigger on every update
   centralDisbursalDate DateTime? @map("central_disbursal_date") @db.Date
   stateDisbursalDate   DateTime? @map("state_disbursal_date") @db.Date
-  case        Case      @relation("SubsidyDisbursalCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("SubsidyDisbursalHold", fields: [holdCode], references: [code])
+  case                 Case      @relation("SubsidyDisbursalCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                 HoldCode? @relation("SubsidyDisbursalHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1575,25 +1619,25 @@ model SubsidyDisbursal {
 // Subsidy Cheques Deposit (Odisha) (step key: chequeDeposit)
 model ChequeDeposit {
   id                 Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId             String    @map("case_id")
+  attempt            Int       @default(1)
+  timestamp          DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate        DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate         DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode           String?   @map("hold_code") // H01..H22
+  holdReason         String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate          DateTime? @map("retry_date") @db.Date
+  workStatus         String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark             String?
+  submittedBy        String?   @map("submitted_by")
+  extra              Json? // any other value saved by the page (older fields included)
+  version            Int       @default(1) // optimistic lock: raised by a trigger on every update
   centralDepositDate DateTime? @map("central_deposit_date") @db.Date
   stateDepositDate   DateTime? @map("state_deposit_date") @db.Date
   chequeStatus       String?   @map("cheque_status")
-  case        Case      @relation("ChequeDepositCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("ChequeDepositHold", fields: [holdCode], references: [code])
+  case               Case      @relation("ChequeDepositCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold               HoldCode? @relation("ChequeDepositHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1603,27 +1647,27 @@ model ChequeDeposit {
 // Balance Clearance (step key: balanceClearance)
 model BalanceClearance {
   id               Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId           String    @map("case_id")
+  attempt          Int       @default(1)
+  timestamp        DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate      DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate       DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode         String?   @map("hold_code") // H01..H22
+  holdReason       String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate        DateTime? @map("retry_date") @db.Date
+  workStatus       String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark           String?
+  submittedBy      String?   @map("submitted_by")
+  extra            Json? // any other value saved by the page (older fields included)
+  version          Int       @default(1) // optimistic lock: raised by a trigger on every update
   totalAmount      Decimal?  @map("total_amount") @db.Decimal(14, 2)
   discount         Decimal?  @db.Decimal(14, 2)
   amountReceived   Decimal?  @map("amount_received") @db.Decimal(14, 2)
   remainingBalance Decimal?  @map("remaining_balance") @db.Decimal(14, 2)
   clearanceDate    DateTime? @map("clearance_date") @db.Date
-  case        Case      @relation("BalanceClearanceCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("BalanceClearanceHold", fields: [holdCode], references: [code])
+  case             Case      @relation("BalanceClearanceCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold             HoldCode? @relation("BalanceClearanceHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1633,20 +1677,20 @@ model BalanceClearance {
 // Warranty & Handover (step key: warranty)
 model Warranty {
   id                    Int       @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+  caseId                String    @map("case_id")
+  attempt               Int       @default(1)
+  timestamp             DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate           DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate            DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt              DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode              String?   @map("hold_code") // H01..H22
+  holdReason            String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate             DateTime? @map("retry_date") @db.Date
+  workStatus            String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark                String?
+  submittedBy           String?   @map("submitted_by")
+  extra                 Json? // any other value saved by the page (older fields included)
+  version               Int       @default(1) // optimistic lock: raised by a trigger on every update
   balanceStatus         String?   @map("balance_status")
   balanceDue            Decimal?  @map("balance_due") @db.Decimal(14, 2)
   balanceRecovered      Decimal?  @map("balance_recovered") @db.Decimal(14, 2)
@@ -1656,8 +1700,8 @@ model Warranty {
   inverterRegistration  String?   @map("inverter_registration")
   warrantyDate          DateTime? @map("warranty_date") @db.Date
   handoverKitGiven      Boolean?  @map("handover_kit_given")
-  case        Case      @relation("WarrantyCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("WarrantyHold", fields: [holdCode], references: [code])
+  case                  Case      @relation("WarrantyCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold                  HoldCode? @relation("WarrantyHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1669,9 +1713,9 @@ model Warranty {
 // customer_name, MOBILE_NO -> mobile_number, ADDRESS_1 -> village (all four required). Re-importing updates the row
 // with the same SCNO. The BP SC Number field of the Lead form suggests these numbers and fills name, mobile and village.
 model SuggestionData {
-  bpScNumber   String @id @map("bp_sc_number") // SCNO
-  customerName String @map("customer_name") // NAME
-  mobileNumber String @map("mobile_number") // MOBILE_NO
+  bpScNumber   String  @id @map("bp_sc_number") // SCNO
+  customerName String  @map("customer_name") // NAME
+  mobileNumber String  @map("mobile_number") // MOBILE_NO
   village      String // ADDRESS_1
   // Optional, from the BWED Billing file: SECTION_NAME (col B), Ph (H), CD (N), TPWODL_ARR_<month> (Z), PRE_VESTING_ARR_<month> (X = Wesco).
   sectionName  String? @map("section_name")
@@ -1690,8 +1734,22 @@ model WorkingHours {
   openMinute  Int     @default(540) @map("open_minute")
   closeMinute Int     @default(1080) @map("close_minute")
   sundayOff   Boolean @default(true) @map("sunday_off")
+  weekOff     Int     @default(1) @map("week_off") // weekly off days as a bit mask, bit 0 = Sunday ... bit 6 = Saturday
 
   @@map("working_hours")
+}
+
+// Settings > TAT > Holidays: skipped by hours / minutes / working-days TAT, for one state or both.
+model Holiday {
+  id          Int      @id @default(autoincrement())
+  name        String   @default("")
+  holidayDate DateTime @map("holiday_date") @db.Date
+  yearly      Boolean  @default(false)
+  state       String   @default("Both") // Both | Chhattisgarh | Odisha
+
+  @@unique([holidayDate, state], map: "holidays_date_state_key")
+  @@index([holidayDate], map: "holidays_date_idx")
+  @@map("holidays")
 }
 
 // Settings > System Masters > Office: code + address, picked in Call Tracker when a visit is required.
@@ -1705,24 +1763,24 @@ model Office {
 
 // File Submission in Bank (step key: fileSubmission): the submitted bank file
 model FileSubmission {
-  id              Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  submissionFiles Json     @default("[]") @map("submission_files") // [{url, name, type?}]
-  case        Case      @relation("FileSubmissionCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("FileSubmissionHold", fields: [holdCode], references: [code])
+  id              Int       @id @default(autoincrement())
+  caseId          String    @map("case_id")
+  attempt         Int       @default(1)
+  timestamp       DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate     DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate      DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode        String?   @map("hold_code") // H01..H22
+  holdReason      String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate       DateTime? @map("retry_date") @db.Date
+  workStatus      String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark          String?
+  submittedBy     String?   @map("submitted_by")
+  extra           Json? // any other value saved by the page (older fields included)
+  version         Int       @default(1) // optimistic lock: raised by a trigger on every update
+  submissionFiles Json      @default("[]") @map("submission_files") // [{url, name, type?}]
+  case            Case      @relation("FileSubmissionCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold            HoldCode? @relation("FileSubmissionHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1731,25 +1789,25 @@ model FileSubmission {
 
 // Meter Installation (step key: meterInspection): meter images and geotag
 model MeterInstallation {
-  id               Int      @id @default(autoincrement())
-  caseId      String    @map("case_id")
-  attempt     Int       @default(1)
-  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
-  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
-  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
-  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
-  holdCode    String?   @map("hold_code") // H01..H22
-  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
-  retryDate   DateTime? @map("retry_date") @db.Date
-  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
-  remark      String?
-  submittedBy String?   @map("submitted_by")
-  extra       Json? // any other value saved by the page (older fields included)
-  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
-  meterImages      Json     @default("[]") @map("meter_images") // [{url, name, type?}]
-  meterGeotagFiles Json     @default("[]") @map("meter_geotag_files")
-  case        Case      @relation("MeterInstallationCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("MeterInstallationHold", fields: [holdCode], references: [code])
+  id               Int       @id @default(autoincrement())
+  caseId           String    @map("case_id")
+  attempt          Int       @default(1)
+  timestamp        DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate      DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + steps.tat_days
+  actualDate       DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done (sent back)
+  holdCode         String?   @map("hold_code") // H01..H22
+  holdReason       String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate        DateTime? @map("retry_date") @db.Date
+  workStatus       String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark           String?
+  submittedBy      String?   @map("submitted_by")
+  extra            Json? // any other value saved by the page (older fields included)
+  version          Int       @default(1) // optimistic lock: raised by a trigger on every update
+  meterImages      Json      @default("[]") @map("meter_images") // [{url, name, type?}]
+  meterGeotagFiles Json      @default("[]") @map("meter_geotag_files")
+  case             Case      @relation("MeterInstallationCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold             HoldCode? @relation("MeterInstallationHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1774,8 +1832,8 @@ model AskPayment {
   extra       Json? // any other value saved by the page (older fields included)
   version     Int       @default(1) // optimistic lock: raised by a trigger on every update
 
-  case        Case      @relation("AskPaymentCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("AskPaymentHold", fields: [holdCode], references: [code])
+  case Case      @relation("AskPaymentCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold HoldCode? @relation("AskPaymentHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
@@ -1800,10 +1858,84 @@ model TariffCheck {
   extra       Json? // any other value saved by the page (older fields included)
   version     Int       @default(1) // optimistic lock: raised by a trigger on every update
 
-  case        Case      @relation("TariffCheckCase", fields: [caseId], references: [id], onDelete: Cascade)
-  hold        HoldCode? @relation("TariffCheckHold", fields: [holdCode], references: [code])
+  case Case      @relation("TariffCheckCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold HoldCode? @relation("TariffCheckHold", fields: [holdCode], references: [code])
 
   @@unique([caseId, attempt])
   @@index([actualDate, plannedDate])
   @@map("tariff_code_check")
+}
+
+// Make Reference (step key: makeReference): Odisha cases only, opened after Dispatch and run in parallel with Assign Installer.
+// No fields of its own, only the visit.
+model MakeReference {
+  id          Int       @id @default(autoincrement())
+  caseId      String    @map("case_id")
+  attempt     Int       @default(1)
+  timestamp   DateTime  @default(now()) @db.Timestamptz(3) // arrived at the page
+  plannedDate DateTime? @map("planned_date") @db.Timestamptz(3) // timestamp + TAT
+  actualDate  DateTime? @map("actual_date") @db.Timestamptz(3) // done
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3) // left the page without being done
+  holdCode    String?   @map("hold_code") // H01..H22
+  holdReason  String?   @map("hold_reason") // only on pages with steps.can_hold
+  retryDate   DateTime? @map("retry_date") @db.Date
+  workStatus  String?   @map("work_status") // Done / Not Done / Send For Approval
+  remark      String?
+  submittedBy String?   @map("submitted_by")
+  extra       Json? // any other value saved by the page
+  version     Int       @default(1) // optimistic lock: raised by a trigger on every update
+
+  case Case      @relation("MakeReferenceCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold HoldCode? @relation("MakeReferenceHold", fields: [holdCode], references: [code])
+
+  @@unique([caseId, attempt])
+  @@index([actualDate, plannedDate])
+  @@map("make_reference")
+}
+
+// Handover (step key: handover): after Warranty. Receipt, Warranty Documents and Consumer Agreement are mandatory.
+model Handover {
+  id                     Int       @id @default(autoincrement())
+  caseId                 String    @map("case_id")
+  attempt                Int       @default(1)
+  timestamp              DateTime  @default(now()) @db.Timestamptz(3)
+  plannedDate            DateTime? @map("planned_date") @db.Timestamptz(3)
+  actualDate             DateTime? @map("actual_date") @db.Timestamptz(3)
+  closedAt               DateTime? @map("closed_at") @db.Timestamptz(3)
+  holdCode               String?   @map("hold_code")
+  holdReason             String?   @map("hold_reason")
+  retryDate              DateTime? @map("retry_date") @db.Date
+  workStatus             String?   @map("work_status")
+  remark                 String?
+  submittedBy            String?   @map("submitted_by")
+  extra                  Json?
+  version                Int       @default(1)
+  receiptFiles           Json      @default("[]") @map("receipt_files")
+  warrantyFiles          Json      @default("[]") @map("warranty_files")
+  consumerAgreementFiles Json      @default("[]") @map("consumer_agreement_files")
+
+  case Case      @relation("HandoverCase", fields: [caseId], references: [id], onDelete: Cascade)
+  hold HoldCode? @relation("HandoverHold", fields: [holdCode], references: [code])
+
+  @@unique([caseId, attempt])
+  @@index([actualDate, plannedDate])
+  @@map("handover")
+}
+
+// Monitoring: one inverter reading per case per day (commissioned cases with Wi-Fi available).
+model InverterReading {
+  id            Int      @id @default(autoincrement())
+  caseId        String   @map("case_id")
+  readingDate   DateTime @map("reading_date") @db.Date
+  generationKwh Decimal? @map("generation_kwh") @db.Decimal(10, 2)
+  status        String // Normal / Low generation / Offline / Fault
+  remark        String?
+  recordedBy    String?  @map("recorded_by")
+  recordedAt    DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  version       Int      @default(1)
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, readingDate])
+  @@map("inverter_readings")
 }

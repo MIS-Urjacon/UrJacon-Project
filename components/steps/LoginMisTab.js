@@ -23,6 +23,7 @@ async function saveToDatabase(fileName, items) {
     const rows = items.map((item) => ({ ...item, loggedIn: misLoggedIn(item) }));
     const byBp = new Map();
     const counts = { new: 0, changed: 0, same: 0 };
+    const autoUpdated = { portalApproval: 0, subsidyRedeem: 0, subsidyDisbursal: 0, cases: 0 };
     let duplicates = 0;
     for (let i = 0; i < rows.length; i += 2000) {
       const response = await fetch("/api/login-mis", {
@@ -34,9 +35,10 @@ async function saveToDatabase(fileName, items) {
       if (!response.ok) return { error: data.error || "Could not save the MIS." };
       for (const r of data.results) byBp.set(norm(r.bp), r);
       for (const key of Object.keys(counts)) counts[key] += data.counts[key];
+      for (const key of Object.keys(autoUpdated)) autoUpdated[key] += data.autoUpdated?.[key] ?? 0;
       duplicates += data.duplicates;
     }
-    return { byBp, counts, duplicates };
+    return { byBp, counts, autoUpdated, duplicates };
   } catch {
     return { error: "Could not save the MIS." };
   }
@@ -125,7 +127,7 @@ export default function LoginMisTab({ onUploaded }) {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-dark"><FileSpreadsheet size={20} /></span>
           <div>
             <div className="font-semibold text-slate-800">Upload MIS</div>
-            <p className="mt-0.5 text-sm text-slate-500">Upload the MIS file (.csv or .xlsx) in the template format.</p>
+            <p className="mt-0.5 text-sm text-slate-500">The original seven MIS columns are required. Portal/subsidy date and reference columns are optional.</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -154,12 +156,17 @@ export default function LoginMisTab({ onUploaded }) {
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{result.saved.error} The check below is still correct.</div>
           ) : result.saved && result.saved.counts.new === 0 && result.saved.counts.changed === 0 ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700">
-              Every row of this file is already saved with the same values, so nothing was saved again.
+              Every MIS row was already saved with the same values. Workflow automation was still checked.
             </div>
           ) : result.saved && (
             <div className="text-sm text-slate-500">
               Saved in the MIS table: <b className="text-slate-700">{result.saved.counts.new}</b> new · <b className="text-slate-700">{result.saved.counts.changed}</b> changed since an earlier upload · <b className="text-slate-700">{result.saved.counts.same}</b> already saved, no change
               {result.saved.duplicates > 0 && <> · {result.saved.duplicates} repeated BP SC in the file (last row kept)</>}
+            </div>
+          )}
+          {result.saved?.autoUpdated?.cases > 0 && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+              MIS auto-update: {result.saved.autoUpdated.portalApproval} portal approval · {result.saved.autoUpdated.subsidyRedeem} subsidy redeem · {result.saved.autoUpdated.subsidyDisbursal} subsidy disbursal ({result.saved.autoUpdated.cases} cases updated).
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

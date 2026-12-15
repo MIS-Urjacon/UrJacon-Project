@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 import { canSee, withAssignees } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
-import { surveyOpen } from "@/lib/workflow";
+import { surveyOpen, referenceOpen } from "@/lib/workflow";
 import { applyTableQuery, paginatedTable, readTableQuery, requestedFilterFields, tableFilterOptions } from "@/lib/tablePagination";
 import { useDb } from "@/lib/pg";
 import { loginMisCaseSummary, queryCasePage, queryLoginMisCases } from "@/lib/pipelineQueries";
@@ -13,6 +13,7 @@ import { canAccessPage } from "@/lib/access";
 const FILTER_FIELDS = {
   bp: (row) => row.bpScNumber,
   customer: (row) => row.customerName,
+  state: (row) => row.state,
 };
 
 export async function GET(request) {
@@ -38,7 +39,7 @@ export async function GET(request) {
   const tab = query.params.get("tab") || "pending";
   const issueTabs = query.params.get("issueTabs") === "1";
   const issuesInPending = query.params.get("issueTabs") === "pending"; // no Issue data tab: such a case stays in Pending, out of History
-  const waiting = rows.filter((row) => step === "siteSurvey" ? surveyOpen(row) : row.stage === step);
+  const waiting = rows.filter((row) => step === "siteSurvey" ? surveyOpen(row) : step === "makeReference" ? referenceOpen(row) : row.stage === step);
   const pending = issueTabs ? waiting.filter((row) => !row.issue?.open) : waiting;
   const issues = issueTabs ? waiting.filter((row) => row.issue?.open) : [];
   const history = rows.filter((row) => (row.steps?.[step]?.status === "done" || (step === "login" && row.steps?.login?.status === "hold" && row.stage !== "login")) && !((issueTabs || issuesInPending) && row.stage === step && row.issue?.open));

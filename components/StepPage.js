@@ -58,6 +58,7 @@ export default function StepPage({
   issuesInPending = false, // no Issue data tab: a case with an open issue stays in Pending (it is handled from Issues & Problems)
   extraTab, // optional: one more tab { key, label, Component } shown after History
   headerAction, // optional: (ctx) => node, shown at the right of the page title (ctx = { reload, notify })
+  subSections, // optional: [{ label, value }] state sub-sections under the tabs (Inspection Pending: Chhattisgarh / Odisha); the first is shown first
 }) {
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
@@ -65,6 +66,7 @@ export default function StepPage({
   const [tab, setTab] = useState("pending");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [section, setSection] = useState(subSections?.[0]?.value ?? "");
   const [pageSize, setPageSize] = useState(25);
   const [modal, setModal] = useState(null); // { row, readOnly }
   const [toast, setToast] = useState("");
@@ -79,6 +81,7 @@ export default function StepPage({
     if (showIssueTab) params.set("issueTabs", "1");
     else if (issuesInPending) params.set("issueTabs", "pending");
     if (debouncedQuery) params.set("q", debouncedQuery);
+    if (subSections && section) params.set("filter.state", section);
     Object.entries(filters.values).forEach(([key, value]) => { if (value) params.set(`filter.${key}`, value); });
     return params;
   }
@@ -102,7 +105,7 @@ export default function StepPage({
     load({ signal: controller.signal }).catch((error) => { if (error.name !== "AbortError") setLoading(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab, issuesInPending, extraTab?.key]);
+  }, [stepKey, tab, page, pageSize, debouncedQuery, filters.values, showIssueTab, issuesInPending, extraTab?.key, section]);
 
   const { tat, now } = useTat(); // Settings > TAT: Planned / Actual / Delay
   const timing = (r) => scheduleTiming(r.schedule?.[stepKey], stepKey, tat, now);
@@ -138,9 +141,12 @@ export default function StepPage({
   const cur = result.page || 1;
   const shown = rows;
   const assignmentPage = STEP_PAGE[stepKey];
-  const canBulk = useCanAssign(assignmentPage);
+  // Make Reference runs beside the case's own page: it has no Assign (its owner is set in Settings > Assignees) and no Report Issue.
+  const besideCase = stepKey === "makeReference";
+  const canBulkAssign = useCanAssign(assignmentPage);
+  const canBulk = canBulkAssign && !besideCase;
   // Report Issue exists on every step after Document Verification; ticking rows offers it (and Assign).
-  const hasReport = stepKey !== "nameCheck" && stepKey !== "documentReceive";
+  const hasReport = stepKey !== "nameCheck" && stepKey !== "documentReceive" && !besideCase;
   const showBoxes = canBulk || hasReport;
   const sel = useSelection(isWorkTab ? shown : []);
 
@@ -170,6 +176,8 @@ export default function StepPage({
         ? `Saved on hold. The case stays in ${isIssueTab ? "Issue data" : "Pending"}.`
         : stepKey === "siteSurvey" && j.steps?.siteSurvey?.status === "done" && j.stage !== "siteSurvey" && j.stage !== "done"
         ? `Survey completed. The case continues at ${STAGE_LABEL[j.stage]}.`
+        : stepKey === "makeReference" && j.steps?.makeReference?.status === "done"
+        ? `Reference made. The case continues at ${STAGE_LABEL[j.stage]}.`
         : `Submitted. Moved to ${STAGE_LABEL[j.stage]}.`
     );
     load();
@@ -213,7 +221,11 @@ export default function StepPage({
     if (isWorkTab) return revert.open && row.stage === stepKey ? revert : null;
     return stepKey === revert.toStep && entry(row)?.submittedAt >= revert.at ? revert : null;
   };
-  const issueOnPage = (row) => isIssueTab || (isWorkTab && row.stage === stepKey && Boolean(row.issue?.open));
+  // An open Issues & Problems row for the case (`trackerIssueOpen`) colours it like a page issue, wherever the case is waiting.
+  const issueOnPage = (row) => isIssueTab || (isWorkTab && ((row.stage === stepKey && Boolean(row.issue?.open)) || Boolean(row.trackerIssueOpen)));
+  // A reverted case waiting on this page: red dot in front of the customer (the server lists these first).
+  const revertDot = (row) => (isWorkTab && revertOnPage(row) ? <span title="Reverted" aria-label="Reverted" className="mr-2 inline-block size-2 shrink-0 rounded-full bg-red-500 align-middle" /> : null);
+  const customerCell = (row) => { const dot = revertDot(row); return dot ? <div className="flex items-center">{dot}<CustomerCell row={row} /></div> : <CustomerCell row={row} />; };
   const revertStatus = (revert) => <Pill color={revert.open ? "amber" : "green"}>{revert.open ? "Reverted" : "Revert Resolved"}</Pill>;
   const revertColumn = { label: "Revert Remark", cell: (row) => {
     const revert = revertOnPage(row);
@@ -271,6 +283,23 @@ export default function StepPage({
             </button>
           ))}
         </div>
+
+        {subSections && !(extraTab && tab === extraTab.key) && (
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 px-4 py-2.5 sm:px-5" role="tablist" aria-label="Customers">
+            {subSections.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={section === item.value}
+                onClick={() => { setSection(item.value); setPage(1); sel.clear(); }}
+                className={`h-8 rounded-lg border px-3 text-[13px] transition-colors ${section === item.value ? "border-brand-dark bg-brand-50 font-medium text-brand-dark" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {extraTab && tab === extraTab.key ? (
           <extraTab.Component />
@@ -364,7 +393,7 @@ export default function StepPage({
                     : picked ? T.PIN_BG_SELECTED : special ? "bg-yellow-50 group-hover:bg-yellow-100/60" : T.PIN_BG;
                   const rowClass = hasIssue ? (picked ? "bg-rose-100" : "group bg-rose-50 transition-colors hover:bg-rose-100/60")
                     : picked ? T.ROW_SELECTED : special ? "group bg-yellow-50 transition-colors hover:bg-yellow-100/60" : T.ROW;
-                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
+                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
                   return (
                     <tr key={r.id} className={rowClass}>
                       {isWorkTab && (
@@ -381,7 +410,7 @@ export default function StepPage({
                         <DetailsButton onClick={() => setDetails(r)} name={r.customerName} />
                       </td>
                       <td style={customerStyle} className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${pinBg}`}>
-                        <CustomerCell row={r} />
+                        {customerCell(r)}
                       </td>
                       <td className={T.TD}>
                         <AssigneeCell row={who} />
@@ -433,7 +462,7 @@ export default function StepPage({
                 const sch = r.schedule?.[stepKey];
                 const t = timing(r);
                 const picked = isWorkTab && sel.isChecked(r.id);
-                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : r;
+                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
                 const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, num: c.num, mono: c.mono, tone: c.tone });
                 return (
                   <MobileCard
@@ -442,7 +471,7 @@ export default function StepPage({
                     issue={issueOnPage(r)}
                     highlight={stepKey === "paymentWorkStart" && r.steps?.paymentWorkStart?.corridor === "Special"}
                     checkbox={isWorkTab && showBoxes ? <RowBox sel={sel} row={r} /> : null}
-                    title={<CustomerCell row={r} />}
+                    title={customerCell(r)}
                     sub={<><span className={T.MONO}>{r.id}</span>{sch?.timestamp ? <> · <DateCell value={sch.timestamp} /></> : null}</>}
                     badge={statusPill(r)}
                     documents={r.documents?.length ? <RowDocuments row={r} /> : null}

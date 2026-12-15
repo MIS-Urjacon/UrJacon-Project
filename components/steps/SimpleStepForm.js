@@ -82,7 +82,7 @@ export function makeSimpleForm({ stepKey, withAmount = false, extra = [], remark
           ))}
           {extra.filter((x) => x.type !== "files").map((x) => (
             <label key={x.key} className="block">
-              <Label required={!notDone}>
+              <Label required={!notDone && !x.optional}>
                 {x.label}
                 {x.currency ? " (₹)" : ""}
               </Label>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
+import PictureLinks from "@/components/steps/PictureLinks";
 import { useMe } from "@/lib/useMe";
 import { canAccessPage, slugOf } from "@/lib/access";
 
@@ -30,6 +31,7 @@ function Frame({ children }) {
         <Topbar onMenu={() => setNavOpenAt(pathname)} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
+      <PictureLinks />
     </>
   );
 }

@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { MessageCircle, Ban } from "lucide-react";
+import { Button } from "@/components/ui";
+
+// Buttons of the Issues & Problems Update popup:
+//  - Inform Customer (every issue): MANUAL only. The person reads / edits the message and opens WhatsApp themselves; the send is
+//    recorded on the issue. Nothing is ever sent automatically.
+//  - Reject Deal (admin / management / the page's default assignee, issues that have a case): the case moves to Lost Deals.
+export default function IssueActions({ row, canReject, onRejected }) {
+  const [panel, setPanel] = useState(""); // "inform" | "reject" | ""
+  const [info, setInfo] = useState(null);
+  const [message, setMessage] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [informs, setInforms] = useState(row.informs ?? []);
+
+  const rejectable = canReject && row.caseId && !["lostDeal", "done"].includes(row.caseStage);
+
+  async function openInform() {
+    setPanel("inform");
+    setError("");
+    if (info) return;
+    const res = await fetch(`/api/issue-tracker/${row.id}/inform`, { cache: "no-store" });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return setError(j.error ?? "Could not load the customer's details");
+    setInfo(j);
+    setMessage(j.message);
+  }
+
+  async function sendInform() {
+    setError("");
+    setBusy(true);
+    // The window is opened first (a click), then filled once the server has recorded the send.
+    const tab = window.open("", "_blank");
+    const res = await fetch(`/api/issue-tracker/${row.id}/inform`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { tab?.close(); return setError(j.error ?? "Could not record the message"); }
+    setInforms(j.informs);
+    if (tab) tab.location.href = j.url; else window.open(j.url, "_blank");
+    setPanel("");
+  }
+
+  async function reject() {
+    setError("");
+    setBusy(true);
+    const res = await fetch(`/api/issue-tracker/${row.id}/reject-deal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setError(j.error ?? "Could not reject the deal");
+    onRejected?.();
+  }
+
+  const last = informs.at(-1);
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="ghost" onClick={openInform}><MessageCircle size={16} /> Inform Customer</Button>
+        {rejectable && <Button type="button" variant="ghost" onClick={() => { setPanel("reject"); setError(""); }}><Ban size={16} /> Reject Deal</Button>}
+        {last && <span className="text-xs text-slate-500">Informed {informs.length}× · last by {last.by} on {new Date(last.at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span>}
+      </div>
+      {panel === "inform" && (
+        <div className="space-y-2">
+          <div className="text-xs text-slate-500">
+            {info ? (info.whatsapp ? `WhatsApp ${info.mobile}. Nothing is sent by itself: WhatsApp opens with this message and you press send.` : "This customer has no valid mobile number in the system.") : "Loading..."}
+          </div>
+          <textarea className="field min-h-[96px] py-2" value={message} onChange={(e) => setMessage(e.target.value)} />
+          <div className="flex gap-2">
+            <Button type="button" onClick={sendInform} disabled={busy || !info?.whatsapp || !message.trim()}>Open WhatsApp</Button>
+            <Button type="button" variant="ghost" onClick={() => setPanel("")}>Close</Button>
+          </div>
+        </div>
+      )}
+      {panel === "reject" && (
+        <div className="space-y-2">
+          <div className="text-sm text-slate-600">The case of <b className="font-medium text-slate-800">{row.customerName || row.bpScNumber}</b> leaves the pipeline and moves to Lost Deals. Its open issues close. This cannot be undone from this page.</div>
+          <textarea className="field min-h-[72px] py-2" placeholder="Reason for rejecting the deal (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <div className="flex gap-2">
+            <Button type="button" onClick={reject} disabled={busy || !reason.trim()}>Yes, reject this deal</Button>
+            <Button type="button" variant="ghost" onClick={() => setPanel("")}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {error && <div className="text-sm text-rose-600">{error}</div>}
+    </div>
+  );
+}

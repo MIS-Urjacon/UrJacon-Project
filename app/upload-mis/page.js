@@ -13,7 +13,7 @@ export default function UploadMisPage() {
     <div className="mx-auto max-w-[1600px] space-y-5">
       <div>
         <h1 className={T.PAGE_TITLE}>Upload MIS</h1>
-        <p className={T.PAGE_SUB}>Upload the login MIS and see who is logged in; every saved row is in the Saved MIS tab.</p>
+        <p className={T.PAGE_SUB}>Upload the portal MIS; matching portal approval, subsidy redeem and subsidy disbursal stages update automatically.</p>
       </div>
       <section className={T.CARD}>
         <div className={T.TABS}>

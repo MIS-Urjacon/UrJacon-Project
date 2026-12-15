@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChevronDown, Download, FileImage, FileText, Printer } from "lucide-react";
 import { RECEIVE_DOCS, docData } from "@/lib/workflow";
+import FileViewer from "@/components/steps/FileViewer";
 
 // The documents the customer handed over at Document Receive (Aadhaar, PAN, Passbook, Bijli Bill, Terrace geotag photo),
 // shown as icons (click an icon to open the file) with Download / Print, so the team can print them. Nothing is shown for a case without documents.
@@ -78,7 +79,15 @@ export function printFiles(files, title) {
 export default function CaseDocuments({ row, defaultOpen = false, includePrevious = false, title = "Customer documents" }) {
   const files = includePrevious ? previousDocumentFiles(row) : caseDocumentFiles(row);
   const [open, setOpen] = useState(defaultOpen);
+  const [view, setView] = useState(null); // url of the picture open in the viewer
   if (!files.length) return null;
+  const pictures = files.filter((file) => IMAGE.test(file.url));
+  // A picture opens in the viewer on this page; a PDF (or a ctrl / cmd click) keeps opening in its own tab.
+  const openFile = (event, file) => {
+    if (!IMAGE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    setView(file.url);
+  };
   const downloadName = (file) => `${safe(row.customerName) || row.id}_${safe(file.label)}.${extOf(file.url)}`;
   const action = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50";
   return (
@@ -99,8 +108,8 @@ export default function CaseDocuments({ row, defaultOpen = false, includePreviou
         <ul className="divide-y divide-slate-100 border-t border-slate-100">
           {files.map((file, index) => (
             <li key={`${file.url}-${index}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              {/* The icon opens the document (new tab). */}
-              <a href={file.url} target="_blank" rel="noreferrer" title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
+              {/* The icon opens a picture in the viewer on this page, a PDF in a new tab. */}
+              <a href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
                 {IMAGE.test(file.url) ? <FileImage size={20} /> : <FileText size={20} />}
               </a>
               <div className="min-w-0 flex-1 basis-40">
@@ -115,6 +124,7 @@ export default function CaseDocuments({ row, defaultOpen = false, includePreviou
           ))}
         </ul>
       )}
+      {view && <FileViewer files={pictures} startUrl={view} onClose={() => setView(null)} downloadName={downloadName} onPrint={(file) => printFiles([file], `${row.customerName} ${file.label}`)} />}
     </section>
   );
 }

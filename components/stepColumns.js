@@ -288,7 +288,7 @@ export const OUT = {
   ],
   receiveDp: [C.dpAmount, remarkCol("receiveDp")],
   dispatch: [remarkCol("dispatch")],
-  cashAskPayment: [C.paymentSent, remarkCol("cashAskPayment")],
+  cashAskPayment: [C.paymentSent, dateCol("Customer Payment Date", (r) => step(r, "cashAskPayment")?.paymentDate), remarkCol("cashAskPayment")],
   cashPaymentReceived: [C.payRecv, remarkCol("cashPaymentReceived")],
   cashApproval: [C.approver, C.approvalImage, remarkCol("cashApproval")],
   cashDispatch: [remarkCol("cashDispatch")],
@@ -314,7 +314,7 @@ export const CARRY = {
   // One Dispatch page for Loan, Cash and Subsidy Cheque: the loan values and the cash values side by side (— where a case has none).
   dispatch: [C.surveyDispatch, C.quotation, C.firstAmount, C.dpAmount, C.dealNinety[1], C.payRecv, C.approver],
   cashAskPayment: [C.contact, C.dealNinety],
-  cashPaymentReceived: [C.dealNinety, remarkCol("cashAskPayment", "Ask Payment Remark")],
+  cashPaymentReceived: [C.dealNinety, dateCol("Customer Payment Date", (r) => step(r, "cashAskPayment")?.paymentDate), remarkCol("cashAskPayment", "Ask Payment Remark")],
   cashApproval: [C.dealNinety, C.payRecv],
   cashDispatch: [C.surveyDispatch, C.dealNinety, C.payRecv, C.approver],
   assignInstaller: [C.contact, C.cashLoan],
@@ -479,8 +479,10 @@ const C2 = {
     dateCol("Lead Date", (r) => r.leadDate || r.timestamp),
   ],
   commissionCarry: fieldCols("generationWifi", [
+    ["Inverter Company", "inverterCompany"],
     ["Inverter ID", "inverterId"],
-    ["Plant Switched On", "plantSwitchedOn"],
+    ["Wi-Fi Available", "wifiAvailable"],
+    ["Installation Rating (kW)", "installationRating"],
   ]),
   portalApprovalCarry: fieldCols("portalInspectionApproval", [["Portal Approval Date", "portalApprovalDate", "date"]]),
   finalBankCarry: fieldCols("finalBankFile", [["Final 30% File Submitted", "submittedDate", "date"]]),
@@ -543,6 +545,7 @@ addCarry("cashDispatch", C2.receiptCarry, C2.surveyMaterialCarry);
 addCarry("subsidyChequeReady", C.cashLoan, C.routeAmount, C2.agreementCarry);
 addCarry("cashReceipt", C.cashLoan, C.routeAmount, C.payRecv, C2.chequeCarry);
 addCarry("assignInstaller", C2.dispatchCarry);
+addCarry("makeReference", C2.dispatchCarry, ...fieldCols("dispatch", [["TPWODL Reference", "tpwodlReference"]]));
 addCarry("installationComplete", C.installer, C2.assignDate, C.contact, C2.dispatchCarry);
 addCarry("billDcr", C2.installDone, C.cashLoan, C.payRecv);
 addCarry("portalInstallation", C.pmsgNumber, C2.billCarry);
@@ -552,7 +555,7 @@ addCarry("jeInspection", C.meterImage);
 addCarry("generationWifi", C2.jeCarry);
 addCarry("portalInspectionApproval", C.pmsgNumber, C2.commissionCarry);
 addCarry("tariffCheck", C.pmsgNumber, C2.portalApprovalCarry);
-addCarry("finalBankFile", C.bankInfo, C.quotation, C2.portalApprovalCarry);
+addCarry("finalBankFile", C.bankInfo, C.quotation, C2.portalApprovalCarry, C2.commissionCarry);
 addCarry("finalBankPayment", C.bankInfo, C.quotation, C.firstAmount, C2.finalBankCarry);
 addCarry("subsidyRedeem", C2.portalApprovalCarry);
 addCarry("subsidyDisbursal", C2.redeemCarry);

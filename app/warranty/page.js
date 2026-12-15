@@ -10,12 +10,12 @@ export default function WarrantyPage() {
   return (
     <StepPage
       stepKey="warranty"
-      title="Warranty & Handover"
-      subtitle="Closure · Step 31 · Clear the customer balance, complete the warranty by panel make and hand over the final document kit."
+      title="Warranty"
+      subtitle="Closure · Complete the warranty by panel make. After this the case moves to Handover."
       columns={columns}
       historyColumns={OUT.warranty}
       Form={WarrantyForm}
-      modalTitle="Warranty & Handover"
+      modalTitle="Warranty"
     />
   );
 }

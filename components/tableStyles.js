@@ -3,7 +3,7 @@
 //    and the identity columns (Action, Customer) stay on the left.
 //  - Sentence-case headers, one value per cell, figures right-aligned in tabular digits.
 
-export const TABLE_WRAP = "overflow-auto border-t border-slate-200 md:max-h-[calc(100vh-300px)]";
+export const TABLE_WRAP = "overflow-auto border-t border-slate-200 md:max-h-[max(420px,calc(100vh-300px))]";
 export const TABLE = "w-full border-separate border-spacing-0 text-left text-[13px]";
 
 export const TH =

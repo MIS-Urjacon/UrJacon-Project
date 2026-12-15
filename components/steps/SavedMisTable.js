@@ -40,6 +40,12 @@ const COLUMNS = [
   ["Sub Division Name", (r) => r.subDivisionName],
   ["Proposed Capacity (kWp)", (r) => r.proposedCapacity, { num: true }],
   ["Status", (r) => r.status],
+  ["Status Changed", (r) => <DateCell value={r.statusChangedAt} />],
+  ["Portal Approval", (r) => r.portalApprovalDate],
+  ["Subsidy Redeem", (r) => r.subsidyRedeemDate],
+  ["Subsidy Reference", (r) => r.subsidyReference],
+  ["Central Disbursal", (r) => r.centralDisbursalDate],
+  ["State Disbursal", (r) => r.stateDisbursalDate],
 ];
 
 // Login PMSG > Upload MIS: every saved MIS row (table login_mis), one server page at a time.

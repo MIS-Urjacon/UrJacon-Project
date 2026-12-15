@@ -5,6 +5,7 @@ import { findCase, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker
 import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
+import { lostDealCount } from "@/lib/lostDeals";
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 const NEED_DB = { error: "Issues & Problems needs the database (set the database variables in .env)" };
@@ -37,6 +38,7 @@ export async function GET(request) {
       scope,
     })),
     defaultAssignees,
+    lostDeals: scope.canAssign ? await lostDealCount() : 0, // the Lost Deals tab
     canAssign: scope.canAssign, // admin, management and the page's default assignee assign the responsible person
   });
 }

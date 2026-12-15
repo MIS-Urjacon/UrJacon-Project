@@ -79,11 +79,10 @@ export default function WarrantyForm({ row, readOnly, onSubmit, onCancel }) {
               <Select label="Inverter Online Registration" required={cleared} value={form.inverterRegistration} options={["Done", "Pending"]} onChange={(value) => set("inverterRegistration", value)} />
             </>
           )}
-          <Select label="Customer Handover Kit Given" required={cleared} value={form.handoverKitGiven} options={["Yes", "No"]} onChange={(value) => set("handoverKitGiven", value)} />
         </div>
         {docData(row)?.systemType && <p className="mt-2 text-xs font-medium text-brand-dark">Warranty Type auto-filled from Document Verification.</p>}
         <p className="mt-3 text-xs text-slate-500">
-          Handover kit includes warranty documents, invoice and the consumer-vendor agreement.
+          After Warranty the case moves to the Handover page (Receipt, Warranty Documents and Consumer Agreement).
         </p>
       </fieldset>
 

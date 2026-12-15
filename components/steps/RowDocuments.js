@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Download, FileImage, FileText, Printer } from "lucide-react";
 import Modal from "@/components/Modal";
+import FileViewer from "@/components/steps/FileViewer";
 import { IMAGE, printFiles } from "@/components/steps/CaseDocuments";
 
 // The Documents column of the case tables: every file of the case as an icon, so it can be opened straight from the table
@@ -17,13 +18,21 @@ const Icon = ({ file, size = 15 }) => (IMAGE.test(file.url) ? <FileImage size={s
 export default function RowDocuments({ row }) {
   const files = row?.documents ?? [];
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState(null); // url of the picture open in the viewer
   if (!files.length) return null;
+  const pictures = files.filter((file) => IMAGE.test(file.url));
+  // A picture opens in the viewer on this page; a PDF (or a ctrl / cmd click) keeps opening in its own tab.
+  const openFile = (event, file) => {
+    if (!IMAGE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    setView(file.url);
+  };
   const downloadName = (file) => `${safe(row.customerName) || row.id}_${safe(file.label)}.${extOf(file.url)}`;
   return (
     <>
       <div className="flex items-center gap-1">
         {files.slice(0, SHOWN).map((file) => (
-          <a key={file.url} href={file.url} target="_blank" rel="noreferrer" title={file.label} aria-label={`Open ${file.label}`} className={iconBox}>
+          <a key={file.url} href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={file.label} aria-label={`Open ${file.label}`} className={iconBox}>
             <Icon file={file} />
           </a>
         ))}
@@ -42,7 +51,7 @@ export default function RowDocuments({ row }) {
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {files.map((file) => (
             <li key={file.url} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <a href={file.url} target="_blank" rel="noreferrer" title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
+              <a href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
                 <Icon file={file} size={20} />
               </a>
               <div className="min-w-0 flex-1 basis-40">
@@ -57,6 +66,7 @@ export default function RowDocuments({ row }) {
           ))}
         </ul>
       </Modal>
+      {view && <FileViewer files={pictures} startUrl={view} onClose={() => setView(null)} downloadName={downloadName} onPrint={(file) => printFiles([file], `${row.customerName} ${file.label}`)} />}
     </>
   );
 }

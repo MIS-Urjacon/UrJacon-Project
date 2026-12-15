@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { canAccessPage } from "@/lib/access";
 import { useDb } from "@/lib/pg";
-import { cleanMis, countMis, listMis, MIS_MAX_ROWS, portalLookup, portalLookupMany, saveMis } from "@/lib/loginMis";
+import { cleanMis, countMis, listMis, MIS_MAX_ROWS, missingRequiredMisFields, portalLookup, portalLookupMany, saveMis } from "@/lib/loginMis";
 import { readTableQuery } from "@/lib/tablePagination";
 
 const NEED_DB = { error: "Saving the MIS needs the database (set APP_DATABASE_URL in .env)" };
@@ -15,7 +15,7 @@ async function guard() {
   return { user };
 }
 
-// Saved MIS rows, paginated on the server: ?list=1&page=&pageSize=(100|500|1000)&q=&group=all|in|out
+// Saved MIS rows, paginated on the server: ?list=1&page=&pageSize=(25|100|500)&q=&group=all|in|out
 // -> { rows, total, page, pages, counts: { all, in, out } }. Without ?list: { stored } (how many rows are saved).
 export async function GET(request) {
   // ?bp=<BP SC Number>: is this case in the portal (a saved MIS row) and at which portal step. Any signed-in user, for the
@@ -40,9 +40,8 @@ export async function GET(request) {
   return NextResponse.json(await listMis({ q: query.slice(0, 80), group, page, pageSize }));
 }
 
-// Save an uploaded MIS file and check it against the stored rows.
-// Body: { fileName, rows: [{ bp (Consumer Number), discomName, subDivisionName, consumerName, mobileNo, proposedCapacity, status }] } (see lib/misFile.js)
-// Returns { results: [{ bp, state: "new" | "changed" | "same", previous }], counts: { new, changed, same }, duplicates }.
+// Save an uploaded MIS file, check it against stored rows, and apply portal/subsidy progress to matching cases.
+// Optional date/reference columns are documented in the downloadable template (lib/misFile.js).
 export async function POST(request) {
   const g = await guard();
   if (g.error) return g.error;
@@ -53,8 +52,12 @@ export async function POST(request) {
 
   // The same BP SC twice in one file: the last row wins.
   const byBp = new Map();
-  for (const raw of input) {
+  for (const [index, raw] of input.entries()) {
     const row = cleanMis(raw);
+    const missing = missingRequiredMisFields(row);
+    if (missing.length) {
+      return NextResponse.json({ error: `Required MIS values are blank in row ${index + 2}: ${missing.join(", ")}` }, { status: 400 });
+    }
     if (row) byBp.set(row.bp, row);
   }
   if (!byBp.size) return NextResponse.json({ error: "No row has a BP SC Number" }, { status: 400 });

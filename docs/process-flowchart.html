@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urjacon Process System: Flowchart</title>
+<style>
+  :root{
+    --ink:#0f172a; --mute:#64748b; --line:#94a3b8; --bg:#f5f7f9; --card:#fff; --bd:#e2e8f0;
+    --lead:#e0f2fe; --leadb:#7dd3fc;
+    --verify:#ede9fe; --verifyb:#a78bfa;
+    --pay:#fef3c7; --payb:#fbbf24;
+    --loan:#dbeafe; --loanb:#60a5fa;
+    --cash:#dcfce7; --cashb:#4ade80;
+    --chq:#fce7f3; --chqb:#f472b6;
+    --inst:#ccfbf1; --instb:#2dd4bf;
+    --close:#ffedd5; --closeb:#fb923c;
+    --end:#0f766e;
+    --bad:#fee2e2; --badb:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:28px 32px 8px;max-width:1400px;margin:0 auto}
+  h1{margin:0;font-size:24px}
+  header p{margin:6px 0 0;color:var(--mute);max-width:900px}
+  main{max-width:1400px;margin:0 auto;padding:12px 32px 60px}
+  section{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px 22px;margin:18px 0}
+  section>h2{margin:0 0 2px;font-size:17px}
+  section>.sub{margin:0 0 16px;color:var(--mute);font-size:13px}
+  .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;margin-right:8px;vertical-align:1px}
+
+  /* legend */
+  .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 0 0;font-size:12.5px;color:var(--mute)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:14px;height:14px;border-radius:4px;border:2px solid}
+  .sw.dia{transform:rotate(45deg) scale(.8);border-radius:2px}
+
+  /* chain = a row of boxes joined by arrows */
+  .chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px 0;margin:6px 0}
+  .chain.col{flex-direction:column;align-items:flex-start}
+  .node{position:relative;border:2px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px;max-width:200px;background:#fff;text-align:center;font-weight:600;font-size:13px;display:flex;flex-direction:column;justify-content:center}
+  .node small{display:block;font-weight:400;color:var(--mute);font-size:11.5px;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;width:34px;color:var(--line);font-size:18px;flex:none;position:relative}
+  .arrow.lbl{width:auto;min-width:44px;padding:0 4px;flex-direction:column;font-size:11px;color:var(--mute);line-height:1.1}
+  .arrow.lbl b{font-size:18px;color:var(--line);font-weight:400}
+  .vdown{display:flex;justify-content:center;margin:2px 0}
+  .vdown span{display:inline-block;text-align:center;color:var(--mute);font-size:12px}
+  .vdown span:before{content:"";display:block;margin:0 auto;width:2px;height:16px;background:var(--line)}
+  .vdown span:after{content:"▼";display:block;color:var(--line);font-size:12px;line-height:1}
+
+  .t-lead{background:var(--lead);border-color:var(--leadb)}
+  .t-verify{background:var(--verify);border-color:var(--verifyb)}
+  .t-pay{background:var(--pay);border-color:var(--payb)}
+  .t-loan{background:var(--loan);border-color:var(--loanb)}
+  .t-cash{background:var(--cash);border-color:var(--cashb)}
+  .t-chq{background:var(--chq);border-color:var(--chqb)}
+  .t-inst{background:var(--inst);border-color:var(--instb)}
+  .t-close{background:var(--ord,var(--close));border-color:var(--closeb)}
+  .t-end{background:var(--end);border-color:var(--end);color:#fff}
+  .t-end small{color:#ccfbf1}
+  .t-bad{background:var(--bad);border-color:var(--badb)}
+  .t-par{border-style:dashed}
+  /* decision = diamond-like pill */
+  .dec{background:#fff;border:2px solid var(--ink);border-radius:999px;padding:10px 18px;font-weight:600;font-size:12.5px;max-width:190px;text-align:center;display:flex;align-items:center;justify-content:center}
+  .dec:before{content:"?";background:var(--ink);color:#fff;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center;font-size:11px;margin-right:8px;flex:none}
+
+  /* branch columns */
+  .cols{display:grid;gap:16px;margin-top:6px}
+  .cols.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cols.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lane{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;background:#fafbfc}
+  .lane>h3{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .lane>h3 i{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid}
+  .lane .node{min-width:0;max-width:none;width:100%}
+  .lane .chain{flex-direction:column;align-items:stretch;gap:0}
+  .lane .arrow{width:auto;height:26px;transform:rotate(90deg);}
+  .lane .arrow.lbl{transform:none;height:auto;flex-direction:row;gap:6px;padding:2px 0;justify-content:center}
+  .lane .arrow.lbl b{transform:rotate(90deg);display:inline-block}
+  .lane .split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0}
+  .lane .split .col{display:flex;flex-direction:column;gap:0;align-items:stretch}
+  .hz .chain{flex-direction:row!important;flex-wrap:wrap;align-items:stretch!important;gap:8px 0!important}
+  .hz .node{width:auto!important;min-width:90px;max-width:140px;font-size:12px;padding:6px 8px}
+  .hz .arrow{transform:none!important;width:22px!important;height:auto!important}
+  .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#e2e8f0;color:#334155;margin-bottom:4px;align-self:center}
+  .tag.y{background:#dcfce7;color:#166534}.tag.n{background:#fee2e2;color:#991b1b}.tag.o{background:#fef3c7;color:#92400e}
+
+  .note{border-left:4px solid var(--badb);background:#fff5f5;border-radius:6px;padding:8px 12px;margin:10px 0 0;font-size:13px}
+  .note.info{border-left-color:var(--leadb);background:#f0f9ff}
+  .note.warn{border-left-color:var(--payb);background:#fffbeb}
+  .note b{font-weight:700}
+  ul.rules{margin:8px 0 0;padding-left:18px;color:#334155;font-size:13px}
+  ul.rules li{margin:3px 0}
+
+  /* overview */
+  .overview{display:flex;flex-wrap:wrap;gap:0;align-items:stretch}
+  .overview .node{max-width:none;flex:1 1 130px}
+  @media (max-width:1000px){.cols.c3,.cols.c2{grid-template-columns:1fr}}
+  @media print{body{background:#fff}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Urjacon process system: complete flowchart</h1>
+  <p>Ek customer <b>Lead</b> se shuru hota hai. Confirmed lead aur document packet milne par wo <b>Case</b> ban jaata hai aur neeche ke steps se guzarta hai.
+  Har box ek page hai. Teer batata hai ki is page ko submit karne ke baad case kaun se page par jaayega. Ye chart <code>lib/workflow.js</code> ke routing se banaya gaya hai.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--lead);border-color:var(--leadb)"></i>Lead / Intake</span>
+    <span><i class="sw" style="background:var(--verify);border-color:var(--verifyb)"></i>Verification</span>
+    <span><i class="sw" style="background:var(--pay);border-color:var(--payb)"></i>Payment start</span>
+    <span><i class="sw" style="background:var(--loan);border-color:var(--loanb)"></i>Loan</span>
+    <span><i class="sw" style="background:var(--cash);border-color:var(--cashb)"></i>Cash</span>
+    <span><i class="sw" style="background:var(--chq);border-color:var(--chqb)"></i>Subsidy Cheque (Odisha)</span>
+    <span><i class="sw" style="background:var(--inst);border-color:var(--instb)"></i>Installation</span>
+    <span><i class="sw" style="background:var(--close);border-color:var(--closeb)"></i>Closure</span>
+    <span><i class="sw" style="background:var(--bad);border-color:var(--badb)"></i>Problem / back-loop</span>
+    <span><i class="sw" style="background:#fff;border-color:var(--line);border-style:dashed"></i>Parallel step (case ka stage nahi badalta)</span>
+    <span><i class="sw dia" style="background:#fff;border-color:var(--ink)"></i>Decision (sawal)</span>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<script>
+/* ---------- tiny renderer ---------- */
+const E=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstElementChild};
+const node=(n,t)=>{
+  if(typeof n==='string') n={t:n};
+  if(n.d) return `<div class="dec">${n.d}</div>`;
+  return `<div class="node ${n.c||t||''} ${n.par?'t-par':''}">${n.t}${n.s?`<small>${n.s}</small>`:''}</div>`;
+};
+const arrow=(l)=>l?`<div class="arrow lbl"><span>${l}</span><b>→</b></div>`:`<div class="arrow">→</div>`;
+/* chain of nodes; an item {arrow:'label'} before a node sets a labelled arrow */
+function chain(items,t){
+  let out='',pending=null,first=true;
+  for(const it of items){
+    if(it&&it.arrow!==undefined){pending=it.arrow;continue}
+    if(!first) out+=arrow(pending);
+    out+=node(it,t); pending=null; first=false;
+  }
+  return `<div class="chain">${out}</div>`;
+}
+const down=(l)=>`<div class="vdown"><span>${l||''}</span></div>`;
+const section=(n,title,sub,body)=>`<section><h2><span class="num">${n}</span>${title}</h2><p class="sub">${sub}</p>${body}</section>`;
+const lane=(title,col,body)=>`<div class="lane"><h3><i style="background:var(--${col});border-color:var(--${col}b)"></i>${title}</h3>${body}</div>`;
+const lchain=(items,t)=>{ // vertical chain for lanes
+  let out='',pending=null,first=true;
+  for(const it of items){
+    if(it&&it.arrow!==undefined){pending=it.arrow;continue}
+    if(it&&it.html){ if(!first) out+=arrow(pending); out+=it.html; pending=null; first=false; continue}
+    if(!first) out+=arrow(pending);
+    out+=node(it,t); pending=null; first=false;
+  }
+  return `<div class="chain">${out}</div>`;
+};
+const split=(a,b)=>({html:`<div class="split"><div class="col">${a}</div><div class="col">${b}</div></div>`});
+const tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`;
+
+let H='';
+
+/* ---------- 0 overview ---------- */
+H+=section('★','Poora safar ek nazar me','7 stages. Detail neeche har stage ke section me hai.',
+`<div class="overview">${chain([
+ {t:'1. Lead',s:'Lead, Lead Tracker',c:'t-lead'},
+ {t:'2. Documents',s:'Document Receive, Verification',c:'t-verify'},
+ {t:'3. Login + Survey',s:'Login PMSG, Corrections, Agreement, Survey List',c:'t-verify'},
+ {t:'4. Payment',s:'Loan / Cash / Subsidy Cheque, Dispatch',c:'t-pay'},
+ {t:'5. Installation',s:'Installer, Bill & DCR, Submission, Inspection, Commissioning',c:'t-inst'},
+ {t:'6. Closure',s:'Final 30%, Subsidy, Balance, Warranty',c:'t-close'},
+ {t:'7. Handover',s:'Handover, Completed',c:'t-end'}
+])}</div>
+<div class="note info"><b>Hold:</b> jab koi page "On hold" save hota hai (jaise Login Hold, Not Done) to case usi page ke Pending tab me rehta hai, aage nahi badhta.
+<b>Parallel pages</b> (Survey List, Make Reference) dashed box me hain: unhe submit karne se case ka stage nahi badalta.</div>`);
+
+/* ---------- 1 lead ---------- */
+H+=section(1,'Lead se case tak (Intake)','Case sirf confirmed lead se banta hai. Direct case nahi banta.',
+chain([
+ {t:'Lead',s:'/leads: naya customer add'},
+ {arrow:''},
+ {t:'Lead Tracker',s:'Call / Visit / WhatsApp, response'},
+ {arrow:'Document given'},
+ {t:'Lead handover details',s:'BP SC, Branch, Dealer, Liaisoning, Route'},
+ {arrow:'Confirm'},
+ {t:'Document Receive',s:'Case yahin se shuru',c:'t-verify'}
+],'t-lead')+
+`<div class="cols c3" style="margin-top:14px">
+ <div class="lane"><h3>Lead Tracker ke baki jawab</h3>
+  <ul class="rules"><li><b>Call back later:</b> lead Lead Tracker me hi rehti hai, agli call ki date ke saath.</li>
+  <li><b>Visit required:</b> Office aur Visit By chuno. Visit By wala employee us lead ka temporary assignee ban jaata hai.</li>
+  <li><b>Not interested:</b> lead Lost ho jaati hai (reason zaroori). Lost lead ko Leads page se Reopen kar sakte hain.</li></ul></div>
+ <div class="lane"><h3>Quotation Sent (alag page)</h3>
+  <ul class="rules"><li>Quotation lead ka stage nahi badalta. Bas 11-page proposal banta aur bheja jaata hai.</li>
+  <li>Naya client (BP SC ke bina) bhi quotation le sakta hai; wo sirf Quotation History me dikhta hai.</li></ul></div>
+ <div class="lane"><h3>Direct Document</h3>
+  <ul class="rules"><li>Jo customer khud documents leke aata hai: Document Receive page ke <b>Direct Document</b> button se lead + handover ek popup me bharke seedha case ban jaata hai.</li></ul></div>
+</div>`);
+
+/* ---------- 2 verification ---------- */
+H+=section(2,'Document Receive, Verification, Login, Agreement','Pehle documents aate hain, phir check hote hain, phir portal login aur agreement.',
+chain([
+ {t:'Document Receive',s:'Upload + naam; payment mode; price'},
+ {arrow:'hamesha'},
+ {t:'Document Verification & Name Check',s:'Har document Proper / Needs correction'},
+ {arrow:''},
+ {d:'Verification ka result?'}
+],'t-verify')+
+`<div class="cols c3" style="margin-top:10px">
+ <div class="lane"><h3>${tag('Sab Proper','y')}</h3>${lchain([{t:'Login PMSG',c:'t-verify'},{t:'Survey List',s:'saath hi khulta hai (parallel)',c:'t-verify',par:true}])}</div>
+ <div class="lane"><h3>${tag('Document Correction','n')}</h3>${lchain([{t:'Document Receive',s:'status "Need correction", Soniya ko temporary assign',c:'t-bad'},{arrow:'dobara submit'},{t:'Document Verification',c:'t-verify'}])}</div>
+ <div class="lane"><h3>${tag('Name Correction / Owner Change','o')}</h3>${lchain([{t:'Login PMSG',s:'case yahin, blue pill me choice dikhti hai',c:'t-verify'},{arrow:'Login Done'},{t:'Name Correction ya Owner Change page',s:'File Ready, Assign, Complete',c:'t-verify'}])}</div>
+</div>
+${down('')}
+<h3 style="margin:4px 0 6px;font-size:14px">Login PMSG ke baad</h3>`+
+chain([
+ {t:'Login PMSG',s:'Acknowledgement upload zaroori'},
+ {arrow:'Login Done'},
+ {t:'(Name Correction / Owner Change)',s:'sirf agar verification me chuna tha',c:'t-verify'},
+ {arrow:''},
+ {t:'Make Agreement',s:'signed agreement'},
+ {arrow:''},
+ {t:'Payment Work Start',s:'Cash / Loan / Subsidy Cheque chuno',c:'t-pay'}
+],'t-verify')+
+`<div class="chain" style="margin-top:6px">${node({t:'Login PMSG',c:'t-verify'})}${arrow('Login Hold')}${node({t:'Document Receive',s:'issue ke saath wapas; verify hone par Login par laut aata hai',c:'t-bad'})}</div>
+<div class="note info"><b>Survey List</b> Document Verification ke saath hi khul jaata hai aur baaki flow ke <i>saath chalta hai</i>. Isko <b>Dispatch se pehle</b> poora karna zaroori hai, warna Dispatch block rehta hai.</div>`);
+
+/* ---------- 3 payment branches ---------- */
+H+=section(3,'Payment: teen raaste, teeno Dispatch par milte hain','Payment Work Start me mode chuna jaata hai. Subsidy Cheque sirf Odisha ke liye hai.',
+chain([{t:'Payment Work Start',s:'Cash / Loan / Subsidy Cheque',c:'t-pay'},{arrow:''},{d:'Payment mode?'}])+
+`<div class="cols c3" style="margin-top:10px">`+
+lane('Loan','loan',lchain([
+ 'JanSamarth Application',
+ 'Bank File Ready',
+ 'File Submission in Bank',
+ {t:'Loan Issue Cases Resolution',s:'PHS & Loan Decision'},
+ {html:`<div class="note" style="margin:4px 0"><b>Rejected</b> ho to case wapas <b>JanSamarth</b>; JanSamarth se Loan Issue tak ka data delete, phir se same raasta.</div>`},
+ {arrow:'Sanctioned'},
+ {t:'Receive First Installment',s:'Bank 70% + Down Payment Required? Yes/No'},
+ split(tag('DP = Yes','y')+node({t:'Receive DP'},'t-loan'),tag('DP = No','n')+`<div class="node t-loan" style="border-style:dashed">Receive DP chhod do</div>`),
+ {t:'Dispatch',c:'t-pay'}
+],'t-loan'))+
+lane('Cash','cash',lchain([
+ {t:'Ask 90% Payment for Dispatch',s:'customer payment date + remark'},
+ {t:'90% Payment Received?'},
+ split(tag('Yes','y')+`<div class="node t-cash">Seedha Accounts Cash Receipt</div>`,tag('No','n')+node({t:'Check for Approval',s:'Director approval'},'t-cash')),
+ {t:'Accounts Cash Receipt',s:'Receipt Status se result'},
+ {html:`<div class="note warn" style="margin:4px 0"><b>Cash Below 90%</b> = hold (yahin rukta hai). <b>90% Cash Received</b> ya <b>Dispatch Without Cash</b> = aage.</div>`},
+ {t:'Dispatch',c:'t-pay'}
+],'t-cash'))+
+lane('Subsidy Cheque (Odisha)','chq',lchain([
+ 'Subsidy Cheque Documents',
+ {t:'Accounts Cash Receipt'},
+ {t:'Dispatch',c:'t-pay'}
+],'t-chq'))+
+`</div>`);
+
+/* ---------- 4 dispatch + installation ---------- */
+H+=section(4,'Dispatch se Plant Commissioning tak','Yahan se Loan, Cash aur Cheque teeno ek hi raaste par chalte hain. Sirf state (CG / Odisha) farak daalta hai.',
+chain([
+ {t:'Dispatch',s:'Material List, Dispatch date, TPWODL ref (Odisha, Cash/Cheque)',c:'t-pay'},
+ {arrow:''},
+ {t:'Assign Installer',s:'Installer + date'},
+ {arrow:''},
+ {t:'Installation Pending',s:'geotag, work'},
+ {arrow:''},
+ {t:'Bill & DCR',s:'DCR, bill, work completion'},
+ {arrow:''},
+ {t:'Installation Submission',s:'portal submission image'},
+ {arrow:''},
+ {d:'State?'}
+],'t-inst')+
+`<div class="chain" style="margin-top:6px">${node({t:'Make Reference',s:'Odisha only, Soniya. Dispatch submit par khulta hai, Assign Installer ke saath chalta hai, kisi ko rokta nahi',par:true,c:'t-inst'})}</div>
+<div class="cols c2" style="margin-top:12px">`+
+lane('Chhattisgarh (CG)','inst',lchain([
+ 'Meter Installation',
+ {t:'JE Site Inspection',s:'Approved / Rejected'},
+ {arrow:'Approved'},
+ {t:'Plant Commissioning',s:'Inverter details, Wi-Fi, rating'}
+],'t-inst')+
+`<div class="chain" style="margin-top:8px">${node({t:'JE Site Inspection',c:'t-inst'})}${arrow('Rejected')}${node({t:'Inspection Pending',s:'Meter aur JE ka data delete, dobara Meter → JE',c:'t-bad'})}</div>`)+
+lane('Odisha','inst',lchain([
+ {t:'Inspection Pending',s:'Soniya: inspection file'},
+ {arrow:'Move to Commissioning'},
+ {t:'Plant Commissioning',s:'Meter aur JE chhoot jaate hain'}
+],'t-inst'))+
+`</div>
+<div class="note info"><b>Plant Commissioning</b> me Wi-Fi Available = Yes ho to case <b>Monitoring</b> page par daily inverter reading ke liye dikhta hai (case ka stage nahi badalta). Customer ko inverter ID / password WhatsApp template se jaata hai.</div>`);
+
+/* ---------- 5 closure ---------- */
+H+=section(5,'Closure: Plant Commissioning ke baad','Yahan payment mode se raasta badalta hai. "CG Tariff" sirf Chhattisgarh ke cases me aata hai, Odisha me nahi.',
+chain([{t:'Plant Commissioning',c:'t-inst'},{arrow:''},{d:'Payment mode?'}])+
+`<div class="cols c3" style="margin-top:10px">`+
+lane('Loan','loan',lchain([
+ {t:'Final 30% Bank File',s:'Plant Geotag, DCR, Invoice'},
+ 'Final 30% Received',
+ 'Subsidy Redeem',
+ 'Subsidy Disbursal',
+ 'Balance Clearance',
+ {t:'Tariff Check',s:'CG only',par:false},
+ {t:'Warranty'},
+ {t:'Handover',s:'Receipt, Warranty Docs, Consumer Agreement'},
+ {t:'Completed',c:'t-end'}
+],'t-loan'))+
+lane('Cash','cash',lchain([
+ {t:'Portal Inspection Approval',s:'Approved / Revert'},
+ {t:'Balance Clearance',s:'baaki paisa clear hona zaroori'},
+ {t:'Tariff Check',s:'CG only'},
+ 'Subsidy Redeem',
+ 'Subsidy Disbursal',
+ {t:'Warranty'},
+ {t:'Handover'},
+ {t:'Completed',c:'t-end'}
+],'t-cash'))+
+lane('Subsidy Cheque (Odisha)','chq',lchain([
+ {t:'Portal Inspection Approval',s:'Approved / Revert'},
+ 'Subsidy Redeem',
+ 'Subsidy Disbursal',
+ 'Subsidy Cheques Deposit',
+ 'Balance Clearance',
+ {t:'Warranty'},
+ {t:'Handover'},
+ {t:'Completed',c:'t-end'}
+],'t-chq'))+
+`</div>
+<ul class="rules">
+ <li><b>Loan</b> ka case Portal Inspection Approval par nahi jaata: Plant Commissioning ke baad seedha Final 30%.</li>
+ <li><b>Portal Approval aur Subsidy</b> pages Upload MIS ke status se apne aap complete ho sakte hain (agar MIS me case us stage tak pahunch gaya ho).</li>
+ <li><b>Portal Inspection Approval = Revert</b> ho to case Document Receive me issue ke saath jaata hai, verify hone ke baad wapas isi page par aata hai.</li>
+ <li><b>Balance Clearance</b>: baaki paisa bacha ho to hold (H22); poora clear hone par hi aage.</li>
+</ul>`);
+
+/* ---------- 6 loops and exits ---------- */
+H+=section(6,'Peeche jaane wale raaste aur bahar nikalne wale raaste','Ye flow ka normal hissa hain. Case ka data safe rehta hai ya history me jaata hai.',
+`<div class="cols c3">`+
+lane('Wapas jaane wale (loop)','bad',
+`<ul class="rules">
+ <li><b>Document Correction:</b> Document Verification → Document Receive → Document Verification.</li>
+ <li><b>Login Hold:</b> Login PMSG → Document Receive → (verify) → Login PMSG.</li>
+ <li><b>Loan Rejected:</b> PHS & Loan Decision → JanSamarth, loan ke 4 pages ka data delete.</li>
+ <li><b>JE Rejected (CG):</b> JE Site Inspection → Inspection Pending → Meter → JE.</li>
+ <li><b>Portal Revert:</b> Portal Inspection Approval → Document Receive (issue).</li>
+ <li><b>Issues & Problems → Revert:</b> case chuni hui page par jaata hai, us page aur baad ka data delete; phir step by step aage badhta hai.</li>
+</ul>`)+
+lane('Bahar nikalne wale','bad',
+`<ul class="rules">
+ <li><b>Lead Lost:</b> Not interested, reason ke saath.</li>
+ <li><b>Reject Deal</b> (Issues & Problems, sirf admin / management / Ankita): case <b>Lost Deals</b> me chala jaata hai. Kuch delete nahi hota, case saari pages se hat jaata hai.</li>
+ <li><b>Completed:</b> Handover submit hone par.</li>
+</ul>`)+
+lane('Side pages (case ko nahi hilaate)','pay',
+`<ul class="rules">
+ <li><b>Issues & Problems:</b> customer issue report, responsible person assign, resolve. <b>Inform Customer</b> manual WhatsApp.</li>
+ <li><b>Upload MIS:</b> portal ka status save karta hai, kuch pages auto-complete kar sakta hai.</li>
+ <li><b>Customer Documents:</b> ek customer ki saari files ek jagah.</li>
+ <li><b>Monitoring:</b> Wi-Fi wale commissioned cases ki daily reading.</li>
+ <li><b>Assign Work:</b> kaun si kaam kisko diya gaya.</li>
+</ul>`)+
+`</div>`);
+
+/* ---------- 7 full single line ---------- */
+H+=section(7,'Ek line me poora raasta (state aur mode ke hisaab se)','Quick reference. Sab ek hi shuruaat se chalte hain: Document Receive → Document Verification → Login PMSG → (Correction) → Make Agreement → Payment Work Start.',
+`<div class="cols hz" style="grid-template-columns:1fr">
+ <div class="lane"><h3><i style="background:var(--loan);border-color:var(--loanb)"></i>Loan, Chhattisgarh</h3>
+ ${chain(['Payment Work Start','JanSamarth','Bank File Ready','File Submission','Loan Issue','First Installment','(Receive DP)','Dispatch','Assign Installer','Installation Pending','Bill & DCR','Installation Submission','Meter','JE','Plant Commissioning','Final 30% File','Final 30% Received','Subsidy Redeem','Subsidy Disbursal','Balance Clearance','Tariff','Warranty','Handover',{t:'Completed',c:'t-end'}],'t-loan')}</div>
+ <div class="lane"><h3><i style="background:var(--loan);border-color:var(--loanb)"></i>Loan, Odisha</h3>
+ ${chain(['Payment Work Start','JanSamarth','Bank File Ready','File Submission','Loan Issue','First Installment','(Receive DP)','Dispatch','Assign Installer','Installation Pending','Bill & DCR','Installation Submission','Inspection Pending','Plant Commissioning','Final 30% File','Final 30% Received','Subsidy Redeem','Subsidy Disbursal','Balance Clearance','Warranty','Handover',{t:'Completed',c:'t-end'}],'t-loan')}</div>
+ <div class="lane"><h3><i style="background:var(--cash);border-color:var(--cashb)"></i>Cash, Chhattisgarh</h3>
+ ${chain(['Payment Work Start','Ask 90%','90% Received?','(Approval)','Cash Receipt','Dispatch','Assign Installer','Installation Pending','Bill & DCR','Installation Submission','Meter','JE','Plant Commissioning','Portal Approval','Balance Clearance','Tariff','Subsidy Redeem','Subsidy Disbursal','Warranty','Handover',{t:'Completed',c:'t-end'}],'t-cash')}</div>
+ <div class="lane"><h3><i style="background:var(--cash);border-color:var(--cashb)"></i>Cash, Odisha</h3>
+ ${chain(['Payment Work Start','Ask 90%','90% Received?','(Approval)','Cash Receipt','Dispatch','Assign Installer','Installation Pending','Bill & DCR','Installation Submission','Inspection Pending','Plant Commissioning','Portal Approval','Balance Clearance','Subsidy Redeem','Subsidy Disbursal','Warranty','Handover',{t:'Completed',c:'t-end'}],'t-cash')}</div>
+ <div class="lane"><h3><i style="background:var(--chq);border-color:var(--chqb)"></i>Subsidy Cheque, Odisha</h3>
+ ${chain(['Payment Work Start','Subsidy Cheque Docs','Cash Receipt','Dispatch','Assign Installer','Installation Pending','Bill & DCR','Installation Submission','Inspection Pending','Plant Commissioning','Portal Approval','Subsidy Redeem','Subsidy Disbursal','Cheque Deposit','Balance Clearance','Warranty','Handover',{t:'Completed',c:'t-end'}],'t-chq')}</div>
+</div>`);
+
+document.getElementById('app').innerHTML=H;
+</script>
+</body>
+</html>

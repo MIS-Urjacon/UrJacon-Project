@@ -76,5 +76,5 @@ export default function ReferenceStepPage({ stepKey }) {
   const pending = stepKey === "billDcr"
     ? (row) => pendingBillDcr(row) ? <Pill color="blue">Work Completion Pending</Pill> : <Pill color="amber">DCR Pending</Pill>
     : hasFileHandoff ? pendingStatus : undefined;
-  return <StepPage stepKey={stepKey} title={config.title} subtitle={subtitle} columns={columns} historyColumns={historyColumns} Form={Form} pendingStatus={pending} modalTitle={config.title} modalWidth="max-w-3xl" />;
+  return <StepPage stepKey={stepKey} title={config.title} subtitle={subtitle} columns={columns} historyColumns={historyColumns} Form={Form} pendingStatus={pending} modalTitle={config.title} modalWidth="max-w-3xl" subSections={config.subSections} />;
 }
