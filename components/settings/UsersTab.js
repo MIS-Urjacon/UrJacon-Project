@@ -170,8 +170,8 @@ export default function UsersTab() {
                   <Pill color={u.role === "admin" ? "blue" : "gray"}>{ROLE_LABEL[u.role] ?? u.role}</Pill>
                 </td>
                 <td className={td}>
-                  {u.role === "admin" ? (
-                    <span className="text-slate-500">All pages + Settings</span>
+                  {u.role === "admin" || u.role === "pc" ? (
+                    <span className="text-slate-500">{u.role === "admin" ? "All pages + Settings" : "All pages · No Settings"}</span>
                   ) : u.pages ? (
                     <Pill color="amber">Custom · {u.pages.length} pages</Pill>
                   ) : (
@@ -229,8 +229,9 @@ export default function UsersTab() {
                   onChange={(e) => setForm({ ...form, role: e.target.value, pages: defaultPages(e.target.value) })}>
                   <option value="user">User (all steps)</option>
                   <option value="admin">Admin (steps + Settings)</option>
+                  <option value="pc">PC (all pages · no Settings)</option>
                   {Object.entries(ROLE_LABEL)
-                    .filter(([k]) => k !== "admin" && k !== "user")
+                    .filter(([k]) => !["admin", "pc", "user"].includes(k))
                     .map(([k, label]) => (
                       <option key={k} value={k}>{label} (own pages only)</option>
                     ))}
@@ -283,7 +284,7 @@ export default function UsersTab() {
                 {pw.error && <div className="mt-2 text-sm text-rose-600">{pw.error}</div>}
               </div>
             )}
-            {form.role !== "admin" && (
+            {!["admin", "pc"].includes(form.role) && (
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <Label>Page access</Label>
