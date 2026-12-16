@@ -35,6 +35,11 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   const filterDefs = useMemo(() => pipelineFilters(tab === "history" ? [...extraColumns, ...historyColumns] : extraColumns), [tab, extraColumns, historyColumns]);
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const debouncedQuery = useDebouncedValue(query);
+  // The top-bar search opens a page with ?q=<customer>: start the page's own search with it.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("q");
+    if (preset) setQuery(preset);
+  }, []);
   const me = useMe();
   const canDelegate = canManagePageAssignment(me, assignmentPage);
   const [assignOpen, setAssignOpen] = useState(false);

@@ -23,6 +23,11 @@ export default function Select({ value, onChange, disabled, required, className 
   const options = useMemo(() => readOptions(children), [children]);
   const current = String(value ?? "");
   const selected = options.find((o) => o.value === current);
+  // More than 10 real choices: the list gets its own search box (a parent that passes `searchable` keeps control of it).
+  const autoSearch = !searchable && options.filter((o) => o.value !== "").length > 10;
+  const [term, setTerm] = useState("");
+  const needle = term.trim().toLowerCase();
+  const listed = autoSearch && needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [box, setBox] = useState(null);
@@ -65,6 +70,7 @@ export default function Select({ value, onChange, disabled, required, className 
 
   function openList() {
     if (disabled) return;
+    setTerm("");
     setActive(Math.max(0, options.findIndex((o) => o.value === current)));
     setOpen(true);
   }
@@ -81,9 +87,9 @@ export default function Select({ value, onChange, disabled, required, className 
       return;
     }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(options.length - 1, a + 1)); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(listed.length - 1, a + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (options[active]) pick(options[active]); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (listed[active]) pick(listed[active]); }
     else if (e.key === "Tab") setOpen(false);
   }
 
@@ -162,22 +168,29 @@ export default function Select({ value, onChange, disabled, required, className 
             style={{ position: "fixed", left: box.left, width: box.width, top: box.top, bottom: box.bottom }}
             className="anim-pop z-[100] rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)]"
           >
-            {searchable && (
+            {(searchable || autoSearch) && (
               <div className="relative mb-1 border-b border-slate-100 p-1 pb-2">
                 <Search size={14} className="pointer-events-none absolute left-3 top-3 text-slate-400" />
                 <input
                   autoFocus
-                  value={searchValue}
-                  onChange={(e) => onSearchChange?.(e.target.value)}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
+                  value={autoSearch ? term : searchValue}
+                  onChange={(e) => { if (autoSearch) { setTerm(e.target.value); setActive(0); } else onSearchChange?.(e.target.value); }}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (!autoSearch) return;
+                    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(listed.length - 1, a + 1)); }
+                    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+                    else if (e.key === "Enter") { e.preventDefault(); if (listed[active]) pick(listed[active]); }
+                    else if (e.key === "Escape") { e.preventDefault(); setOpen(false); btn.current?.focus(); }
+                  }}
+                  placeholder={autoSearch ? "Search..." : searchPlaceholder}
+                  aria-label={autoSearch ? "Search..." : searchPlaceholder}
                   className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-sm outline-none focus:border-brand"
                 />
               </div>
             )}
             <ul id={`${uid}-list`} role="listbox" className="max-h-60 overflow-y-auto">
-              {options.map((o, i) => {
+              {listed.map((o, i) => {
               const sel = o.value === current;
               return (
                 <li
@@ -201,6 +214,7 @@ export default function Select({ value, onChange, disabled, required, className 
               );
               })}
               {loading && <li className="px-3 py-2 text-sm text-slate-400">Searching...</li>}
+              {!loading && autoSearch && needle && listed.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">No matches</li>}
               {!loading && searchable && options.length <= 1 && searchValue && <li className="px-3 py-2 text-sm text-slate-400">No matches</li>}
             </ul>
           </div>,

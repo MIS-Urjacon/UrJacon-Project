@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Download, FileImage, FileText, Printer } from "lucide-react";
 import Modal from "@/components/Modal";
 import FileViewer from "@/components/steps/FileViewer";
-import { IMAGE, printFiles } from "@/components/steps/CaseDocuments";
+import { IMAGE, VIEWABLE, printFiles } from "@/components/steps/CaseDocuments";
 
 // The Documents column of the case tables: every file of the case as an icon, so it can be opened straight from the table
 // (`row.documents`, added by the list API: lib/caseDocumentsQuery.js). Four icons fit in the cell; "+N" opens the full list.
@@ -20,10 +20,10 @@ export default function RowDocuments({ row }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(null); // url of the picture open in the viewer
   if (!files.length) return null;
-  const pictures = files.filter((file) => IMAGE.test(file.url));
-  // A picture opens in the viewer on this page; a PDF (or a ctrl / cmd click) keeps opening in its own tab.
+  const pictures = files.filter((file) => VIEWABLE.test(file.url));
+  // A picture or PDF opens in the viewer on this page (a ctrl / cmd click still opens a tab).
   const openFile = (event, file) => {
-    if (!IMAGE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+    if (!VIEWABLE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();
     setView(file.url);
   };

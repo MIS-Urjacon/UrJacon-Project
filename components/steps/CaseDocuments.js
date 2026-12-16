@@ -7,6 +7,7 @@ import FileViewer from "@/components/steps/FileViewer";
 // The documents the customer handed over at Document Receive (Aadhaar, PAN, Passbook, Bijli Bill, Terrace geotag photo),
 // shown as icons (click an icon to open the file) with Download / Print, so the team can print them. Nothing is shown for a case without documents.
 export const IMAGE = /\.(jpe?g|png|webp|gif)$/i;
+export const VIEWABLE = /\.(jpe?g|png|webp|gif|pdf)$/i; // opened in the page viewer (pictures and PDFs)
 const extOf = (url) => (String(url).match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase();
 const safe = (text) => String(text ?? "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_");
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -81,10 +82,10 @@ export default function CaseDocuments({ row, defaultOpen = false, includePreviou
   const [open, setOpen] = useState(defaultOpen);
   const [view, setView] = useState(null); // url of the picture open in the viewer
   if (!files.length) return null;
-  const pictures = files.filter((file) => IMAGE.test(file.url));
-  // A picture opens in the viewer on this page; a PDF (or a ctrl / cmd click) keeps opening in its own tab.
+  const pictures = files.filter((file) => VIEWABLE.test(file.url));
+  // A picture or PDF opens in the viewer on this page (a ctrl / cmd click still opens a tab).
   const openFile = (event, file) => {
-    if (!IMAGE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+    if (!VIEWABLE.test(file.url) || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();
     setView(file.url);
   };

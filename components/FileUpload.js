@@ -8,7 +8,7 @@ const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,image/gif,application/pd
 const IMAGE_URL = /\.(jpg|png|webp|gif)$/i;
 
 // Uploads to /api/upload and keeps a list of { url, name }.
-export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false, imageOnly = false }) {
+export default function FileUpload({ files = [], onChange, onUploadingChange, max = 1, readOnly = false, compact = false, folder = "Others", showDownload = false, downloadAll = false, imageOnly = false, keepOriginal = false }) {
   const ref = useRef(null);
   const camRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
   const accept = imageOnly ? ACCEPTED_TYPES.replace(",application/pdf", "") : ACCEPTED_TYPES;
 
   function downloadLink(file) {
-    if (!showDownload || !IMAGE_URL.test(file.url)) return null;
+    if (!showDownload || (!downloadAll && !IMAGE_URL.test(file.url))) return null;
     return (
       <a href={file.url} download={file.name || true} aria-label={`Download ${file.name || "image"}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-dark hover:underline">
         <Download size={14} aria-hidden="true" /> Download
@@ -41,7 +41,9 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
     try {
       for (const f of list) {
         const fd = new FormData();
-        fd.append("file", await compressImage(f)); // photos are scaled down before they leave the device
+        // Photos are scaled down before they leave the device. keepOriginal (Document Receive: customer documents are already
+        // low resolution) sends the file as it is; only a file over the 5 MB upload limit is shrunk, as little as possible.
+        fd.append("file", keepOriginal ? (f.size <= 5 * 1024 * 1024 ? f : await compressImage(f, { maxSide: 4000, quality: 0.92 })) : await compressImage(f));
         fd.append("folder", folder);
         const res = await fetch("/api/upload", { method: "POST", body: fd });
         const j = await res.json();
@@ -183,7 +185,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
             </button>
           )}
           <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={pick} />
-          <div className="mt-1.5 text-xs text-slate-400">JPG, PNG, WEBP, GIF or PDF, max 5 MB each. Photos are compressed automatically.</div>
+          <div className="mt-1.5 text-xs text-slate-400">JPG, PNG, WEBP, GIF or PDF, max 5 MB each. {keepOriginal ? "Photos are kept in their original quality." : "Photos are compressed automatically."}</div>
         </>
       )}
       {err && <div className="mt-2 text-sm font-medium text-rose-600">{err}</div>}

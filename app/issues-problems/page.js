@@ -267,7 +267,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
   );
 }
 
-function UpdateForm({ row, staff, canReject, onRejected, onSubmit, onCancel }) {
+function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubmit, onCancel }) {
   const assigning = row.step === "assign";
   const [person, setPerson] = useState(row.responsiblePerson);
   const [remark, setRemark] = useState(assigning ? row.workingRemark : "");
@@ -310,7 +310,7 @@ function UpdateForm({ row, staff, canReject, onRejected, onSubmit, onCancel }) {
       </div>
       {/* The data needed to fix this issue: the documents and / or the login result, by what the issue is about. */}
       <IssueContext key={row.id} row={row} />
-      <IssueActions key={`actions-${row.id}`} row={row} canReject={canReject} onRejected={onRejected} />
+      <IssueActions key={`actions-${row.id}`} row={row} canReject={canReject} onRejected={onRejected} onIssueRejected={onIssueRejected} />
       {assigning ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -454,6 +454,7 @@ export default function IssuesProblemsPage() {
   const assignable = data.canAssign && !isHistory;
   const pickable = data.rows.filter((r) => r.step === "assign");
   const picked = pickable.filter((r) => selected.includes(r.id));
+
   const colCount = (isHistory ? 0 : 1) + 3 + cols.length + 2 + (isHistory ? 1 : 0);
   const tabs = [["pending", "Pending", data.counts?.pending ?? 0], ["history", "History", data.counts?.history ?? 0], ...(data.canAssign ? [["lost", "Lost Deals", data.lostDeals ?? 0]] : [])];
   // Step 1 is for admin / management; step 2 for the responsible person (or admin / management).
@@ -596,7 +597,7 @@ export default function IssuesProblemsPage() {
       </Modal>
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.step === "assign" ? "Assign responsible person" : "Resolve issue"}
         subtitle={modal ? `${modal.customerName || "Customer"} · ${issueNo(modal.id)}` : ""} maxWidth={POPUP_WIDTH}>
-        {modal && <UpdateForm row={modal} staff={staff} canReject={Boolean(data.canAssign)} onRejected={() => { setModal(null); setReload((n) => n + 1); notify("Deal rejected. The case moved to Lost Deals."); }} onSubmit={update} onCancel={() => setModal(null)} />}
+        {modal && <UpdateForm row={modal} staff={staff} canReject={Boolean(data.canAssign)} onRejected={() => { setModal(null); setReload((n) => n + 1); notify("Deal rejected. The case moved to Lost Deals."); }} onIssueRejected={() => { setModal(null); setReload((n) => n + 1); notify("Issue rejected. It moved to History."); }} onSubmit={update} onCancel={() => setModal(null)} />}
       </Modal>
       <DetailsModal
         open={!!details}

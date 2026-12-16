@@ -41,6 +41,11 @@ export default function LeadsPage() {
   const [toast, setToast] = useState("");
   const filters = useTableFilters(LEAD_FILTERS, () => setPage(1));
   const debouncedQuery = useDebouncedValue(query);
+  // The top-bar search opens a page with ?q=<customer>: start the page's own search with it.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("q");
+    if (preset) setQuery(preset);
+  }, []);
 
   function requestParams() {
     const params = new URLSearchParams({ paginate: "1", view: "leads", tab, page: String(page), pageSize: String(pageSize) });

@@ -18,6 +18,7 @@ const PAGE_GROUPS = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug)).reduce
   return acc;
 }, {});
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+const withoutRetiredPages = (pages) => Array.isArray(pages) ? pages.filter((page) => GRANTABLE_PAGES.includes(page)) : pages;
 const th = "px-2 py-3 align-bottom text-[11px] font-semibold uppercase leading-tight tracking-wider";
 const td = "whitespace-nowrap border-t border-slate-100 px-2 py-3.5";
 
@@ -35,7 +36,7 @@ export default function UsersTab() {
 
   async function load() {
     const res = await fetch("/api/users", { cache: "no-store" });
-    if (res.ok) setUsers(await res.json());
+    if (res.ok) setUsers((await res.json()).map((user) => ({ ...user, pages: withoutRetiredPages(user.pages) })));
     setLoading(false);
   }
   useEffect(() => {
@@ -54,7 +55,8 @@ export default function UsersTab() {
     setModal({ mode: "add" });
   }
   function openEdit(u) {
-    setForm({ name: u.name, username: u.username, mobileNumber: u.mobileNumber ?? "", email: u.email ?? "", role: u.role, password: "", active: u.active, pages: u.pages ?? defaultPages(u.role) });
+    const pages = withoutRetiredPages(u.pages ?? defaultPages(u.role));
+    setForm({ name: u.name, username: u.username, mobileNumber: u.mobileNumber ?? "", email: u.email ?? "", role: u.role, password: "", active: u.active, pages });
     setErr("");
     setPw({ next: "", again: "", busy: false, error: "" });
     setModal({ mode: "edit", user: u });

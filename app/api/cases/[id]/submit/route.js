@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCase, readCases, saveCase } from "@/lib/store";
-import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen, referenceOpen } from "@/lib/workflow";
+import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen, referenceOpen, tariffOpen } from "@/lib/workflow";
 import { revertReached } from "@/lib/revert";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
@@ -40,7 +40,9 @@ export async function POST(request, { params }) {
   const parallelSurvey = step === "siteSurvey" && row.stage !== "siteSurvey" && surveyOpen(row);
   // Make Reference (Odisha only) runs beside Assign Installer, so the case is not "at" it either.
   const parallelReference = step === "makeReference" && row.stage !== "makeReference" && referenceOpen(row);
-  if (row.stage !== step && !parallelSurvey && !parallelReference) {
+  // Tariff Check runs beside Final 30% for a Chhattisgarh Loan case (see tariffOpen): the case's stage does not change.
+  const parallelTariff = step === "tariffCheck" && row.stage !== "tariffCheck" && tariffOpen(row);
+  if (row.stage !== step && !parallelSurvey && !parallelReference && !parallelTariff) {
     return NextResponse.json({ error: "This case is not at this step" }, { status: 409 });
   }
   // Site Survey: the survey date and the surveyor are the day and the signed-in user, never typed.
@@ -179,6 +181,8 @@ export async function POST(request, { params }) {
     row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now, tat)), actualDate: now } };
   } else if (!result.hold && parallelReference) {
     row.schedule = { ...row.schedule, makeReference: { ...(row.schedule?.makeReference ?? newSchedule("makeReference", now, tat)), actualDate: now } };
+  } else if (!result.hold && parallelTariff) {
+    row.schedule = { ...row.schedule, tariffCheck: { ...(row.schedule?.tariffCheck ?? newSchedule("tariffCheck", now, tat)), actualDate: now } };
   } else if (step === "nameCheck" && result.hold) {
     // Document Verification found a document that needs correction. By the correction type: Document Correction goes back to Document
     // Receive (the corrected document is uploaded again and the case returns here); Name Correction / Owner Change go to Login PMSG
@@ -220,6 +224,11 @@ export async function POST(request, { params }) {
     // Dispatch of an Odisha case also opens Make Reference (it runs beside Assign Installer; the case itself moves on as usual).
     if (step === "dispatch" && row.state === "Odisha" && row.steps.makeReference?.status !== "done") {
       row.schedule.makeReference = row.schedule.makeReference?.timestamp ? row.schedule.makeReference : newSchedule("makeReference", now, tat);
+    }
+    // Plant Commissioning of a Chhattisgarh Loan case also opens Tariff Check beside Final 30% Bank File (it blocks nothing; owner decision 2026-12-15).
+    if (step === "generationWifi" && row.state === "Chhattisgarh" && row.steps?.paymentWorkStart?.cashOrLoan === "Loan" && row.steps.tariffCheck?.status !== "done") {
+      row.tariffParallel = true;
+      row.schedule.tariffCheck = row.schedule.tariffCheck?.timestamp ? row.schedule.tariffCheck : newSchedule("tariffCheck", now, tat);
     }
     // Document Verification done also opens Survey List (it runs at the same time as Login PMSG and the rest of the flow).
     if ((step === "nameCheck" || step === "login") && row.steps.siteSurvey?.status !== "done") {

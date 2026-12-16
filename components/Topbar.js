@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ROLE_LABEL } from "@/lib/access";
 import { LogOut, Menu, Moon, Sun } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
+import GlobalSearch from "@/components/GlobalSearch";
 import { useMe } from "@/lib/useMe";
 import { useTheme } from "@/lib/useTheme";
 
@@ -43,6 +44,9 @@ export default function Topbar({ onMenu }) {
       >
         <Menu size={20} />
       </button>
+      <div className="mx-2 flex min-w-0 flex-1 md:mx-0 md:mr-4 md:flex-1">
+        <GlobalSearch />
+      </div>
       <div className="flex items-center gap-3">
         <div className="hidden text-sm tabular-nums text-slate-500 sm:block">{today || " "}</div>
         <div className="hidden h-5 w-px bg-slate-200 sm:block" />

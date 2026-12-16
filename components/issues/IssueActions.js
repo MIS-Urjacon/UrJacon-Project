@@ -7,9 +7,10 @@ import { Button } from "@/components/ui";
 // Buttons of the Issues & Problems Update popup:
 //  - Inform Customer (every issue): MANUAL only. The person reads / edits the message and opens WhatsApp themselves; the send is
 //    recorded on the issue. Nothing is ever sent automatically.
+//  - Reject Issue (admin / management / the default assignee, any issue except a Revert): closes the issue with a reason, the case is not touched.
 //  - Reject Deal (admin / management / the page's default assignee, issues that have a case): the case moves to Lost Deals.
-export default function IssueActions({ row, canReject, onRejected }) {
-  const [panel, setPanel] = useState(""); // "inform" | "reject" | ""
+export default function IssueActions({ row, canReject, onRejected, onIssueRejected }) {
+  const [panel, setPanel] = useState(""); // "inform" | "reject" | "rejectIssue" | ""
   const [info, setInfo] = useState(null);
   const [message, setMessage] = useState("");
   const [reason, setReason] = useState("");
@@ -17,6 +18,7 @@ export default function IssueActions({ row, canReject, onRejected }) {
   const [busy, setBusy] = useState(false);
   const [informs, setInforms] = useState(row.informs ?? []);
 
+  const issueRejectable = canReject && row.issueType !== "Revert";
   const rejectable = canReject && row.caseId && !["lostDeal", "done"].includes(row.caseStage);
 
   async function openInform() {
@@ -54,11 +56,22 @@ export default function IssueActions({ row, canReject, onRejected }) {
     onRejected?.();
   }
 
+  async function rejectIssue() {
+    setError("");
+    setBusy(true);
+    const res = await fetch(`/api/issue-tracker/${row.id}/reject-issue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setError(j.error ?? "Could not reject the issue");
+    onIssueRejected?.();
+  }
+
   const last = informs.at(-1);
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" onClick={openInform}><MessageCircle size={16} /> Inform Customer</Button>
+        {issueRejectable && <Button type="button" variant="ghost" onClick={() => { setPanel("rejectIssue"); setError(""); }}><Ban size={16} /> Reject Issue</Button>}
         {rejectable && <Button type="button" variant="ghost" onClick={() => { setPanel("reject"); setError(""); }}><Ban size={16} /> Reject Deal</Button>}
         {last && <span className="text-xs text-slate-500">Informed {informs.length}× · last by {last.by} on {new Date(last.at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span>}
       </div>
@@ -80,6 +93,16 @@ export default function IssueActions({ row, canReject, onRejected }) {
           <textarea className="field min-h-[72px] py-2" placeholder="Reason for rejecting the deal (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex gap-2">
             <Button type="button" onClick={reject} disabled={busy || !reason.trim()}>Yes, reject this deal</Button>
+            <Button type="button" variant="ghost" onClick={() => setPanel("")}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {panel === "rejectIssue" && (
+        <div className="space-y-2">
+          <div className="text-sm text-slate-600">This issue is closed and moves to History as rejected. {row.caseId ? "The case itself is not changed." : ""}</div>
+          <textarea className="field min-h-[72px] py-2" placeholder="Reason for rejecting the issue (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <div className="flex gap-2">
+            <Button type="button" onClick={rejectIssue} disabled={busy || !reason.trim()}>Yes, reject this issue</Button>
             <Button type="button" variant="ghost" onClick={() => setPanel("")}>Cancel</Button>
           </div>
         </div>

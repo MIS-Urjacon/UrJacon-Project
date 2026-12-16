@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import FileViewer from "@/components/steps/FileViewer";
-import { IMAGE, printFiles } from "@/components/steps/CaseDocuments";
+import { VIEWABLE, printFiles } from "@/components/steps/CaseDocuments";
 
 // Mounted once in the app frame (components/Shell.js): a click on any link to an uploaded picture (`/api/files/...jpg|png|webp|gif`,
 // the file chips of every upload, the Document Verification / Issues popups, the table cells ...) opens the picture in the viewer
@@ -12,7 +12,7 @@ const isPicture = (a) => {
   if (!a || !a.getAttribute("href") || a.hasAttribute("download")) return false;
   try {
     const url = new URL(a.href, window.location.href);
-    return url.origin === window.location.origin && url.pathname.startsWith("/api/files/") && IMAGE.test(url.pathname);
+    return url.origin === window.location.origin && url.pathname.startsWith("/api/files/") && VIEWABLE.test(url.pathname);
   } catch {
     return false;
   }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import DropSelect from "@/components/Select";
+import FileUpload from "@/components/FileUpload";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "@/components/steps/shared";
 import CaseDetails from "@/components/steps/CaseDetails";
@@ -21,6 +22,7 @@ export default function WarrantyForm({ row, readOnly, onSubmit, onCancel }) {
     inverterRegistration: previous?.inverterRegistration ?? "",
     warrantyDate: previous?.warrantyDate ?? "",
     handoverKitGiven: previous?.handoverKitGiven ?? "",
+    warrantyFiles: previous?.warrantyFiles ?? [],
     remark: previous?.remark ?? "",
   });
   const [saving, setSaving] = useState(false);
@@ -44,6 +46,11 @@ export default function WarrantyForm({ row, readOnly, onSubmit, onCancel }) {
     <form onSubmit={submit} className="space-y-6">
       <CaseSummary row={row} />
       <CaseDetails items={importantDetails(row, "warranty")} />
+      {!readOnly && row.state === "Chhattisgarh" && row.steps?.tariffCheck?.status !== "done" && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+          Tariff Check is not completed for this case. Warranty is blocked until it is done on the Tariff Code Check page.
+        </div>
+      )}
 
       <fieldset disabled={readOnly || clearance?.status === "done"}>
         <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -80,9 +87,13 @@ export default function WarrantyForm({ row, readOnly, onSubmit, onCancel }) {
             </>
           )}
         </div>
+        <div className="mt-4">
+          <Label required={cleared}>Warranty Documents</Label>
+          <FileUpload files={form.warrantyFiles} onChange={(files) => set("warrantyFiles", files)} max={10} readOnly={readOnly || !cleared} />
+        </div>
         {docData(row)?.systemType && <p className="mt-2 text-xs font-medium text-brand-dark">Warranty Type auto-filled from Document Verification.</p>}
         <p className="mt-3 text-xs text-slate-500">
-          After Warranty the case moves to the Handover page (Receipt, Warranty Documents and Consumer Agreement).
+          After Warranty the case moves to the Handover page, where the Warranty Documents uploaded here can be downloaded.
         </p>
       </fieldset>
 

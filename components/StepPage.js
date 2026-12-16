@@ -75,6 +75,11 @@ export default function StepPage({
   const filterDefs = FILTER_DEFS;
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const debouncedQuery = useDebouncedValue(q);
+  // The top-bar search opens a page with ?q=<customer>: start the page's own search with it.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("q");
+    if (preset) setQ(preset);
+  }, []);
 
   function requestParams() {
     const params = new URLSearchParams({ paginate: "1", step: stepKey, tab, page: String(page), pageSize: String(pageSize) });
@@ -178,6 +183,8 @@ export default function StepPage({
         ? `Survey completed. The case continues at ${STAGE_LABEL[j.stage]}.`
         : stepKey === "makeReference" && j.steps?.makeReference?.status === "done"
         ? `Reference made. The case continues at ${STAGE_LABEL[j.stage]}.`
+        : stepKey === "tariffCheck" && j.steps?.tariffCheck?.status === "done" && j.stage !== "tariffCheck" && j.stage !== "done"
+        ? `Tariff check completed. The case continues at ${STAGE_LABEL[j.stage]}.`
         : `Submitted. Moved to ${STAGE_LABEL[j.stage]}.`
     );
     load();
@@ -393,7 +400,8 @@ export default function StepPage({
                     : picked ? T.PIN_BG_SELECTED : special ? "bg-yellow-50 group-hover:bg-yellow-100/60" : T.PIN_BG;
                   const rowClass = hasIssue ? (picked ? "bg-rose-100" : "group bg-rose-50 transition-colors hover:bg-rose-100/60")
                     : picked ? T.ROW_SELECTED : special ? "group bg-yellow-50 transition-colors hover:bg-yellow-100/60" : T.ROW;
-                  const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
+                  const who0 = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
+                  const who = stepKey === "tariffCheck" && tab === "pending" && r.tariffAssigneesLabel != null ? { ...r, assigneesLabel: r.tariffAssigneesLabel, defaultAssigneesLabel: r.tariffDefaultAssigneesLabel, assigneesAuto: r.tariffAssigneesAuto, assigneesDefault: r.tariffAssigneesDefault, assignedBy: r.tariffAssignedBy, assignedAt: r.tariffAssignedAt } : who0;
                   return (
                     <tr key={r.id} className={rowClass}>
                       {isWorkTab && (
@@ -462,7 +470,8 @@ export default function StepPage({
                 const sch = r.schedule?.[stepKey];
                 const t = timing(r);
                 const picked = isWorkTab && sel.isChecked(r.id);
-                const who = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
+                const who0 = stepKey === "siteSurvey" && tab === "pending" && r.surveyAssigneesLabel != null ? { ...r, assigneesLabel: r.surveyAssigneesLabel, defaultAssigneesLabel: r.surveyDefaultAssigneesLabel, assigneesAuto: r.surveyAssigneesAuto, assigneesDefault: r.surveyAssigneesDefault, assignedBy: r.surveyAssignedBy, assignedAt: r.surveyAssignedAt } : stepKey === "makeReference" && r.referenceAssigneesLabel != null ? { ...r, assigneesLabel: r.referenceAssigneesLabel, defaultAssigneesLabel: "", assigneesAuto: true, assigneesDefault: true, assignedBy: "", assignedAt: "" } : r;
+                const who = stepKey === "tariffCheck" && tab === "pending" && r.tariffAssigneesLabel != null ? { ...r, assigneesLabel: r.tariffAssigneesLabel, defaultAssigneesLabel: r.tariffDefaultAssigneesLabel, assigneesAuto: r.tariffAssigneesAuto, assigneesDefault: r.tariffAssigneesDefault, assignedBy: r.tariffAssignedBy, assignedAt: r.tariffAssignedAt } : who0;
                 const field = (c) => ({ label: c.label, value: c.cell(r) ?? EMPTY, num: c.num, mono: c.mono, tone: c.tone });
                 return (
                   <MobileCard

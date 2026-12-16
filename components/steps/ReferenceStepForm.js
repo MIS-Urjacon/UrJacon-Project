@@ -191,8 +191,10 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
                 files={form[item.key]}
                 onChange={(files) => set(item.key, files)}
                 max={item.max ?? 5}
-                readOnly={readOnly || hold || Boolean(item.readOnlySource) || ((billDcr || Boolean(item.sheetUrl)) && saving)}
+                readOnly={readOnly || hold || Boolean(item.readOnlySource) || Boolean(item.locked) || ((billDcr || Boolean(item.sheetUrl)) && saving)}
                 imageOnly={item.imageOnly}
+                showDownload={Boolean(item.locked)}
+                downloadAll={Boolean(item.locked)}
                 folder={item.sheetUrl ? "Quotations" : undefined}
                 onUploadingChange={item.sheetUrl || (billDcr && !item.readOnlySource) ? setUploading : undefined}
               />}
@@ -265,7 +267,7 @@ function GroupedFiles({ item, row, value, onChange, readOnly }) {
             <div className="text-[11px] leading-tight text-slate-400">{g.hint}</div>
           </div>
           <div className="min-w-0 flex-1">
-            <FileUpload compact files={groups[g.label]} onChange={(files) => change(g.label, files)} max={Math.max(groups[g.label].length, max - (total - groups[g.label].length))} readOnly={readOnly} />
+            <FileUpload compact files={groups[g.label]} onChange={(files) => change(g.label, files)} max={Math.max(groups[g.label].length, max - (total - groups[g.label].length))} readOnly={readOnly || Boolean(g.locked)} showDownload={Boolean(g.locked)} downloadAll />
           </div>
         </div>
       ))}

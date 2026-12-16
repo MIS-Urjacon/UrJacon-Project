@@ -1,13 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import PdfPages from "@/components/steps/PdfPages";
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Printer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 // Full-screen picture viewer for the document icons (RowDocuments, CaseDocuments): the picture opens on the page instead of a new
 // browser tab, which is easier on a phone. Only the picture on screen is requested (no preloading of the neighbours), so the
-// bandwidth used is the same as opening each file in its own tab. PDFs are not shown here: callers keep opening them in a tab.
+// bandwidth used is the same as opening each file in its own tab. A PDF is drawn page by page inside the viewer (pdf.js, PdfPages),
+// so it also opens in the app on a phone.
 //   files: [{ label, name, url }] (pictures only)   startUrl: the one to show first   onClose()
 //   downloadName(file) -> file name for Download   onPrint(file) -> print that picture
+const PDF = /\.pdf$/i; // a PDF is drawn page by page (PdfPages) instead of a picture
 const MIN = 1;
 const MAX = 4;
 const bar = "inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/90 transition hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-transparent";
@@ -19,6 +22,7 @@ export default function FileViewer({ files, startUrl, onClose, downloadName, onP
   const touch = useRef(null);
   const file = files[index];
   const many = files.length > 1;
+  const isPdf = Boolean(file) && PDF.test(file.url);
 
   const go = useCallback((step) => {
     setIndex((value) => Math.min(files.length - 1, Math.max(0, value + step)));
@@ -54,7 +58,7 @@ export default function FileViewer({ files, startUrl, onClose, downloadName, onP
   const onTouchEnd = (event) => {
     const start = touch.current;
     touch.current = null;
-    if (!start || zoom > 1 || !many) return; // while zoomed in, a swipe pans the picture
+    if (!start || zoom > 1 || !many || isPdf) return; // while zoomed in, a swipe pans the picture
     const dx = event.changedTouches[0].clientX - start.x;
     const dy = event.changedTouches[0].clientY - start.y;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
@@ -81,10 +85,12 @@ export default function FileViewer({ files, startUrl, onClose, downloadName, onP
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        <div className="flex min-h-full min-w-full items-center justify-center p-2" style={zoom > 1 ? { width: `${zoom * 100}%` } : undefined}>
-          {failed ? (
+        <div className={isPdf ? "min-h-full min-w-full" : "flex min-h-full min-w-full items-center justify-center p-2"} style={zoom > 1 && !isPdf ? { width: `${zoom * 100}%` } : undefined}>
+          {isPdf && !failed ? (
+            <PdfPages key={file.url} url={file.url} zoom={zoom} onFailed={() => setFailed(true)} />
+          ) : failed ? (
             <div className="text-center text-sm text-white/80">
-              Could not load this picture.
+              Could not load this file.
               <a href={file.url} target="_blank" rel="noreferrer" className="ml-2 underline">Open in a new tab</a>
             </div>
           ) : (

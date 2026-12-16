@@ -3,7 +3,7 @@ import { getCase, saveCase } from "@/lib/store";
 import { getLead, saveLead } from "@/lib/leads";
 import { readUsers } from "@/lib/users";
 import { getSession } from "@/lib/session";
-import { canAssign, canManagePageAssignment, recordIsOnPage } from "@/lib/assign";
+import { canAssign, canManagePageAssignment, recordIsOnPage, tariffBesideStage } from "@/lib/assign";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { logAssignments } from "@/lib/assignments";
 import { STEPS } from "@/lib/steps";
@@ -66,7 +66,16 @@ export async function POST(request) {
 
   const saved = [];
   for (const record of records) {
-    const updated = page === "site-survey"
+    const updated = page === "tariff-code-check" && tariffBesideStage(record)
+      ? {
+          ...record,
+          tariffAssignedToIds: fields.assignedToIds,
+          tariffAssignedTo: fields.assignedTo,
+          tariffAssignedToName: fields.assignedToName,
+          tariffAssignedBy: fields.assignedBy,
+          tariffAssignedAt: fields.assignedAt,
+        }
+      : page === "site-survey"
       ? {
           ...record,
           surveyAssignedToIds: fields.assignedToIds,

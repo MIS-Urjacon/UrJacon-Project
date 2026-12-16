@@ -307,15 +307,15 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
                   <div className="grid min-w-0 grid-cols-2 gap-2">
                     <div className="min-w-0" role="group" aria-label="Aadhaar Card Front (required)">
                       <Label required>Front</Label>
-                      <FileUpload files={docs.aadhaar.files} onChange={(files) => set("aadhaar", { files })} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload folder="Documents" />
+                      <FileUpload files={docs.aadhaar.files} onChange={(files) => set("aadhaar", { files })} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload keepOriginal folder="Documents" />
                     </div>
                     <div className="min-w-0" role="group" aria-label="Aadhaar Card Back (optional)">
                       <Label>Back</Label>
-                      <FileUpload files={aadhaarBackFiles} onChange={setAadhaarBackFiles} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload folder="Documents" />
+                      <FileUpload files={aadhaarBackFiles} onChange={setAadhaarBackFiles} onUploadingChange={trackAadhaarUpload} readOnly={readOnly || saving} compact showDownload keepOriginal folder="Documents" />
                     </div>
                   </div>
                 ) : (
-                  <FileUpload files={docs[k].files} onChange={(files) => set(k, { files })} max={1} readOnly={readOnly} compact showDownload folder="Documents" />
+                  <FileUpload files={docs[k].files} onChange={(files) => set(k, { files })} max={1} readOnly={readOnly} compact showDownload keepOriginal folder="Documents" />
                 )}
               </div>
             );
@@ -332,7 +332,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
                 </div>
               </div>
               <div className="min-w-0 text-xs text-slate-400">{r.key === "terracePhoto" ? "Photo only. Required for Chhattisgarh and Odisha." : r.key === "paymentAgreement" ? "Image only (Subsidy Cheque)." : "File only."}</div>
-              <FileUpload files={r.files} onChange={r.setFiles} max={r.max} readOnly={readOnly} compact showDownload folder="Documents" />
+              <FileUpload files={r.files} onChange={r.setFiles} max={r.max} readOnly={readOnly} compact showDownload keepOriginal folder="Documents" />
             </div>
           ))}
         </div>

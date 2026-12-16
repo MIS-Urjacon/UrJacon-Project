@@ -10,8 +10,10 @@ const ROLES = ROLE_KEYS;
 // default (so the user keeps following the role), or false when invalid.
 function cleanPages(input, role) {
   if (input == null) return null;
-  if (!Array.isArray(input) || input.some((p) => !GRANTABLE_PAGES.includes(p))) return false;
-  const list = GRANTABLE_PAGES.filter((p) => input.includes(p));
+  if (!Array.isArray(input)) return false;
+  const requested = input.filter((p) => p !== "customer-documents"); // retired page; tolerate old saved access lists
+  if (requested.some((p) => !GRANTABLE_PAGES.includes(p))) return false;
+  const list = GRANTABLE_PAGES.filter((p) => requested.includes(p));
   const def = defaultPages(role);
   return list.length === def.length && list.every((p) => def.includes(p)) ? null : list;
 }
