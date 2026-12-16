@@ -147,7 +147,6 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
     <div className="mx-auto max-w-[1600px] space-y-5">
       <div>
         <h1 className={T.PAGE_TITLE}>{title}</h1>
-        <p className={T.PAGE_SUB}>{subtitle}</p>
       </div>
       <section className={T.CARD}>
         {historyFilter && (

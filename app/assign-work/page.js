@@ -66,11 +66,6 @@ export default function AssignWorkPage() {
     <div className="mx-auto max-w-[1600px] space-y-5">
       <div>
         <h1 className={T.PAGE_TITLE}>Assign Work</h1>
-        <p className={T.PAGE_SUB}>
-          {data.all
-            ? "Every assignment of leads and cases: who it went to, who assigned it and when. Assign work from the Assign button on any page; the assignee gets a message in the bell. Temporary = assigned with an Assign button (until the work moves on); Permanent = set in Settings > Assignees (all work on that page)."
-            : "The work assigned to you, with the date it was assigned."}
-        </p>
       </div>
 
       {!data.available && (

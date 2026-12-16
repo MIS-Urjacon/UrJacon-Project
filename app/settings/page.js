@@ -18,7 +18,6 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-[1400px] space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Manage users and the system masters. Admin only.</p>
       </div>
 
       <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">

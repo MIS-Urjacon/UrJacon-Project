@@ -54,7 +54,6 @@ export default function MonitoringPage() {
     <div className="mx-auto max-w-[1600px] space-y-5">
       <div>
         <h1 className={T.PAGE_TITLE}>Monitoring</h1>
-        <p className={T.PAGE_SUB}>Commissioned cases where the inverter has Wi-Fi. Add the day-to-day inverter reading; cases with a problem or no recent reading are listed first.</p>
       </div>
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
       <div className={T.CARD}>

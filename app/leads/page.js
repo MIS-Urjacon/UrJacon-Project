@@ -123,7 +123,6 @@ export default function LeadsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={T.PAGE_TITLE}>Lead Management</h1>
-          <p className={T.PAGE_SUB}>Step 1 · Capture a new lead. Calling and qualification continue in Lead Tracker.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => setImportOpen(true)}><Upload size={16} /> Import</Button>

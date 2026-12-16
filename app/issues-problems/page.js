@@ -465,7 +465,6 @@ export default function IssuesProblemsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={T.PAGE_TITLE}>Issues &amp; Problems</h1>
-          <p className={T.PAGE_SUB}>Customer problems after the sale (bills, system down, entries to fix). Report it, assign a responsible person (8 working hours), then resolve it (40 working hours). The case does not move.</p>
         </div>
         <Button onClick={() => setReportOpen(true)}><Plus size={16} /> Report issue</Button>
       </div>

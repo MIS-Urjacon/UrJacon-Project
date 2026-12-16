@@ -83,7 +83,6 @@ export default function DashboardPage() {
         <div>
           <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-dark">Operations command center</div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Business Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">Live view of lead conversion, case workload, delays and the complete solar delivery pipeline.</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden text-right text-xs text-slate-400 sm:block">

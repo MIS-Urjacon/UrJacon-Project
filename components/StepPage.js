@@ -268,7 +268,6 @@ export default function StepPage({
       <div className={headerAction ? "flex flex-wrap items-end justify-between gap-4" : undefined}>
         <div>
           <h1 className={T.PAGE_TITLE}>{title}</h1>
-          <p className={T.PAGE_SUB}>{subtitle}</p>
         </div>
         {headerAction?.({ reload: load, notify })}
       </div>
