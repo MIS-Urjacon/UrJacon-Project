@@ -27,7 +27,7 @@ const FILTER_DEFS = [
   { key: "customer", label: "Customer Name", get: (r) => r.customerName },
 ];
 
-// The Customer column is drawn by StepPage itself (pinned on the left, Case ID next to it).
+// The Customer column is drawn by StepPage itself (pinned on the left; the Portal status sits where the Case ID column used to be).
 const IDENTITY = new Set(["Customer", "Customer Name"]);
 const EMPTY = <span className="text-slate-300">—</span>;
 // "Days Since Payment" column (pages after Bank 70% received / 90% Payment Received = Yes): Day 1 is the day after the money came.
@@ -50,7 +50,7 @@ export default function StepPage({
   Form,
   pendingStatus,
   afterAssigned = [], // extra columns right after Assigned To (Survey List: Office)
-  statusFirst = false, // show the Status column right after Case ID instead of last
+  statusFirst = false, // show the Status column right after Portal instead of last
   modalTitle,
   modalWidth,
   modalBodyClass,
@@ -122,9 +122,10 @@ export default function StepPage({
     return <span className="whitespace-nowrap text-xs text-slate-400">No TAT</span>;
   };
   const entry = (r) => r.steps?.[stepKey];
-  // History: is the case in the portal (a row of the saved MIS)? One request for the rows shown; nothing is claimed without a MIS.
+  // Is the case in the portal (a row of the saved MIS)? Shown in place of the Case ID column, in Pending and History: one request for the
+  // rows shown; nothing is claimed without a MIS.
   const [portal, setPortal] = useState(null);
-  const portalKey = tab === "history" ? rows.map((r) => String(r.bpScNumber ?? "").replace(/\s+/g, "")).filter(Boolean).join(",") : "";
+  const portalKey = rows.map((r) => String(r.bpScNumber ?? "").replace(/\s+/g, "")).filter(Boolean).join(",");
   useEffect(() => {
     if (!portalKey) return undefined;
     const controller = new AbortController();
@@ -241,7 +242,7 @@ export default function StepPage({
   const pageCols = columns.flat(3).filter((c) => c && !IDENTITY.has(c.label));
   if (shown.some(revertOnPage)) pageCols.push(revertColumn);
   const histCols = tab === "history" ? historyColumns.flat(3).filter(Boolean) : [];
-  const colCount = (isWorkTab ? 1 : 0) + 1 + 4 + afterAssigned.length + pageCols.length + histCols.length + 4 + (showsPaymentCounter(stepKey) ? 1 : 0) + (tab === "history" ? 3 : 0);
+  const colCount = (isWorkTab ? 1 : 0) + 1 + 4 + afterAssigned.length + pageCols.length + histCols.length + 4 + (showsPaymentCounter(stepKey) ? 1 : 0) + (tab === "history" ? 2 : 0);
   const pinCustomer = isWorkTab ? T.PIN_AFTER_ACTION : T.PIN_FIRST;
   // The eye (Details) column sits right after Action, so Customer is pinned after it.
   const detailsLeft = isWorkTab ? 104 : 0;
@@ -355,7 +356,7 @@ export default function StepPage({
                 <th style={customerStyle} className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
                 <th className={T.TH}>Assigned To</th>
                 {afterAssigned.map((c) => <th key={`aa-${c.label}`} className={T.TH}>{c.label}</th>)}
-                <th className={T.TH}>Case ID</th>
+                <th className={T.TH}>Portal</th>
                 {statusFirst && <th className={T.TH}>Status</th>}
                 <th className={T.TH}>Timestamp</th>
                 {pageCols.map((c, i) => (
@@ -369,7 +370,6 @@ export default function StepPage({
                   </th>
                 ))}
                 <th className={T.TH}>Documents</th>
-                {tab === "history" && <th className={T.TH}>Portal</th>}
                 {showsPaymentCounter(stepKey) && <th className={T.TH}>Days Since Payment</th>}
                 <th className={T.TH}>Assignment</th>
                 <th className={T.TH}>Planned Date</th>
@@ -423,7 +423,7 @@ export default function StepPage({
                         <AssigneeCell row={who} />
                       </td>
                       {afterAssigned.map((c) => <td key={`aa-${c.label}`} className={cellClass(c)}>{c.cell(r) ?? EMPTY}</td>)}
-                      <td className={`${T.TD} ${T.MONO}`}>{r.id}</td>
+                      <td className={T.TD}>{portalCell(r)}</td>
                       {statusFirst && <td className={T.TD}>{statusPill(r)}</td>}
                       <td className={T.TD}>
                         <DateCell value={sch?.timestamp} />
@@ -439,7 +439,6 @@ export default function StepPage({
                         </td>
                       ))}
                       <td className={T.TD}>{r.documents?.length ? <RowDocuments row={r} /> : EMPTY}</td>
-                      {tab === "history" && <td className={T.TD}>{portalCell(r)}</td>}
                       {showsPaymentCounter(stepKey) && <td className={T.TD}>{counterCell(r)}</td>}
                       <td className={T.TD}>
                         <AssignmentCell row={who} />
@@ -488,7 +487,7 @@ export default function StepPage({
                       ...histCols.map(field),
                       { label: "Assigned To", value: <AssigneeCell row={who} /> },
                       ...afterAssigned.map(field),
-                      ...(tab === "history" ? [{ label: "Portal", value: portalCell(r) }] : []),
+                      { label: "Portal", value: portalCell(r) },
                       ...(showsPaymentCounter(stepKey) ? [{ label: "Days Since Payment", value: counterCell(r) }] : []),
                       { label: "Assignment", value: <AssignmentCell row={who} /> },
                       { label: "Planned Date", value: <DateCell value={t.planned} /> },

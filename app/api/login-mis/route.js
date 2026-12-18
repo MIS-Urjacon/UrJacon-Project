@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { canAccessPage } from "@/lib/access";
 import { useDb } from "@/lib/pg";
-import { cleanMis, countMis, listMis, MIS_MAX_ROWS, missingRequiredMisFields, portalLookup, portalLookupMany, saveMis } from "@/lib/loginMis";
+import { cleanMis, countMis, listMis, listMisHistory, MIS_MAX_ROWS, missingRequiredMisFields, portalLookup, portalLookupMany, saveMis } from "@/lib/loginMis";
 import { readTableQuery } from "@/lib/tablePagination";
 
 const NEED_DB = { error: "Saving the MIS needs the database (set APP_DATABASE_URL in .env)" };
@@ -25,6 +25,12 @@ export async function GET(request) {
     if (!(await getSession())) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     if (!useDb) return NextResponse.json({ available: false, map: {} });
     return NextResponse.json(await portalLookupMany(bps.split(",")));
+  }
+  const history = request.nextUrl.searchParams.get("history");
+  if (history !== null) { // ?history=<BP SC Number>: every status change of that BP SC Number (Upload MIS page access)
+    const g = await guard();
+    if (g.error) return g.error;
+    return NextResponse.json({ rows: await listMisHistory(history) });
   }
   const bp = request.nextUrl.searchParams.get("bp");
   if (bp !== null) {
@@ -61,6 +67,6 @@ export async function POST(request) {
     if (row) byBp.set(row.bp, row);
   }
   if (!byBp.size) return NextResponse.json({ error: "No row has a BP SC Number" }, { status: 400 });
-  const out = await saveMis([...byBp.values()]);
+  const out = await saveMis([...byBp.values()], { by: g.user?.name ?? "" });
   return NextResponse.json({ ...out, duplicates: input.length - byBp.size });
 }

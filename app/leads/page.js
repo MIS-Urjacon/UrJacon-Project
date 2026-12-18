@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Eye, Plus, Search, Upload } from "lucide-react";
 import LeadForm from "@/components/leads/LeadForm";
-import ConsumerImport from "@/components/leads/ConsumerImport";
+import ImportDialog from "@/components/leads/ImportDialog";
 import Modal from "@/components/Modal";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import { Button, Pill, Toast } from "@/components/ui";
@@ -183,8 +183,8 @@ export default function LeadsPage() {
           </dl>
         )}
       </Modal>
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import consumer data" subtitle="Suggestions for the BP SC Number field of Add lead" maxWidth="max-w-3xl">
-        {importOpen && <ConsumerImport onClose={() => setImportOpen(false)} />}
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import" subtitle="Choose what you are importing" maxWidth="max-w-4xl">
+        {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={() => load().catch(() => {})} />}
       </Modal>
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.status === "converted" ? "Lead details" : "Update lead"} subtitle={modal ? `${modal.customerName} · ${modal.id}` : ""} maxWidth="max-w-5xl">
         {modal && <LeadForm key={`${modal.id}-${modal.updatedAt}`} lead={modal} readOnly={modal.status === "converted"} onSubmit={updateLead} onCancel={() => setModal(null)} />}

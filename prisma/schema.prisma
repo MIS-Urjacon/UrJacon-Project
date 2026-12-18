@@ -650,6 +650,19 @@ model LoginMis {
   @@map("login_mis")
 }
 
+// Upload MIS: one row each time an upload changes the Status of a saved BP SC Number (login_mis keeps only the latest). Insert-only.
+model LoginMisHistory {
+  id         Int      @id @default(autoincrement())
+  bpScNumber String   @map("bp_sc_number")
+  oldStatus  String   @default("") @map("old_status")
+  newStatus  String   @default("") @map("new_status")
+  changedAt  DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+  changedBy  String   @default("") @map("changed_by")
+
+  @@index([bpScNumber, changedAt(sort: Desc)], map: "login_mis_history_bp_idx")
+  @@map("login_mis_history")
+}
+
 // Report Issue: sends the case back to Document Receive until it is resolved.
 model Issue {
   id          Int          @id @default(autoincrement())

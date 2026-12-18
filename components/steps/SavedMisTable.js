@@ -9,6 +9,7 @@ import * as T from "@/components/tableStyles";
 import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
 import { DetailsButton, DetailsModal } from "@/components/RowDetails";
+import MisStatusHistory from "@/components/steps/MisStatusHistory";
 
 const GROUPS = [["all", "All"], ["in", "In the system"], ["out", "Not in the system"]];
 const dash = <span className="text-slate-300">—</span>;
@@ -154,6 +155,7 @@ export default function SavedMisTable({ refresh }) {
           { label: "Current page in system", value: systemPage(details) },
           { label: "System Status", value: <Pill color={systemStatus(details).color}>{systemStatus(details).text}</Pill> },
           { label: "Last uploaded", value: <DateCell value={details.lastUploadedAt} /> },
+          { label: "Status history", value: <MisStatusHistory key={details.bpScNumber} bp={details.bpScNumber} /> },
         ] : []}
       />
 
