@@ -220,7 +220,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
           <DropSelect className="field" variant="dropdown" value={type} onChange={(e) => { setType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
             <option value="Issue">Issue</option>
             <option value="Revert">Revert (send the case back to an earlier page)</option>
-            <option value="Fix document">Fix document (upload a customer document again)</option>
+            <option value="Fix document">Fix document</option>
           </DropSelect>
         </label>
         <label className="block">
