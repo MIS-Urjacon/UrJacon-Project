@@ -3,7 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { Download, FileSpreadsheet, Search, Upload } from "lucide-react";
 import { Pill } from "@/components/ui";
 import { STAGE_LABEL } from "@/lib/workflow";
-import { downloadMisTemplate, misLoggedIn, readMisFile } from "@/lib/misFile";
+import { downloadMisTemplate, misLoggedIn, misRowMissing, readMisRows } from "@/lib/misFile";
+import MisReview, { MisColumnGuide } from "@/components/steps/MisReview";
 
 const th = "px-3 py-3 align-bottom text-[11px] font-semibold uppercase leading-tight tracking-wider";
 const td = "whitespace-nowrap border-t border-slate-100 px-3 py-3.5";
@@ -63,6 +64,32 @@ export default function LoginMisTab({ onUploaded }) {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
+  const [draft, setDraft] = useState(null); // { fileName, rows }: a file with blank required values, being corrected
+
+  // Compare + save the complete rows (what a good file always did).
+  async function process(fileName, items) {
+    const cases = await fetch("/api/cases?view=login-mis", { cache: "no-store" });
+    if (!cases.ok) throw new Error("Could not load cases for the MIS comparison. Please try again.");
+    const rows = await cases.json();
+    setResult({ fileName, items, rows, saved: await saveToDatabase(fileName, items) });
+    setFilter("all");
+    onUploaded?.(); // the Saved MIS tab reads its list again
+  }
+
+  async function uploadReady() {
+    if (!draft) return;
+    const ready = draft.rows.filter((r) => !misRowMissing(r).length);
+    setError("");
+    setBusy(true);
+    try {
+      await process(draft.fileName, ready);
+      const rest = draft.rows.filter((r) => misRowMissing(r).length);
+      setDraft(rest.length ? { ...draft, rows: rest } : null);
+    } catch (e) {
+      setError(e.message || "Could not upload the rows.");
+    }
+    setBusy(false);
+  }
 
   async function pick(event) {
     const file = event.target.files?.[0];
@@ -71,15 +98,18 @@ export default function LoginMisTab({ onUploaded }) {
     setError("");
     setBusy(true);
     try {
-      const items = await readMisFile(file);
-      const cases = await fetch("/api/cases?view=login-mis", { cache: "no-store" });
-      if (!cases.ok) throw new Error("Could not load cases for the MIS comparison. Please try again.");
-      const rows = await cases.json();
-      setResult({ fileName: file.name, items, rows, saved: await saveToDatabase(file.name, items) });
-      setFilter("all");
-      onUploaded?.(); // the Saved MIS tab reads its list again
+      const items = await readMisRows(file);
+      if (items.some((r) => misRowMissing(r).length)) {
+        // A required value is blank somewhere: correct it here instead of refusing the whole file.
+        setResult(null);
+        setDraft({ fileName: file.name, rows: items });
+      } else {
+        setDraft(null);
+        await process(file.name, items);
+      }
     } catch (e) {
       setResult(null);
+      setDraft(null);
       setError(e.message || "Could not read the file.");
     }
     setBusy(false);
@@ -143,7 +173,15 @@ export default function LoginMisTab({ onUploaded }) {
 
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
-      {!analysis && !error && (
+      {!analysis && !draft && <MisColumnGuide />}
+
+      {draft && (
+        <MisReview fileName={draft.fileName} rows={draft.rows} busy={busy}
+          setRows={(update) => setDraft((d) => ({ ...d, rows: typeof update === "function" ? update(d.rows) : update }))}
+          onUpload={uploadReady} onCancel={() => setDraft(null)} />
+      )}
+
+      {!analysis && !error && !draft && (
         <div className="rounded-xl border border-dashed border-slate-300 px-6 py-14 text-center text-sm text-slate-400">
           No file uploaded yet. Download the template, fill in the BP SC numbers and upload it.
         </div>
