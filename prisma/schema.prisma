@@ -598,7 +598,6 @@ model IssueTracker {
   issueType         String    @default("") @map("issue_type") // "" or "Revert"
   revertFromStep    String?   @map("revert_from_step") // Revert: the page the case was reverted from (the row closes when the case reaches it again)
   revertToStep      String?   @map("revert_to_step") // Revert: the page the case was sent back to
-  fixDocument       String    @default("") @map("fix_document") // "Fix document": the document to upload again
   customerInforms   Json      @default("[]") @map("customer_informs") // Inform Customer: manual messages [{at, by, message, mobile}]
   version           Int       @default(1)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)

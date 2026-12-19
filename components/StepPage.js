@@ -203,7 +203,7 @@ export default function StepPage({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(fixDoc
-          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix document", fixDocument: data.fixDocument, issue: data.description, files: data.files }
+          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix document", issue: data.description, files: data.files }
           : data),
       });
       if (res.ok) ok++;
