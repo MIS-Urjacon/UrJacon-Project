@@ -196,11 +196,15 @@ export default function StepPage({
   async function reportIssue(data) {
     let ok = 0;
     let firstError = "";
+    // Type "Fix document": an Issues & Problems issue (the case does not move; the document is uploaded again there).
+    const fixDoc = data.type === "Fix document";
     for (const row of issueRows) {
-      const res = await fetch(`/api/cases/${row.id}/issue`, {
+      const res = await fetch(fixDoc ? "/api/issue-tracker" : `/api/cases/${row.id}/issue`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(fixDoc
+          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix document", fixDocument: data.fixDocument, issue: data.description, files: data.files }
+          : data),
       });
       if (res.ok) ok++;
       else firstError ||= (await res.json()).error;
@@ -210,7 +214,7 @@ export default function StepPage({
     setIssueRows(null);
     sel.clear();
     notify(
-      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. Moved to ${STAGE_LABEL.documentReceive}.${failed ? ` ${failed} failed: ${firstError}` : ""}`
+      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. ${fixDoc ? "See it in Issues & Problems." : `Moved to ${STAGE_LABEL.documentReceive}.`}${failed ? ` ${failed} failed: ${firstError}` : ""}`
     );
     load();
     return null;
@@ -571,6 +575,7 @@ export default function StepPage({
             row={issueRows[0]}
             count={issueRows.length}
             stepKey={stepKey}
+            allowFixDocument
             onSubmit={reportIssue}
             onCancel={() => setIssueRows(null)}
           />
