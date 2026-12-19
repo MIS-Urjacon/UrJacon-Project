@@ -14,6 +14,8 @@ import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components
 import { LEAD_FILTERS } from "@/components/leadFilters";
 import TablePagination from "@/components/TablePagination";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useMe } from "@/lib/useMe";
+import { canImportLeads } from "@/lib/access";
 
 const TABS = [["open", "Open"], ["converted", "Converted"], ["lost", "Lost"]];
 // Status replaces the open-lead Stage on this page: a converted or lost lead shows that instead.
@@ -27,6 +29,8 @@ const COLUMNS = [
   { key: "lostReason", label: "Lost Reason", render: (lead) => clip(lead.lostReason) },
 ];
 export default function LeadsPage() {
+  const me = useMe();
+  const canImport = canImportLeads(me); // Excel import is a separate permission (Settings > Users)
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
   const [loading, setLoading] = useState(true);
@@ -125,7 +129,7 @@ export default function LeadsPage() {
           <h1 className={T.PAGE_TITLE}>Lead Management</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={() => setImportOpen(true)}><Upload size={16} /> Import</Button>
+          {canImport && <Button variant="ghost" onClick={() => setImportOpen(true)}><Upload size={16} /> Import</Button>}
           <Button onClick={() => setAddOpen(true)}><Plus size={16} /> Add lead</Button>
         </div>
       </div>

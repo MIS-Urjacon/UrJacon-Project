@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { useDb } from "@/lib/pg";
+import { FIX_DOCUMENTS } from "@/lib/fixDocuments";
 import { findCase, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker";
 import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
@@ -59,6 +60,12 @@ export async function POST(request) {
     .filter((f) => f && typeof f.url === "string" && f.url.startsWith("/api/files/"))
     .slice(0, 5)
     .map((f) => ({ url: f.url, name: text(f.name, 200) }));
+  // Issue Type "Fix document": needs the case and one of its documents; Issues & Problems then offers the re-upload.
+  const fixDocument = body.issueType === "Fix document" ? text(body.fixDocument, 30) : "";
+  if (body.issueType === "Fix document") {
+    if (!FIX_DOCUMENTS[fixDocument]) return NextResponse.json({ error: "Select the document to fix" }, { status: 400 });
+    if (!(await findCase(bpScNumber))) return NextResponse.json({ error: "No case found for this BP SC Number, so there is no document to fix" }, { status: 400 });
+  }
   const created = await reportIssue({
     bpScNumber,
     customerName: text(body.customerName, 200),
@@ -68,6 +75,7 @@ export async function POST(request) {
     branch: text(body.branch, 100),
     dealer: text(body.dealer, 100),
     files,
+    fixDocument,
   }, me);
   if (created.duplicate) return NextResponse.json({ error: `This issue is already open (P-${String(created.duplicate).padStart(4, "0")})` }, { status: 409 });
   return NextResponse.json(created, { status: 201 });

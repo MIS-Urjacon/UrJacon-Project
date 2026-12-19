@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readUsers, createUser, hashPassword, publicUser } from "@/lib/users";
 import { requireAdmin } from "@/lib/session";
 import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
-import { ROLE_KEYS, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
+import { ROLE_KEYS, GRANTABLE_PAGES, IMPORT_PERMISSION, defaultPages } from "@/lib/access";
 
 const ROLES = ROLE_KEYS;
 
@@ -12,9 +12,11 @@ function cleanPages(input, role) {
   if (input == null) return null;
   if (!Array.isArray(input)) return false;
   const requested = input.filter((p) => p !== "customer-documents"); // retired page; tolerate old saved access lists
-  if (requested.some((p) => !GRANTABLE_PAGES.includes(p))) return false;
+  const canImport = requested.includes(IMPORT_PERMISSION); // extra permission: Excel import on the Leads page
+  if (requested.some((p) => p !== IMPORT_PERMISSION && !GRANTABLE_PAGES.includes(p))) return false;
   const list = GRANTABLE_PAGES.filter((p) => requested.includes(p));
   const def = defaultPages(role);
+  if (canImport) return [...list, IMPORT_PERMISSION]; // never equals a role default, so the list is kept
   return list.length === def.length && list.every((p) => def.includes(p)) ? null : list;
 }
 

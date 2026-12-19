@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireLeadWriter } from "@/lib/session";
+import { requireLeadImporter } from "@/lib/session";
 import { useDb } from "@/lib/pg";
 import { sqlUpsertConsumers } from "@/lib/sql";
 import { cleanConsumer, IMPORT_BATCH } from "@/lib/consumers";
@@ -7,7 +7,7 @@ import { cleanConsumer, IMPORT_BATCH } from "@/lib/consumers";
 // One batch of the Excel import (the browser reads the file and sends it in parts of IMPORT_BATCH rows).
 // Body: { rows: [{ bpScNumber, customerName, mobileNumber, village }] }. Every row is checked again here.
 export async function POST(request) {
-  const guard = await requireLeadWriter();
+  const guard = await requireLeadImporter();
   if (guard.error) return guard.error;
   if (!useDb) return NextResponse.json({ error: "Import needs the database (APP_DATABASE_URL)." }, { status: 501 });
   const body = await request.json().catch(() => null);

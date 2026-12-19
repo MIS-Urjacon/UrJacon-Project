@@ -6,7 +6,7 @@ import Modal from "@/components/Modal";
 import { Avatar, Button, Pill, Toast } from "@/components/ui";
 import { FormActions, Label } from "@/components/steps/shared";
 import { useMe } from "@/lib/useMe";
-import { ROLE_LABEL, GRANTABLE_PAGES, defaultPages } from "@/lib/access";
+import { ROLE_LABEL, GRANTABLE_PAGES, IMPORT_PERMISSION, defaultPages } from "@/lib/access";
 import { STEPS } from "@/lib/steps";
 import { passwordProblem } from "@/lib/passwordPolicy";
 import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
@@ -17,8 +17,8 @@ const PAGE_GROUPS = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug)).reduce
   (acc[s.group] ??= []).push(s);
   return acc;
 }, {});
-const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-const withoutRetiredPages = (pages) => Array.isArray(pages) ? pages.filter((page) => GRANTABLE_PAGES.includes(page)) : pages;
+const sameSet = (a, b) => { const x = a.filter((p) => p !== IMPORT_PERMISSION); return x.length === b.length && x.every((y) => b.includes(y)); };
+const withoutRetiredPages = (pages) => Array.isArray(pages) ? pages.filter((page) => GRANTABLE_PAGES.includes(page) || page === IMPORT_PERMISSION) : pages;
 const th = "px-2 py-3 align-bottom text-[11px] font-semibold uppercase leading-tight tracking-wider";
 const td = "whitespace-nowrap border-t border-slate-100 px-2 py-3.5";
 
@@ -175,7 +175,7 @@ export default function UsersTab() {
                   {u.role === "admin" || u.role === "pc" ? (
                     <span className="text-slate-500">{u.role === "admin" ? "All pages + Settings" : "All pages · No Settings"}</span>
                   ) : u.pages ? (
-                    <Pill color="amber">Custom · {u.pages.length} pages</Pill>
+                    <Pill color="amber">Custom · {u.pages.filter((p) => p !== IMPORT_PERMISSION).length} pages{u.pages.includes(IMPORT_PERMISSION) ? " · Import" : ""}</Pill>
                   ) : (
                     <span className="text-slate-500">Role default · {defaultPages(u.role).length} pages</span>
                   )}
@@ -330,6 +330,24 @@ export default function UsersTab() {
                     </div>
                   ))}
                 </div>
+                <label className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-brand)]"
+                    checked={form.pages.includes(IMPORT_PERMISSION)}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        pages: e.target.checked
+                          ? [...form.pages, IMPORT_PERMISSION]
+                          : form.pages.filter((p) => p !== IMPORT_PERMISSION),
+                      })
+                    } />
+                  <span>
+                    <span className="font-medium">Excel import (Leads page)</span>
+                    <span className="block text-xs text-slate-400">
+                      Lets this user use the Import button: Lead import and BP SC Number suggestions. Without it the button is hidden and the server refuses the import. Admin and PC always have it.
+                    </span>
+                  </span>
+                </label>
               </div>
             )}
             <FormActions

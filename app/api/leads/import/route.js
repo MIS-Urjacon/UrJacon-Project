@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireLeadWriter } from "@/lib/session";
+import { requireLeadImporter } from "@/lib/session";
 import { useDb } from "@/lib/pg";
 import { readMasters } from "@/lib/masters";
 import { sqlInsertImportedLeads, sqlOpenLeadMobiles } from "@/lib/sql";
@@ -10,7 +10,7 @@ import { cleanLeadRow, LEAD_IMPORT_BATCH } from "@/lib/leadImport";
 // Every row is checked again here. A row is NOT imported when it is invalid, when its mobile number already belongs to an open
 // lead, or when the same mobile number appeared earlier in the file. Answer: { inserted, skipped: [{ n, reason }] }.
 export async function POST(request) {
-  const guard = await requireLeadWriter();
+  const guard = await requireLeadImporter();
   if (guard.error) return guard.error;
   if (!useDb) return NextResponse.json({ error: "Import needs the database (APP_DATABASE_URL)." }, { status: 501 });
   const body = await request.json().catch(() => null);

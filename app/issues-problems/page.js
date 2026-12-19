@@ -17,6 +17,8 @@ import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
 import IssueContext from "@/components/issues/IssueContext";
 import IssueActions from "@/components/issues/IssueActions";
+import FixDocument from "@/components/issues/FixDocument";
+import { FIX_DOCUMENTS } from "@/lib/fixDocuments";
 import LostDealsTable from "@/components/issues/LostDealsTable";
 import { POPUP_WIDTH } from "@/lib/popup";
 
@@ -63,7 +65,7 @@ const BASE_COLS = [
   { label: "BP SC Number", mono: true, cell: (r) => text(r.bpScNumber) },
   { label: "Case", mono: true, cell: (r) => caseLink(r) },
   { label: "Page", cell: (r) => text(STAGE_LABEL[r.pageKey]) },
-  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix document" ? <Pill color="blue">Fix document{FIX_DOCUMENTS[r.fixDocument] ? ` · ${FIX_DOCUMENTS[r.fixDocument][0]}` : ""}</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
   { label: "Reverted from", cell: (r) => text(STAGE_LABEL[r.revertFrom]) },
   { label: "Reverted to", cell: (r) => text(STAGE_LABEL[r.revertTo]) },
   { label: "Issue", cell: (r) => clip(r.issue) },
@@ -161,6 +163,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
   const [type, setType] = useState("Issue");
   const [revert, setRevert] = useState(null); // answer of GET /api/issue-tracker/revert?bp=
   const [toStep, setToStep] = useState("");
+  const [fixDocument, setFixDocument] = useState(""); // Issue Type "Fix document": the document to upload again
   const [files, setFiles] = useState([]);
   const [found, setFound] = useState(null);
   const [error, setError] = useState("");
@@ -199,8 +202,12 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
       if (message) setError(message);
       return;
     }
+    if (type === "Fix document") {
+      if (!found?.caseId) return setError("Enter the BP SC Number of a case in the system");
+      if (!fixDocument) return setError("Select the document to fix");
+    }
     setSaving(true);
-    const message = await onSubmit({ ...form, files });
+    const message = await onSubmit({ ...form, files, ...(type === "Fix document" ? { issueType: "Fix document", fixDocument } : {}) });
     setSaving(false);
     if (message) setError(message);
   }
@@ -213,6 +220,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
           <DropSelect className="field" variant="dropdown" value={type} onChange={(e) => { setType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
             <option value="Issue">Issue</option>
             <option value="Revert">Revert (send the case back to an earlier page)</option>
+            <option value="Fix document">Fix document (upload a customer document again)</option>
           </DropSelect>
         </label>
         <label className="block">
@@ -245,9 +253,19 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
             )}
           </div>
         )}
+        {type === "Fix document" && (
+          <label className="block sm:col-span-2">
+            <Label required>Document to fix</Label>
+            <DropSelect className="field" variant="dropdown" required value={fixDocument} onChange={(e) => setFixDocument(e.target.value)}>
+              <option value="">Select the document</option>
+              {Object.entries(FIX_DOCUMENTS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+            </DropSelect>
+            <span className="mt-1 block text-xs text-slate-500">The Issues & Problems page then offers to upload this document again; the case does not move.</span>
+          </label>
+        )}
         <label className="block sm:col-span-2">
-          <Label required>{type === "Revert" ? "Reason for the revert" : "Issue"}</Label>
-          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder={type === "Revert" ? "Why is the case sent back" : "Describe the issue properly"} required />
+          <Label required>{type === "Revert" ? "Reason for the revert" : type === "Fix document" ? "What is wrong with the document" : "Issue"}</Label>
+          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder={type === "Revert" ? "Why is the case sent back" : type === "Fix document" ? "For example: the photo is blurred, the name is not readable" : "Describe the issue properly"} required />
         </label>
         {type !== "Revert" && (
           <>
@@ -262,7 +280,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
           </>
         )}
       </div>
-      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={type === "Revert" ? "Revert case" : "Report issue"} />
+      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={type === "Revert" ? "Revert case" : type === "Fix document" ? "Report document issue" : "Report issue"} />
     </form>
   );
 }
@@ -301,7 +319,7 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           Issue <span className="font-mono">{issueNo(row.id)}</span>
-          {row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
+          {row.issueType === "Fix document" ? <Pill color="blue">Fix document{FIX_DOCUMENTS[row.fixDocument] ? ` · ${FIX_DOCUMENTS[row.fixDocument][0]}` : ""}</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
           {row.reportedBy && <span>reported by {row.reportedBy}</span>}
         </div>
         <div className="mt-1.5 whitespace-pre-wrap">{row.issue}</div>
@@ -310,6 +328,8 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       </div>
       {/* The data needed to fix this issue: the documents and / or the login result, by what the issue is about. */}
       <IssueContext key={row.id} row={row} />
+      {/* Issue Type "Fix document": upload the document again (replaces its files at Document Receive). */}
+      {row.issueType === "Fix document" && !row.resolvedAt && <FixDocument key={`fix-${row.id}`} row={row} />}
       <IssueActions key={`actions-${row.id}`} row={row} canReject={canReject} onRejected={onRejected} onIssueRejected={onIssueRejected} />
       {assigning ? (
         <div className="grid gap-4 sm:grid-cols-2">
