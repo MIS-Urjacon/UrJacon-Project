@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Search, Inbox, AlertTriangle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Inbox, AlertTriangle, SlidersHorizontal } from "lucide-react";
 import Modal from "@/components/Modal";
 import { Pill, Toast, DateCell, CustomerCell } from "@/components/ui";
 import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
-import { fetchFilterOptions, InlineFilters, useTableFilters } from "@/components/TableFilters";
+import { fetchFilterOptions, FilterPanel, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { STAGE_LABEL, tatFor } from "@/lib/workflow";
 import { formatDelay, scheduleTiming } from "@/lib/tatTiming";
 import { useTat } from "@/lib/useTat";
@@ -26,6 +26,11 @@ const FILTER_DEFS = [
   { key: "bp", label: "BP SC Number", get: (r) => r.bpScNumber },
   { key: "customer", label: "Customer Name", get: (r) => r.customerName },
 ];
+// More filters of every case page (2026-12-21): fixed lists (State, Payment Mode) and the masters (Branch, Dealer, Route), plus a date range
+// (the day the case arrived at the page in Pending, the day it was done in History). The server applies them (`filter.<key>` parameters).
+const STATE_FILTER = { key: "state", label: "State", options: ["Chhattisgarh", "Odisha"], get: (r) => r.state };
+const PAYMENT_FILTER = { key: "paymentMode", label: "Payment Mode", options: ["Cash", "Loan", "Subsidy Cheque"], get: () => "" };
+const DATE_FILTER = { key: "date", label: "Date", type: "date", hint: "Date the case arrived at this page (Pending) or was done (History)", get: () => "" };
 
 // The Customer column is drawn by StepPage itself (pinned on the left; the Portal status sits where the Case ID column used to be).
 const IDENTITY = new Set(["Customer", "Customer Name"]);
@@ -72,8 +77,23 @@ export default function StepPage({
   const [toast, setToast] = useState("");
   const [issueRows, setIssueRows] = useState(null); // cases whose issue is being reported (ticked rows)
   const [details, setDetails] = useState(null); // case whose every column is shown (eye icon)
-  const filterDefs = FILTER_DEFS;
+  const [masters, setMasters] = useState({});
+  useEffect(() => {
+    fetch("/api/masters").then((r) => (r.ok ? r.json() : {})).then((m) => setMasters(m ?? {})).catch(() => {});
+  }, []);
+  // Inspection Pending's CG / Odisha sub-sections already use the State parameter, so it gets no State dropdown.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreDefs = useMemo(() => [
+    ...(subSections ? [] : [STATE_FILTER]),
+    { key: "branch", label: "Branch", options: masters.branch ?? [], get: (r) => r.branch },
+    { key: "dealer", label: "Dealer", options: masters.dealer ?? [], get: (r) => r.dealer },
+    { key: "route", label: "Route", options: masters.route ?? [], get: (r) => r.route },
+    PAYMENT_FILTER,
+    DATE_FILTER,
+  ], [masters, subSections]);
+  const filterDefs = useMemo(() => [...FILTER_DEFS, ...moreDefs], [moreDefs]);
   const filters = useTableFilters(filterDefs, () => setPage(1));
+  const moreCount = moreDefs.reduce((n, d) => n + (d.type === "date" ? (filters.values[`${d.key}From`] || filters.values[`${d.key}To`] ? 1 : 0) : filters.values[d.key] ? 1 : 0), 0);
   const debouncedQuery = useDebouncedValue(q);
   // The top-bar search opens a page with ?q=<customer>: start the page's own search with it.
   useEffect(() => {
@@ -196,14 +216,14 @@ export default function StepPage({
   async function reportIssue(data) {
     let ok = 0;
     let firstError = "";
-    // Type "Fix document": an Issues & Problems issue (the case does not move; the document is uploaded again there).
-    const fixDoc = data.type === "Fix document";
+    // Type "Fix deal": an Issues & Problems issue (the case does not move; the document is uploaded again there).
+    const fixDoc = data.type === "Fix deal";
     for (const row of issueRows) {
       const res = await fetch(fixDoc ? "/api/issue-tracker" : `/api/cases/${row.id}/issue`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(fixDoc
-          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix document", issue: data.description, files: data.files }
+          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix deal", issue: data.description, files: data.files }
           : data),
       });
       if (res.ok) ok++;
@@ -235,8 +255,8 @@ export default function StepPage({
   };
   // An open Issues & Problems row for the case (`trackerIssueOpen`) colours it like a page issue, wherever the case is waiting.
   const issueOnPage = (row) => isIssueTab || (isWorkTab && ((row.stage === stepKey && Boolean(row.issue?.open)) || Boolean(row.trackerIssueOpen)));
-  // A reverted case waiting on this page: red dot in front of the customer (the server lists these first).
-  const revertDot = (row) => (isWorkTab && revertOnPage(row) ? <span title="Reverted" aria-label="Reverted" className="mr-2 inline-block size-2 shrink-0 rounded-full bg-red-500 align-middle" /> : null);
+  // A reverted case waiting on the page it was reverted to (not on the pages after it): red dot in front of the customer (the server lists these first).
+  const revertDot = (row) => (isWorkTab && revertOnPage(row) && (!row.revert.toStep || row.revert.toStep === stepKey) ? <span title="Reverted" aria-label="Reverted" className="mr-2 inline-block size-2 shrink-0 rounded-full bg-red-500 align-middle" /> : null);
   const customerCell = (row) => { const dot = revertDot(row); return dot ? <div className="flex items-center">{dot}<CustomerCell row={row} /></div> : <CustomerCell row={row} />; };
   const revertStatus = (revert) => <Pill color={revert.open ? "amber" : "green"}>{revert.open ? "Reverted" : "Revert Resolved"}</Pill>;
   const revertColumn = { label: "Revert Remark", cell: (row) => {
@@ -290,7 +310,12 @@ export default function StepPage({
               className={T.tabClass(tab === k)}
             >
               {label}
-              {count !== null && <span className={T.tabCount(tab === k)}>{count}</span>}
+              {count !== null && (
+                <span className={T.tabCount(tab === k)} title={k === "pending" && (result.counts?.onIssue ?? 0) > 0 ? "Pending / cases on an open issue (handled in Issues & Problems, they come back here when it is closed)" : undefined}>
+                  {count}
+                  {k === "pending" && (result.counts?.onIssue ?? 0) > 0 && <span className="text-rose-500">/{result.counts.onIssue}</span>}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -330,7 +355,12 @@ export default function StepPage({
               className={T.SEARCH_INPUT}
             />
           </div>
-          <InlineFilters defs={filterDefs} filters={filters} options={result.filterOptions} searchOptions={searchFilterOptions} />
+          <InlineFilters defs={FILTER_DEFS} filters={filters} options={result.filterOptions} searchOptions={searchFilterOptions} />
+          <button type="button" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}
+            className={`${T.TOOL_BUTTON} ${moreOpen || moreCount ? "border-brand/40 text-brand-dark" : ""}`}>
+            <SlidersHorizontal size={15} /> Filters
+            {moreCount > 0 && <span className="rounded-md bg-brand-50 px-1.5 font-mono text-[11px] tabular-nums text-brand-dark">{moreCount}</span>}
+          </button>
           <div className="flex items-center gap-3">
             <div className="text-sm tabular-nums text-slate-500">
               {result.total} {result.total === 1 ? "case" : "cases"}
@@ -344,6 +374,7 @@ export default function StepPage({
             {canBulk && <BulkAssign type="case" page={assignmentPage} sel={sel} onDone={(message) => { sel.clear(); notify(message); load(); }} />}
           </div>
         </div>
+        {moreOpen && <FilterPanel defs={moreDefs} filters={filters} />}
         <div className={T.TABLE_WRAP}>
           <table className={`${T.TABLE} hidden md:table`}>
             <thead>
@@ -586,6 +617,7 @@ export default function StepPage({
         open={!!details}
         onClose={() => setDetails(null)}
         title="Case details"
+        caseId={details?.id}
         subtitle={details ? `${details.customerName} · ${details.id}` : ""}
         items={details ? (() => {
           const r = details;

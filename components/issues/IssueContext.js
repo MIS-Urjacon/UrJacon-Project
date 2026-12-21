@@ -17,7 +17,7 @@ const LOGIN = /login|pmsg|otp|application|portal|retry|hold/i;
 export function issueKinds(row) {
   const text = `${row.issue ?? ""} ${row.remarks ?? ""}`;
   return {
-    documents: row.issueType === "Fix document" || ["documentReceive", "nameCheck"].includes(row.pageKey) || DOCUMENT.test(text),
+    documents: row.issueType === "Fix deal" || ["documentReceive", "nameCheck"].includes(row.pageKey) || DOCUMENT.test(text),
     login: row.pageKey === "login" || LOGIN.test(text),
   };
 }

@@ -18,6 +18,8 @@ import { STEP_PAGE } from "@/lib/access";
 import IssueContext from "@/components/issues/IssueContext";
 import IssueActions from "@/components/issues/IssueActions";
 import FixDocument from "@/components/issues/FixDocument";
+import FixDealDetails from "@/components/issues/FixDealDetails";
+import IssueCategory from "@/components/issues/IssueCategory";
 import LostDealsTable from "@/components/issues/LostDealsTable";
 import { POPUP_WIDTH } from "@/lib/popup";
 
@@ -29,6 +31,15 @@ const td = T.TD;
 
 const clip = (value) => (value ? <span className="block max-w-[260px] truncate" title={value}>{value}</span> : EMPTY);
 const text = (value) => (value ? value : EMPTY);
+// The page the case is on now = the page it is hidden from while the issue is open (it returns there when the issue is closed).
+function casePage(r) {
+  if (!r.caseId || !r.caseStage) return EMPTY;
+  const slug = STEP_PAGE[r.caseStage];
+  const label = STAGE_LABEL[r.caseStage] ?? r.caseStage;
+  return slug
+    ? <Link href={`/${slug}?q=${encodeURIComponent(r.caseId)}`} title={`Open ${label} for this case`} className="font-medium text-slate-700 hover:text-brand-dark hover:underline">{label}</Link>
+    : label;
+}
 const issueNo = (id) => `P-${String(id).padStart(4, "0")}`;
 
 // The case behind the issue, linked to the page it is on now (a step issue is at Document Receive until fixed).
@@ -58,13 +69,20 @@ function Files({ files }) {
 }
 
 // Columns shared by both tabs, then the ones that differ.
+// Category: Deal lost (closed by Reject Deal) and Resolved come from the issue; Major / Minor are set by the person handling it.
+const categoryPill = (r) => (r.dealLost ? <Pill color="red">Deal lost</Pill>
+  : r.resolvedAt ? <Pill color="green">Resolved</Pill>
+  : r.category === "Major" ? <Pill color="red">Major</Pill>
+  : r.category === "Minor" ? <Pill color="amber">Minor</Pill> : EMPTY);
 const BASE_COLS = [
   { label: "Reported on", cell: (r) => <DateCell value={r.reportedAt} /> },
   { label: "Issue no.", mono: true, cell: (r) => issueNo(r.id) },
   { label: "BP SC Number", mono: true, cell: (r) => text(r.bpScNumber) },
   { label: "Case", mono: true, cell: (r) => caseLink(r) },
+  { label: "Case is at page", cell: (r) => casePage(r) },
   { label: "Page", cell: (r) => text(STAGE_LABEL[r.pageKey]) },
-  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix document" ? <Pill color="blue">Fix document</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Category", cell: (r) => categoryPill(r) },
   { label: "Reverted from", cell: (r) => text(STAGE_LABEL[r.revertFrom]) },
   { label: "Reverted to", cell: (r) => text(STAGE_LABEL[r.revertTo]) },
   { label: "Issue", cell: (r) => clip(r.issue) },
@@ -200,9 +218,9 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
       if (message) setError(message);
       return;
     }
-    if (type === "Fix document" && !found?.caseId) return setError("Enter the BP SC Number of a case in the system");
+    if (type === "Fix deal" && !found?.caseId) return setError("Enter the BP SC Number of a case in the system");
     setSaving(true);
-    const message = await onSubmit({ ...form, files, ...(type === "Fix document" ? { issueType: "Fix document" } : {}) });
+    const message = await onSubmit({ ...form, files, ...(type === "Fix deal" ? { issueType: "Fix deal" } : {}) });
     setSaving(false);
     if (message) setError(message);
   }
@@ -213,9 +231,9 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
         <label className="block sm:col-span-2">
           <Label required>Issue Type</Label>
           <DropSelect className="field" variant="dropdown" value={type} onChange={(e) => { setType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
-            <option value="Issue">Issue</option>
+            <option value="Fix deal">Fix deal</option>
             <option value="Revert">Revert (send the case back to an earlier page)</option>
-            <option value="Fix document">Fix document</option>
+            <option value="Issue">Issue</option>
           </DropSelect>
         </label>
         <label className="block">
@@ -249,8 +267,8 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
           </div>
         )}
         <label className="block sm:col-span-2">
-          <Label required>{type === "Revert" ? "Reason for the revert" : type === "Fix document" ? "What is wrong with the document" : "Issue"}</Label>
-          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder={type === "Revert" ? "Why is the case sent back" : type === "Fix document" ? "For example: the photo is blurred, the name is not readable" : "Describe the issue properly"} required />
+          <Label required>{type === "Revert" ? "Reason for the revert" : type === "Fix deal" ? "What needs to be fixed" : "Issue"}</Label>
+          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder={type === "Revert" ? "Why is the case sent back" : type === "Fix deal" ? "For example: the Aadhaar photo is blurred, the name is spelled wrong" : "Describe the issue properly"} required />
         </label>
         {type !== "Revert" && (
           <>
@@ -265,7 +283,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
           </>
         )}
       </div>
-      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={type === "Revert" ? "Revert case" : type === "Fix document" ? "Report document issue" : "Report issue"} />
+      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={type === "Revert" ? "Revert case" : type === "Fix deal" ? "Report deal fix" : "Report issue"} />
     </form>
   );
 }
@@ -273,6 +291,7 @@ function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
 function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubmit, onCancel }) {
   const assigning = row.step === "assign";
   const [person, setPerson] = useState(row.responsiblePerson);
+  const [category, setCategory] = useState(row.category ?? ""); // saved with the submit below, not on click
   const [remark, setRemark] = useState(assigning ? row.workingRemark : "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -281,9 +300,10 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
     e.preventDefault();
     setError("");
     setSaving(true);
+    const categoryPart = category !== (row.category ?? "") ? { category } : {};
     const message = await onSubmit(assigning
-      ? { action: "assign", responsiblePerson: person, workingRemark: remark }
-      : { action: "resolve", resolutionRemark: remark });
+      ? { action: "assign", responsiblePerson: person, workingRemark: remark, ...categoryPart }
+      : { action: "resolve", resolutionRemark: remark, ...categoryPart });
     setSaving(false);
     if (message) setError(message);
   }
@@ -304,7 +324,7 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           Issue <span className="font-mono">{issueNo(row.id)}</span>
-          {row.issueType === "Fix document" ? <Pill color="blue">Fix document</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
+          {row.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
           {row.reportedBy && <span>reported by {row.reportedBy}</span>}
         </div>
         <div className="mt-1.5 whitespace-pre-wrap">{row.issue}</div>
@@ -313,8 +333,10 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       </div>
       {/* The data needed to fix this issue: the documents and / or the login result, by what the issue is about. */}
       <IssueContext key={row.id} row={row} />
-      {/* Issue Type "Fix document": upload the document again (replaces its files at Document Receive). */}
-      {row.issueType === "Fix document" && !row.resolvedAt && <FixDocument key={`fix-${row.id}`} row={row} />}
+      {/* Issue Type "Fix deal": correct the case details and / or upload the documents again (replaces their files at Document Receive). */}
+      {row.issueType === "Fix deal" && !row.resolvedAt && <FixDealDetails key={`fixd-${row.id}`} row={row} />}
+      {row.issueType === "Fix deal" && !row.resolvedAt && <FixDocument key={`fix-${row.id}`} row={row} />}
+      {!row.resolvedAt && <IssueCategory key={`cat-${row.id}`} row={row} value={category} onChange={setCategory} />}
       <IssueActions key={`actions-${row.id}`} row={row} canReject={canReject} onRejected={onRejected} onIssueRejected={onIssueRejected} />
       {assigning ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -385,6 +407,7 @@ export default function IssuesProblemsPage() {
   const [toast, setToast] = useState("");
   const [now, setNow] = useState(0);
   const [reload, setReload] = useState(0);
+  const [category, setCategory] = useState(""); // Pending filter: "", Major, Minor, none
   const debouncedQuery = useDebouncedValue(q);
 
   useEffect(() => { setNow(Date.now()); }, [data]);
@@ -400,13 +423,14 @@ export default function IssuesProblemsPage() {
     const controller = new AbortController();
     const params = new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) });
     if (debouncedQuery) params.set("q", debouncedQuery);
+    if (category && tab === "pending") params.set("category", category);
     setLoading(true);
     fetch(`/api/issue-tracker?${params}`, { cache: "no-store", signal: controller.signal })
       .then((r) => (r.ok ? r.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {} }))
       .then((j) => { setData(j); setLoading(false); })
       .catch((error) => { if (error.name !== "AbortError") setLoading(false); });
     return () => controller.abort();
-  }, [tab, page, pageSize, debouncedQuery, reload]);
+  }, [tab, page, pageSize, debouncedQuery, reload, category]);
 
   function notify(message) {
     setToast(message);
@@ -482,13 +506,21 @@ export default function IssuesProblemsPage() {
             </button>
           ))}
         </div>
-        {tab === "lost" ? <LostDealsTable reload={reload} /> : (<>
+        {tab === "lost" ? <LostDealsTable reload={reload} onRestored={(message) => { notify(message); setReload((n) => n + 1); }} /> : (<>
         <div className={T.TOOLBAR}>
           <div className={T.SEARCH}>
             <Search size={16} />
             <input placeholder="Search" aria-label="Search issues" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={T.SEARCH_INPUT} />
           </div>
           <div className="flex items-center gap-3">
+            {!isHistory && (
+              <select aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="field !h-9 !w-auto text-sm">
+                <option value="">All categories</option>
+                <option value="Major">Major</option>
+                <option value="Minor">Minor</option>
+                <option value="none">Not set</option>
+              </select>
+            )}
             <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
             {assignable && picked.length > 0 && <button type="button" onClick={() => setAssignOpen(true)} className={T.TOOL_BUTTON}>Assign{picked.length > 1 ? ` (${picked.length})` : ""}</button>}
           </div>
@@ -542,7 +574,7 @@ export default function IssuesProblemsPage() {
                     <td className={td}><DateCell value={isHistory ? r.resolvePlannedAt : planned} /></td>
                     {isHistory && <td className={td}><DateCell value={r.resolvedAt} /></td>}
                     <td className={td}>
-                      {isHistory ? <Pill color="green">Completed</Pill> : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
+                      {isHistory ? (r.rejected ? <Pill color="red">Rejected</Pill> : <Pill color="green">Completed</Pill>) : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
                     </td>
                   </tr>
                 );
@@ -560,7 +592,7 @@ export default function IssuesProblemsPage() {
                     key={r.id}
                     title={<span className="font-medium text-slate-900">{r.customerName || "—"}</span>}
                     sub={<span className={T.MONO}>{issueNo(r.id)}</span>}
-                    badge={isHistory ? <Pill color="green">Completed</Pill> : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
+                    badge={isHistory ? (r.rejected ? <Pill color="red">Rejected</Pill> : <Pill color="green">Completed</Pill>) : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
                     fields={[
                       ...cols.map((c) => ({ label: c.label, value: c.cell(r), mono: c.mono })),
                       { label: "Planned date", value: <DateCell value={isHistory ? r.resolvePlannedAt : planned} /> },
@@ -577,7 +609,7 @@ export default function IssuesProblemsPage() {
           {!loading && data.rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
               <Inbox size={24} />
-              <div className="text-sm font-medium text-slate-700">{q ? "No matching issues" : isHistory ? "No resolved issues yet" : "No pending issues"}</div>
+              <div className="text-sm font-medium text-slate-700">{q ? "No matching issues" : isHistory ? "No closed issues yet" : "No pending issues"}</div>
             </div>
           )}
         </div>
@@ -607,6 +639,7 @@ export default function IssuesProblemsPage() {
         open={!!details}
         onClose={() => setDetails(null)}
         title="Issue details"
+        caseId={details?.caseId}
         subtitle={details ? `${details.customerName || "—"} · ${issueNo(details.id)}` : ""}
         items={details ? [
           { label: "Customer", value: details.customerName },

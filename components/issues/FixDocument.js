@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import FileUpload from "@/components/FileUpload";
 import { Button } from "@/components/ui";
 
-// Issues & Problems > Update popup of a "Fix document" issue: every document of the case is listed with its files. A file can be
+// Issues & Problems > Update popup of a "Fix deal" issue: every document of the case is listed with its files. A file can be
 // removed (x) and another uploaded; Save replaces the changed documents at Document Receive (POST /api/issue-tracker/[id]/fix-document).
 // The case does not move; the issue is then closed with Mark resolved as usual.
 const same = (a, b) => a.length === b.length && a.every((f, i) => f.url === b[i].url);
@@ -45,7 +45,7 @@ export default function FixDocument({ row }) {
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
-        <div className="text-sm font-semibold text-slate-700">Fix documents</div>
+        <div className="text-sm font-semibold text-slate-700">Documents</div>
         <div className="text-xs text-slate-400">Remove a file with x and upload the right one. Saving replaces it at Document Receive; the case does not move.</div>
       </div>
       <div className="p-4">

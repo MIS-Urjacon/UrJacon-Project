@@ -37,6 +37,7 @@ export async function GET(request) {
       page: Number(params.get("page")) || 1,
       pageSize,
       scope,
+      category: text(params.get("category"), 10),
     })),
     defaultAssignees,
     lostDeals: scope.canAssign ? await lostDealCount() : 0, // the Lost Deals tab
@@ -59,8 +60,8 @@ export async function POST(request) {
     .filter((f) => f && typeof f.url === "string" && f.url.startsWith("/api/files/"))
     .slice(0, 5)
     .map((f) => ({ url: f.url, name: text(f.name, 200) }));
-  // Issue Type "Fix document": needs the case (its documents are listed in the Update popup for the re-upload).
-  if (body.issueType === "Fix document" && !(await findCase(bpScNumber))) return NextResponse.json({ error: "No case found for this BP SC Number, so there is no document to fix" }, { status: 400 });
+  // Issue Type "Fix deal": needs the case (its documents and details are corrected from the Update popup).
+  if (body.issueType === "Fix deal" && !(await findCase(bpScNumber))) return NextResponse.json({ error: "No case found for this BP SC Number, so there is no deal to fix" }, { status: 400 });
   const created = await reportIssue({
     bpScNumber,
     customerName: text(body.customerName, 200),
@@ -70,7 +71,7 @@ export async function POST(request) {
     branch: text(body.branch, 100),
     dealer: text(body.dealer, 100),
     files,
-    issueType: body.issueType === "Fix document" ? "Fix document" : "",
+    issueType: body.issueType === "Fix deal" ? "Fix deal" : "",
   }, me);
   if (created.duplicate) return NextResponse.json({ error: `This issue is already open (P-${String(created.duplicate).padStart(4, "0")})` }, { status: 409 });
   return NextResponse.json(created, { status: 201 });

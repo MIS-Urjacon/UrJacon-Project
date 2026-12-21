@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { History, Search, X } from "lucide-react";
+import Modal from "@/components/Modal";
+import CaseJourney from "@/components/CaseJourney";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 // Universal search in the top bar: customer name, BP SC Number, mobile, case / lead ID. Shows how many customers match and the page each
 // one is on; a page button opens that page already searching for the customer (the page reads ?q=).
 const EMPTY = { q: "", cases: { total: 0, more: false, rows: [] }, leads: { total: 0, more: false, rows: [] } };
 
-function Row({ r, onGo }) {
+function Row({ r, onGo, onJourney }) {
   return (
     <li className="rounded-lg px-3 py-2.5 hover:bg-slate-50">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -27,6 +29,11 @@ function Row({ r, onGo }) {
         ) : (
           <span key={p.slug} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{p.title}</span>
         ))}
+        {r.type === "case" && (
+          <button type="button" onClick={() => onJourney(r)} className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 hover:border-brand hover:text-brand-dark">
+            <History size={12} /> Timeline
+          </button>
+        )}
       </div>
     </li>
   );
@@ -38,6 +45,7 @@ export default function GlobalSearch() {
   const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [journey, setJourney] = useState(null); // the case whose Timeline popup is open
   const box = useRef(null);
   const debounced = useDebouncedValue(text.trim(), 350);
   const active = debounced.length >= 2;
@@ -71,6 +79,7 @@ export default function GlobalSearch() {
   const total = shown.cases.total + shown.leads.total;
   const plus = (b) => (b ? "+" : "");
   const go = () => { setOpen(false); setText(""); };
+  const showJourney = (r) => { setOpen(false); setJourney(r); };
 
   return (
     <div ref={box} className="relative min-w-0 flex-1 md:max-w-md md:flex-none md:basis-96 md:mr-auto">
@@ -107,7 +116,7 @@ export default function GlobalSearch() {
                 {shown.cases.more || shown.leads.more ? ". Showing the latest; type more to narrow." : ""}
               </p>
               {shown.cases.rows.length > 0 && (
-                <ul>{shown.cases.rows.map((r) => <Row key={r.id} r={r} onGo={go} />)}</ul>
+                <ul>{shown.cases.rows.map((r) => <Row key={r.id} r={r} onGo={go} onJourney={showJourney} />)}</ul>
               )}
               {shown.leads.rows.length > 0 && (
                 <>
@@ -119,6 +128,9 @@ export default function GlobalSearch() {
           )}
         </div>
       )}
+      <Modal open={!!journey} onClose={() => setJourney(null)} title="Case timeline" subtitle={journey ? `${journey.customerName} · ${journey.id}` : ""} maxWidth="max-w-3xl">
+        {journey && <CaseJourney caseId={journey.id} />}
+      </Modal>
     </div>
   );
 }

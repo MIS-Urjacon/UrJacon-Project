@@ -12,11 +12,11 @@ async function load(params) {
   const id = Number((await params).id);
   const issue = Number.isInteger(id) ? await getIssue(id) : null;
   if (!issue || !issueVisible(await issueScope(me), issue)) return { res: NextResponse.json({ error: "Issue not found" }, { status: 404 }) };
-  if (issue.issueType !== "Fix document" || !issue.caseId) return { res: NextResponse.json({ error: "This is not a Fix document issue" }, { status: 409 }) };
+  if (issue.issueType !== "Fix deal" || !issue.caseId) return { res: NextResponse.json({ error: "This is not a Fix deal issue" }, { status: 409 }) };
   return { me, issue };
 }
 
-// GET: every document of the issue's case with its files (the Update popup of a "Fix document" issue).
+// GET: every document of the issue's case with its files (the Update popup of a "Fix deal" issue).
 export async function GET(_request, { params }) {
   const { res, issue } = await load(params);
   if (res) return res;

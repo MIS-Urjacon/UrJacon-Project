@@ -149,6 +149,7 @@ export default function SavedMisTable({ refresh }) {
         open={!!details}
         onClose={() => setDetails(null)}
         title="Saved MIS details"
+        caseId={details?.caseId}
         subtitle={details ? details.bpScNumber : ""}
         items={details ? [
           ...COLUMNS.map(([label, get, opts]) => ({ label, value: get(details), mono: opts?.mono })),

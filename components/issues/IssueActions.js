@@ -36,13 +36,14 @@ export default function IssueActions({ row, canReject, onRejected, onIssueReject
     setError("");
     setBusy(true);
     // The window is opened first (a click), then filled once the server has recorded the send.
-    const tab = window.open("", "_blank");
+    const tab = info?.auto ? null : window.open("", "_blank");
     const res = await fetch(`/api/issue-tracker/${row.id}/inform`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { tab?.close(); return setError(j.error ?? "Could not record the message"); }
     setInforms(j.informs);
-    if (tab) tab.location.href = j.url; else window.open(j.url, "_blank");
+    if (j.sent) tab?.close();
+    else if (tab) tab.location.href = j.url; else window.open(j.url, "_blank");
     setPanel("");
   }
 
@@ -78,11 +79,13 @@ export default function IssueActions({ row, canReject, onRejected, onIssueReject
       {panel === "inform" && (
         <div className="space-y-2">
           <div className="text-xs text-slate-500">
-            {info ? (info.whatsapp ? `WhatsApp ${info.mobile}. Nothing is sent by itself: WhatsApp opens with this message and you press send.` : "This customer has no valid mobile number in the system.") : "Loading..."}
+            {info ? (info.whatsapp
+              ? (info.auto ? `The approved message goes to WhatsApp ${info.mobile} when you press Send. Only the issue line below is yours to edit.` : `WhatsApp ${info.mobile}. Nothing is sent by itself: WhatsApp opens with this message and you press send.`)
+              : "This customer has no valid mobile number in the system.") : "Loading..."}
           </div>
-          <textarea className="field min-h-[96px] py-2" value={message} onChange={(e) => setMessage(e.target.value)} />
+          <textarea className="field min-h-[96px] py-2" value={message} maxLength={info?.auto ? 300 : 1000} onChange={(e) => setMessage(e.target.value)} />
           <div className="flex gap-2">
-            <Button type="button" onClick={sendInform} disabled={busy || !info?.whatsapp || !message.trim()}>Open WhatsApp</Button>
+            <Button type="button" onClick={sendInform} disabled={busy || !info?.whatsapp || !message.trim()}>{info?.auto ? "Send to customer" : "Open WhatsApp"}</Button>
             <Button type="button" variant="ghost" onClick={() => setPanel("")}>Close</Button>
           </div>
         </div>

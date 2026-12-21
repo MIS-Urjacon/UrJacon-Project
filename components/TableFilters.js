@@ -126,6 +126,41 @@ export function InlineFilters({ defs, rows = [], filters, options: suppliedOptio
   );
 }
 
+// Extra filters of a table page (State, Branch, Dealer, Route, Payment Mode, Date range): a panel of labelled fields, opened from a
+// "Filters" button next to the search box. defs: { key, label, options } (dropdown) or { key, label, type: "date" } (From / To range).
+export function FilterPanel({ defs, filters }) {
+  const { values, set, reset } = filters;
+  const active = defs.some((d) => (d.type === "date" ? values[`${d.key}From`] || values[`${d.key}To`] : values[d.key]));
+  return (
+    <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3.5 sm:px-5">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
+        {defs.map((d) => (
+          <div key={d.key} className={d.type === "date" ? "sm:col-span-2 lg:col-span-1 xl:col-span-2" : ""}>
+            <div className="mb-1 text-xs text-slate-500" title={d.hint}>{d.label}</div>
+            {d.type === "date" ? (
+              <div className="flex items-center gap-2">
+                <input type="date" aria-label={`${d.label} from`} className="field h-9! min-w-0 flex-1 text-sm" value={values[`${d.key}From`] ?? ""} max={values[`${d.key}To`] || undefined} onChange={(e) => set(`${d.key}From`, e.target.value)} />
+                <span className="text-xs text-slate-400">to</span>
+                <input type="date" aria-label={`${d.label} to`} className="field h-9! min-w-0 flex-1 text-sm" value={values[`${d.key}To`] ?? ""} min={values[`${d.key}From`] || undefined} onChange={(e) => set(`${d.key}To`, e.target.value)} />
+              </div>
+            ) : (
+              <DropSelect variant="dropdown" className="field h-9!" value={values[d.key] ?? ""} onChange={(e) => set(d.key, e.target.value)}>
+                <option value="">All</option>
+                {(d.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+              </DropSelect>
+            )}
+          </div>
+        ))}
+      </div>
+      {active && (
+        <div className="mt-3 flex justify-end">
+          <button type="button" onClick={reset} className="inline-flex h-8 items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-rose-600"><X size={13} /> Clear all filters</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Search: matches every word typed against the VALUES of the record (names, numbers, dates, remarks...),
 // never against field names or file links, so typing "village" or "status" does not match every row.
 const haystacks = new WeakMap();

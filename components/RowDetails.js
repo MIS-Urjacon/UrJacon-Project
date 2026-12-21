@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
+import CaseJourney from "@/components/CaseJourney";
 import Modal from "@/components/Modal";
 import * as T from "@/components/tableStyles";
 
@@ -20,10 +22,23 @@ export function DetailsButton({ onClick, name }) {
 }
 
 // items: [{ label, value (node), mono? }]
-export function DetailsModal({ open, onClose, title = "Details", subtitle, items = [] }) {
+// caseId (optional, a case's id): adds a Journey tab next to Details with the case's timeline (read-only, loaded only when the tab is opened).
+export function DetailsModal({ open, onClose, title = "Details", subtitle, items = [], caseId = "" }) {
+  const [tab, setTab] = useState("details");
+  useEffect(() => { if (open) setTab("details"); }, [open, caseId]); // eslint-disable-line react-hooks/set-state-in-effect -- every opening starts on Details
+  const journey = Boolean(caseId) && /^C-/.test(caseId);
   return (
     <Modal open={open} onClose={onClose} title={title} subtitle={subtitle} maxWidth="max-w-3xl">
-      {open && (
+      {open && journey && (
+        <div className="mb-5 inline-flex rounded-lg bg-slate-100 p-1">
+          {[["details", "Details"], ["journey", "Journey"]].map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setTab(key)}
+              className={`rounded-md px-5 py-1.5 text-sm font-medium transition ${tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{label}</button>
+          ))}
+        </div>
+      )}
+      {open && journey && tab === "journey" && <CaseJourney caseId={caseId} />}
+      {open && !(journey && tab === "journey") && (
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((c, i) => (
             <div key={`${c.label}-${i}`} className="min-w-0">

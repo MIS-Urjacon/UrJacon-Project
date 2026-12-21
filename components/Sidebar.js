@@ -11,7 +11,7 @@ import { useSidebarCounts } from "@/lib/shellData";
 // "LOAN PROCESS" -> "Loan process"
 const groupLabel = (group) => (group ? group.charAt(0) + group.slice(1).toLowerCase() : "");
 
-function NavLink({ href, active, icon: Icon, children, count, onNavigate }) {
+function NavLink({ href, active, icon: Icon, children, count, issues, onNavigate }) {
   return (
     <Link
       href={href}
@@ -26,6 +26,7 @@ function NavLink({ href, active, icon: Icon, children, count, onNavigate }) {
       {typeof count === "number" && (
         <span className={`font-mono text-[11px] tabular-nums ${count === 0 ? "text-slate-300" : active ? "font-medium text-slate-700" : "text-slate-500"}`}>
           {count > 9999 ? "9999+" : count}
+          {issues > 0 && <span className="text-rose-500" title="On an open issue (handled in Issues & Problems)">/{issues}</span>}
         </span>
       )}
     </Link>
@@ -67,7 +68,7 @@ export default function Sidebar({ open = false, onClose }) {
             {s.group !== steps[i - 1]?.group && (
               <div className="px-2.5 pb-1.5 pt-5 text-xs font-medium text-slate-500">{groupLabel(s.group)}</div>
             )}
-            <NavLink href={`/${s.slug}`} active={pathname === `/${s.slug}`} icon={s.icon} count={s.slug === "quotation" ? undefined : counts[s.slug]} onNavigate={onClose}>
+            <NavLink href={`/${s.slug}`} active={pathname === `/${s.slug}`} icon={s.icon} count={s.slug === "quotation" ? undefined : counts[s.slug]} issues={counts[`${s.slug}~issues`]} onNavigate={onClose}>
               {s.label}
             </NavLink>
           </Fragment>

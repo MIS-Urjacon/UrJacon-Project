@@ -181,6 +181,7 @@ export default function AssignWorkPage() {
           open={!!details}
           onClose={() => setDetails(null)}
           title="Assignment details"
+          caseId={details?.recordId}
           subtitle={details ? `${details.customerName || "—"} · ${details.recordId || ""}` : ""}
           items={details ? [
             { label: "Customer", value: details.customerName },
