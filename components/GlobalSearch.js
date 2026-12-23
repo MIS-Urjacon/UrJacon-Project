@@ -129,7 +129,7 @@ export default function GlobalSearch() {
         </div>
       )}
       <Modal open={!!journey} onClose={() => setJourney(null)} title="Case timeline" subtitle={journey ? `${journey.customerName} · ${journey.id}` : ""} maxWidth="max-w-3xl">
-        {journey && <CaseJourney caseId={journey.id} />}
+        {journey && <CaseJourney caseId={journey.id} scroll={false} />}
       </Modal>
     </div>
   );

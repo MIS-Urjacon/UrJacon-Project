@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileImage, FileText, Inbox, Plus, Search } from "lucide-react";
+import { FileImage, FileText, Inbox, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Button, DateCell, Pill, Toast } from "@/components/ui";
 import Modal from "@/components/Modal";
 import DropSelect from "@/components/Select";
-import FileUpload from "@/components/FileUpload";
 import { FormActions, Label } from "@/components/steps/shared";
 import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import * as T from "@/components/tableStyles";
+import IssueReportForm from "@/components/steps/IssueReportForm";
+import { ISSUE_KINDS, TRACKER_TYPES } from "@/lib/issues";
+import { ALL_STEPS } from "@/lib/workflow";
+import { FilterPanel, useTableFilters } from "@/components/TableFilters";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import { useMe } from "@/lib/useMe";
@@ -81,7 +84,7 @@ const BASE_COLS = [
   { label: "Case", mono: true, cell: (r) => caseLink(r) },
   { label: "Case is at page", cell: (r) => casePage(r) },
   { label: "Page", cell: (r) => text(STAGE_LABEL[r.pageKey]) },
-  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : r.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
   { label: "Category", cell: (r) => categoryPill(r) },
   { label: "Reverted from", cell: (r) => text(STAGE_LABEL[r.revertFrom]) },
   { label: "Reverted to", cell: (r) => text(STAGE_LABEL[r.revertTo]) },
@@ -174,117 +177,113 @@ function BpScSuggest({ value, onChange, onPick, onBlur }) {
   );
 }
 
-function ReportForm({ onSubmit, onRevert, onConfirm, onCancel }) {
-  const [form, setForm] = useState({ bpScNumber: "", customerName: "", issue: "", remarks: "", bank: "", branch: "", dealer: "" });
-  // Issue Type "Revert": the case goes back to an earlier page of its path (data from there on is deleted, see lib/revert.js).
-  const [type, setType] = useState("Issue");
+// Report Type "Issue": the same popup as the step pages (IssueReportForm), for the case of the typed BP SC Number.
+// Report Type "Revert": the case goes back to an earlier page of its path (data from there on is deleted, see lib/revert.js).
+function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
+  const [bpScNumber, setBpScNumber] = useState("");
+  const [reportType, setReportType] = useState("Issue");
+  const [reason, setReason] = useState("");
   const [revert, setRevert] = useState(null); // answer of GET /api/issue-tracker/revert?bp=
   const [toStep, setToStep] = useState("");
-  const [files, setFiles] = useState([]);
-  const [found, setFound] = useState(null);
+  const [found, setFound] = useState(null); // the case of the BP SC Number
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const clean = (v) => String(v ?? "").trim().replace(/\.0$/, "");
 
-  // A BP SC Number that belongs to a case fills the customer, branch and dealer (still editable).
-  async function lookup() {
-    const bp = form.bpScNumber.trim().replace(/\.0$/, "");
+  async function lookup(value = bpScNumber, type = reportType) {
+    const bp = clean(value);
+    if (type === "Revert") loadRevert(bp);
     if (bp.length < 6) return setFound(null);
     const res = await fetch(`/api/issue-tracker?bp=${encodeURIComponent(bp)}`, { cache: "no-store" });
-    const c = res.ok ? await res.json() : null;
-    setFound(c);
-    if (type === "Revert") loadRevert(bp);
-    if (c) setForm((f) => ({ ...f, customerName: f.customerName || c.customerName, branch: f.branch || c.branch, dealer: f.dealer || c.dealer }));
+    setFound(res.ok ? await res.json() : null);
   }
 
-  async function loadRevert(bp = form.bpScNumber.trim().replace(/\.0$/, "")) {
+  async function loadRevert(bp = clean(bpScNumber)) {
     setToStep("");
     if (bp.length < 6) return setRevert(null);
     const res = await fetch(`/api/issue-tracker/revert?bp=${encodeURIComponent(bp)}`, { cache: "no-store" });
     setRevert(res.ok ? await res.json() : null);
   }
 
-  async function submit(e) {
+  const current = found && found.bpScNumber === clean(bpScNumber) ? found : null;
+
+  // Why the chosen Issue Type cannot be sent. Fix deal needs a case; the page types also need it to be past Document Verification.
+  function check(type) {
+    if (!/^\d{6,15}$/.test(clean(bpScNumber))) return "Enter the BP SC Number";
+    if (type === "Service Issue") return null;
+    if (!current) return "Enter the BP SC Number of a case in the system";
+    if (!type || type === "Fix deal") return null;
+    return ["documentReceive", "nameCheck"].includes(current.stage) || !ALL_STEPS.includes(current.stage)
+      ? `This case is at ${STAGE_LABEL[current.stage] ?? current.stage}; this issue type can only be reported after Document Verification.`
+      : null;
+  }
+
+  const sendIssue = ({ type, description, files }) => (TRACKER_TYPES.includes(type)
+    ? onSubmit({ bpScNumber: clean(bpScNumber), customerName: current?.customerName ?? "", issueType: type, issue: description, files })
+    : onCaseIssue(current.caseId, { type, description, files }));
+
+  async function submitRevert(e) {
     e.preventDefault();
     setError("");
-    if (type === "Revert") {
-      if (!revert?.canRevert) return setError(revert?.block || "Enter the BP SC Number of the case to revert");
-      if (!toStep) return setError("Select the page to revert the case to");
-      const ok = await onConfirm(`Case ${revert.caseId} goes back from ${revert.stageLabel} to ${revert.targets.find((t) => t.step === toStep)?.label}. The data of the pages from there on is deleted and entered again, step by step.`);
-      if (!ok) return;
-      setSaving(true);
-      const message = await onRevert({ bpScNumber: form.bpScNumber, toStep, reason: form.issue });
-      setSaving(false);
-      if (message) setError(message);
-      return;
-    }
-    if (type === "Fix deal" && !found?.caseId) return setError("Enter the BP SC Number of a case in the system");
+    if (!revert?.canRevert) return setError(revert?.block || "Enter the BP SC Number of the case to revert");
+    if (!toStep) return setError("Select the page to revert the case to");
+    const ok = await onConfirm(`Case ${revert.caseId} goes back from ${revert.stageLabel} to ${revert.targets.find((t) => t.step === toStep)?.label}. The data of the pages from there on is deleted and entered again, step by step.`);
+    if (!ok) return;
     setSaving(true);
-    const message = await onSubmit({ ...form, files, ...(type === "Fix deal" ? { issueType: "Fix deal" } : {}) });
+    const message = await onRevert({ bpScNumber, toStep, reason });
     setSaving(false);
     if (message) setError(message);
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <Label required>Issue Type</Label>
-          <DropSelect className="field" variant="dropdown" value={type} onChange={(e) => { setType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
-            <option value="Fix deal">Fix deal</option>
-            <option value="Revert">Revert (send the case back to an earlier page)</option>
+        <label className="block">
+          <Label required>Report Type</Label>
+          <DropSelect className="field" value={reportType} onChange={(e) => { setReportType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
             <option value="Issue">Issue</option>
+            <option value="Revert">Revert</option>
           </DropSelect>
         </label>
         <label className="block">
           <Label required>BP SC Number</Label>
-          <BpScSuggest value={form.bpScNumber} onChange={(v) => setForm((f) => ({ ...f, bpScNumber: v }))} onBlur={lookup}
-            onPick={(c) => { setFound(c.caseId ? c : null); if (type === "Revert") loadRevert(c.bpScNumber); setForm((f) => ({ ...f, bpScNumber: c.bpScNumber, customerName: c.customerName || f.customerName, branch: c.branch || f.branch, dealer: c.dealer || f.dealer })); }} />
-          <span className="mt-1 block text-xs text-slate-400">{found ? `Case ${found.caseId} found` : "Type 3 digits to pick from the system; any number can be typed"}</span>
+          <BpScSuggest value={bpScNumber} onChange={setBpScNumber} onBlur={() => lookup()}
+            onPick={(c) => { setBpScNumber(c.bpScNumber); lookup(c.bpScNumber); }} />
+          <span className="mt-1 block text-xs text-slate-400">{current ? `Case ${current.caseId} found` : "Type 3 digits to pick from the system"}</span>
         </label>
-        {type !== "Revert" && <label className="block"><Label>Customer Name</Label><input className="field" value={form.customerName} onChange={set("customerName")} /></label>}
-        {type === "Revert" && (
-          <div className="sm:col-span-2">
-            {!revert ? (
-              <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">Enter the BP SC Number of the case to revert; its pages are listed here.</p>
-            ) : !revert.found ? (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">No case found for this BP SC Number.</p>
-            ) : (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                <div className="text-sm text-slate-700">Case <b className="font-mono">{revert.caseId}</b> · {revert.customerName} · now at <b>{revert.stageLabel}</b></div>
-                {revert.block ? <p className="text-sm font-medium text-rose-600">{revert.block}</p> : (
-                  <label className="block">
-                    <Label required>Revert to page</Label>
-                    <DropSelect className="field" variant="dropdown" required value={toStep} onChange={(e) => setToStep(e.target.value)}>
-                      <option value="">Select the page</option>
-                      {revert.targets.map((t) => <option key={t.step} value={t.step}>{t.label}</option>)}
-                    </DropSelect>
-                    <span className="mt-1 block text-xs text-slate-500">The data of that page and of the pages after it is deleted; the case then goes forward step by step again.</span>
-                  </label>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        <label className="block sm:col-span-2">
-          <Label required>{type === "Revert" ? "Reason for the revert" : type === "Fix deal" ? "What needs to be fixed" : "Issue"}</Label>
-          <textarea className="field min-h-[88px] py-2" value={form.issue} onChange={set("issue")} placeholder={type === "Revert" ? "Why is the case sent back" : type === "Fix deal" ? "For example: the Aadhaar photo is blurred, the name is spelled wrong" : "Describe the issue properly"} required />
-        </label>
-        {type !== "Revert" && (
-          <>
-            <label className="block sm:col-span-2"><Label>Remarks</Label><textarea className="field min-h-[64px] py-2" value={form.remarks} onChange={set("remarks")} /></label>
-            <label className="block"><Label>Bank</Label><input className="field" value={form.bank} onChange={set("bank")} /></label>
-            <label className="block"><Label>Branch</Label><input className="field" value={form.branch} onChange={set("branch")} /></label>
-            <label className="block"><Label>Dealer</Label><input className="field" value={form.dealer} onChange={set("dealer")} /></label>
-            <div className="block">
-              <Label>Attachment (optional)</Label>
-              <FileUpload files={files} onChange={setFiles} max={5} folder="Issues" />
-            </div>
-          </>
-        )}
       </div>
-      <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel={type === "Revert" ? "Revert case" : type === "Fix deal" ? "Report deal fix" : "Report issue"} />
-    </form>
+
+      {reportType === "Issue" ? (
+        <IssueReportForm row={current} stepKey={current?.stage} allowTrackerTypes check={check} onSubmit={sendIssue} onCancel={onCancel} />
+      ) : (
+        <form onSubmit={submitRevert} className="space-y-5">
+          {!revert ? (
+            <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">Enter the BP SC Number of the case to revert; its pages are listed here.</p>
+          ) : !revert.found ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">No case found for this BP SC Number.</p>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="text-sm text-slate-700">Case <b className="font-mono">{revert.caseId}</b> · {revert.customerName} · now at <b>{revert.stageLabel}</b></div>
+              {revert.block ? <p className="text-sm font-medium text-rose-600">{revert.block}</p> : (
+                <label className="block">
+                  <Label required>Revert to page</Label>
+                  <DropSelect className="field" variant="dropdown" required value={toStep} onChange={(e) => setToStep(e.target.value)}>
+                    <option value="">Select the page</option>
+                    {revert.targets.map((t) => <option key={t.step} value={t.step}>{t.label}</option>)}
+                  </DropSelect>
+                  <span className="mt-1 block text-xs text-slate-500">The data of that page and of the pages after it is deleted; the case then goes forward step by step again.</span>
+                </label>
+              )}
+            </div>
+          )}
+          <label className="block">
+            <Label required>Reason for the revert</Label>
+            <textarea className="field min-h-[88px] py-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is the case sent back" required />
+          </label>
+          <FormActions onCancel={onCancel} saving={saving} error={error} submitLabel="Revert case" />
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -324,7 +323,7 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           Issue <span className="font-mono">{issueNo(row.id)}</span>
-          {row.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
+          {row.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : row.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
           {row.reportedBy && <span>reported by {row.reportedBy}</span>}
         </div>
         <div className="mt-1.5 whitespace-pre-wrap">{row.issue}</div>
@@ -409,6 +408,18 @@ export default function IssuesProblemsPage() {
   const [reload, setReload] = useState(0);
   const [category, setCategory] = useState(""); // Pending filter: "", Major, Minor, none
   const debouncedQuery = useDebouncedValue(q);
+  const [issueType, setIssueType] = useState(""); // Issue Type filter, always in the toolbar
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const options = data.filterOptions ?? {};
+  const filterDefs = [
+    { key: "responsiblePerson", label: "Responsible person", options: options.responsiblePerson },
+    { key: "reportedBy", label: "Reported by", options: options.reportedBy },
+    { key: "branch", label: "Branch", options: options.branch },
+    { key: "dealer", label: "Dealer", options: options.dealer },
+    { key: "reported", label: "Reported date", type: "date" },
+  ];
+  const filters = useTableFilters(filterDefs, () => setPage(1));
+  const filterQuery = new URLSearchParams(Object.entries(filters.values).filter(([, v]) => v)).toString();
 
   useEffect(() => { setNow(Date.now()); }, [data]);
   // Links from other pages (Document Receive issue) open this page already searching for the case.
@@ -424,13 +435,15 @@ export default function IssuesProblemsPage() {
     const params = new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) });
     if (debouncedQuery) params.set("q", debouncedQuery);
     if (category && tab === "pending") params.set("category", category);
+    if (issueType) params.set("type", issueType);
+    for (const [key, value] of new URLSearchParams(filterQuery)) params.set(key, value);
     setLoading(true);
     fetch(`/api/issue-tracker?${params}`, { cache: "no-store", signal: controller.signal })
       .then((r) => (r.ok ? r.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {} }))
       .then((j) => { setData(j); setLoading(false); })
       .catch((error) => { if (error.name !== "AbortError") setLoading(false); });
     return () => controller.abort();
-  }, [tab, page, pageSize, debouncedQuery, reload, category]);
+  }, [tab, page, pageSize, debouncedQuery, reload, category, issueType, filterQuery]);
 
   function notify(message) {
     setToast(message);
@@ -450,6 +463,17 @@ export default function IssuesProblemsPage() {
   }
 
   // Issue Type "Revert": the case goes back to the chosen page at once; a Revert row follows it in Pending.
+  // A page Issue Type: the same call as the step pages (the case goes to Document Receive).
+  async function reportCaseIssue(caseId, body) {
+    const res = await fetch(`/api/cases/${caseId}/issue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return j.error || "Could not report the issue";
+    setReportOpen(false);
+    setReload((n) => n + 1);
+    notify(`Issue reported. Moved to ${STAGE_LABEL.documentReceive}.`);
+    return null;
+  }
+
   async function revertCase(body) {
     const res = await fetch("/api/issue-tracker/revert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
@@ -512,7 +536,11 @@ export default function IssuesProblemsPage() {
             <Search size={16} />
             <input placeholder="Search" aria-label="Search issues" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={T.SEARCH_INPUT} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <select aria-label="Filter by issue type" value={issueType} onChange={(e) => { setIssueType(e.target.value); setPage(1); }} className="field !h-9 !w-auto text-sm">
+              <option value="">All issue types</option>
+              {ISSUE_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
             {!isHistory && (
               <select aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="field !h-9 !w-auto text-sm">
                 <option value="">All categories</option>
@@ -521,10 +549,14 @@ export default function IssuesProblemsPage() {
                 <option value="none">Not set</option>
               </select>
             )}
+            <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className={T.TOOL_BUTTON}>
+              <SlidersHorizontal size={14} /> Filters{filters.count > 0 ? ` (${filters.count})` : ""}
+            </button>
             <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
             {assignable && picked.length > 0 && <button type="button" onClick={() => setAssignOpen(true)} className={T.TOOL_BUTTON}>Assign{picked.length > 1 ? ` (${picked.length})` : ""}</button>}
           </div>
         </div>
+        {filtersOpen && <FilterPanel defs={filterDefs} filters={filters} />}
         <div className={T.TABLE_WRAP}>
           <table className={`${T.TABLE} hidden md:table`}>
             <thead>
@@ -609,7 +641,7 @@ export default function IssuesProblemsPage() {
           {!loading && data.rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-16 text-slate-400">
               <Inbox size={24} />
-              <div className="text-sm font-medium text-slate-700">{q ? "No matching issues" : isHistory ? "No closed issues yet" : "No pending issues"}</div>
+              <div className="text-sm font-medium text-slate-700">{q || issueType || filters.count || category ? "No matching issues" : isHistory ? "No closed issues yet" : "No pending issues"}</div>
             </div>
           )}
         </div>
@@ -618,7 +650,7 @@ export default function IssuesProblemsPage() {
       </div>
 
       <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report an issue" subtitle="The date and your name are saved automatically." maxWidth="max-w-2xl">
-        {reportOpen && <ReportForm onSubmit={report} onRevert={revertCase} onConfirm={confirmRevert} onCancel={() => setReportOpen(false)} />}
+        {reportOpen && <ReportForm onSubmit={report} onCaseIssue={reportCaseIssue} onRevert={revertCase} onConfirm={confirmRevert} onCancel={() => setReportOpen(false)} />}
       </Modal>
       <Modal open={!!ask} onClose={() => answer(false)} title="Revert this case?" maxWidth="max-w-md">
         {ask && (

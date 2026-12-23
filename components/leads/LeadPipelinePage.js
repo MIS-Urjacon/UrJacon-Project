@@ -7,7 +7,7 @@ import Modal from "@/components/Modal";
 import AssignDialog from "@/components/AssignDialog";
 import { useMe } from "@/lib/useMe";
 import { canAssign, canManagePageAssignment, assigneeIdsForPage } from "@/lib/assign";
-import { Button, Toast } from "@/components/ui";
+import { Button, Pill, Toast } from "@/components/ui";
 import LeadTable, { ASSIGN_COLUMNS, LEAD_ID, ISSUE_COLUMNS, leadTail } from "@/components/leads/LeadTable";
 import * as T from "@/components/tableStyles";
 import { leadStageLabel } from "@/lib/leadConstants";
@@ -19,12 +19,16 @@ import { DetailsButton, DetailsModal } from "@/components/RowDetails";
 import QuotationForm from "@/components/leads/QuotationForm";
 
 const EMPTY_COLUMNS = [];
+// Lead Tracker Pending: a lead already worked on stays in the same list, after the others, marked here.
+const SUBMITTED_COLUMN = { key: "submitted", label: "Submitted", render: (lead) => (lead.submitted ? <Pill color="green">Yes</Pill> : <Pill color="gray">No</Pill>) };
+const SUBMITTED_OPTIONS = ["Submitted", "Not submitted"]; // the filter's choices; the server reads filter.submitted
 
 export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, modalTitle, historyFilter, historyColumns = EMPTY_COLUMNS, extraColumns = EMPTY_COLUMNS, selectable = false, PendingView, stageLabel = leadStageLabel, canRevise, canNewQuote = false }) {
   const assignmentPage = pageSlug ?? (title === "Lead Tracker" ? "call-tracker" : title === "Quotation Sent" ? "quotation" : "");
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(""); // the server could not answer: say so instead of "No pending records"
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState(null);
   const [revising, setRevising] = useState(null); // History > Revise
@@ -32,7 +36,11 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   const [tab, setTab] = useState("pending");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const filterDefs = useMemo(() => pipelineFilters(tab === "history" ? [...extraColumns, ...historyColumns] : extraColumns), [tab, extraColumns, historyColumns]);
+  const submittedFilter = assignmentPage === "call-tracker" && tab === "pending";
+  const filterDefs = useMemo(() => [
+    ...pipelineFilters(tab === "history" ? [...extraColumns, ...historyColumns] : extraColumns),
+    ...(submittedFilter ? [{ key: "submitted", label: "All leads", get: (row) => (row.submitted ? SUBMITTED_OPTIONS[0] : SUBMITTED_OPTIONS[1]) }] : []),
+  ], [tab, extraColumns, historyColumns, submittedFilter]);
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const debouncedQuery = useDebouncedValue(query);
   // The top-bar search opens a page with ?q=<customer>: start the page's own search with it.
@@ -57,12 +65,20 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   }
 
   function searchFilterOptions(key, term, signal) {
+    if (key === "submitted") return Promise.resolve(SUBMITTED_OPTIONS.filter((option) => option.toLowerCase().includes(term.toLowerCase())));
     return fetchFilterOptions("/api/leads", requestParams(), key, term, signal);
   }
 
   async function load(options = {}) {
     const params = requestParams();
-    const response = await fetch(`/api/leads?${params}`, { cache: "no-store", signal: options.signal });
+    const request = () => fetch(`/api/leads?${params}`, { cache: "no-store", signal: options.signal });
+    let response = await request();
+    // A server error is often momentary (all database connections busy): try once more.
+    if (response.status >= 500) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      response = await request();
+    }
+    setLoadError(response.ok ? "" : `Could not load the records (error ${response.status}). The database may be busy.`);
     const data = response.ok ? await response.json() : { rows: [], total: 0, page: 1, pages: 1, counts: {}, filterOptions: {} };
     setRows(data.rows);
     setResult(data);
@@ -129,6 +145,7 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
   const canReviseAny = tab === "history" && Boolean(canRevise);
   const reviseWidth = canReviseAny && canNewQuote ? "xl" : canReviseAny;
   const tableColumns = [
+    ...(submittedFilter ? [SUBMITTED_COLUMN] : []),
     ...ASSIGN_COLUMNS,
     ...LEAD_ID,
     ...extraColumns,
@@ -161,14 +178,20 @@ export default function LeadPipelinePage({ title, subtitle, pageSlug, Form, moda
             <Search size={16} />
             <input className={T.SEARCH_INPUT} placeholder="Search" aria-label="Search name, mobile, village, lead ID" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
           </div>
-          <InlineFilters defs={filterDefs} filters={filters} options={result.filterOptions} searchOptions={searchFilterOptions} />
+          <InlineFilters defs={filterDefs} filters={filters} options={submittedFilter ? { ...result.filterOptions, submitted: SUBMITTED_OPTIONS } : result.filterOptions} searchOptions={searchFilterOptions} />
           <div className="flex items-center gap-3">
-            <div className="text-sm tabular-nums text-slate-500">{result.total} {tab === "history" ? "quotations" : "pending"}</div>
+            <div className="text-sm tabular-nums text-slate-500">{result.total} {tab === "history" ? "quotations" : assignmentPage === "call-tracker" ? "leads" : "pending"}</div>
             {checkable && selectedRows.length > 0 && <button type="button" onClick={() => setIssueRows(selectedRows)} className={T.WARN_BUTTON}><AlertTriangle size={16} />Report issue{selectedRows.length > 1 ? ` (${selectedRows.length})` : ""}</button>}
             {checkable && canDelegate && (tab === "pending" || canAssign(me)) && selectedRows.length > 0 && <button type="button" onClick={() => setAssignOpen(true)} className={T.TOOL_BUTTON}>Assign{selectedRows.length > 1 ? ` (${selectedRows.length})` : ""}</button>}
             {selectable && selectedRows.length > 0 && <Button onClick={() => setModal(selectedRows[0])} className="h-9 px-3"><ClipboardCheck size={16} />Submit{selectedRows.length > 1 ? ` (${selectedRows.length})` : ""}</Button>}
           </div>
         </div>
+        {loadError && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+            {loadError}
+            <button type="button" onClick={() => { setLoading(true); load().catch(() => {}).finally(() => setLoading(false)); }} className={T.ROW_BUTTON}>Retry</button>
+          </div>
+        )}
         <LeadTable
           rows={shown}
           loading={loading}

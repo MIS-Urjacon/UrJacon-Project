@@ -65,6 +65,8 @@ function CommentBox({ caseId, edit, onDone, onCancel }) {
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [focused, setFocused] = useState(false);
+  const expanded = !!edit || focused || text.trim() !== "" || files.length > 0 || !!err;
   async function save() {
     if (!text.trim()) { setErr("Write a comment first"); return; }
     setBusy(true); setErr("");
@@ -79,16 +81,20 @@ function CommentBox({ caseId, edit, onDone, onCancel }) {
     onDone();
   }
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={edit ? 3 : 2} placeholder="Write a comment on this case..."
-        className="field !h-auto w-full resize-y py-2 text-sm" />
-      <div className="mt-2"><FileUpload compact files={files} onChange={setFiles} onUploadingChange={setUploading} max={5} folder="Others" /></div>
-      <div className="mt-2 flex items-center justify-end gap-2">
-        {err && <span className="mr-auto text-xs text-rose-600">{err}</span>}
-        {onCancel && <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100">Cancel</button>}
-        <button type="button" disabled={busy || uploading || !text.trim()} onClick={save}
-          className="rounded-lg bg-brand-dark px-3.5 py-1.5 text-sm font-medium text-white disabled:opacity-50">{busy ? "Saving..." : edit ? "Save" : "Post comment"}</button>
-      </div>
+    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+      <textarea value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setFocused(true)} maxLength={2000} rows={expanded ? 2 : 1}
+        placeholder="Write a comment on this case..." className="field !h-auto w-full resize-none py-1.5 text-sm" />
+      {expanded && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <FileUpload compact files={files} onChange={setFiles} onUploadingChange={setUploading} max={5} folder="Others" />
+          <div className="ml-auto flex items-center gap-2">
+            {err && <span className="text-xs text-rose-600">{err}</span>}
+            {onCancel && <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1 text-sm text-slate-500 hover:bg-slate-100">Cancel</button>}
+            <button type="button" disabled={busy || uploading || !text.trim()} onClick={save}
+              className="rounded-lg bg-brand-dark px-3 py-1 text-sm font-medium text-white disabled:opacity-50">{busy ? "Saving..." : edit ? "Save" : "Post"}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -122,7 +128,7 @@ export default function CaseJourney({ caseId, showCard = false, scroll = !showCa
   const done = data.steps.filter((s) => s.state === "done").length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <style>{JOURNEY_CSS}</style>
       {showCard && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -147,14 +153,12 @@ export default function CaseJourney({ caseId, showCard = false, scroll = !showCa
         </div>
       )}
 
-      <div className="rounded-xl bg-slate-50 px-4 py-3.5">
-        <div className="text-xs text-slate-500">Right now</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-base font-semibold text-slate-900">{data.case.stageLabel}</span>
-          {waiting && <span className="text-sm text-slate-500">· waiting for {span(waiting.ms)}</span>}
-          {data.case.stage === "done" && <Pill color="green">Completed</Pill>}
-        </div>
-        <div className="mt-1 text-xs text-slate-400">{done} step{done === 1 ? "" : "s"} done so far</div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+        <span className="text-xs text-slate-500">Right now</span>
+        <span className="font-semibold text-slate-900">{data.case.stageLabel}</span>
+        {waiting && <span className="text-slate-500">· waiting {span(waiting.ms)}</span>}
+        {data.case.stage === "done" && <Pill color="green">Completed</Pill>}
+        <span className="ml-auto text-xs text-slate-400">{done} step{done === 1 ? "" : "s"} done</span>
       </div>
 
       <CommentBox caseId={caseId} onDone={() => setReload((n) => n + 1)} />

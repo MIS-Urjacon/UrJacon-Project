@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { useDb } from "@/lib/pg";
-import { findCase, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker";
+import { findCase, issueFilterOptions, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker";
+import { TRACKER_TYPES } from "@/lib/issues";
 import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
@@ -9,10 +10,12 @@ import { lostDealCount } from "@/lib/lostDeals";
 import { TABLE_PAGE_SIZES, DEFAULT_PAGE_SIZE } from "@/lib/tablePagination";
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
+const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? "") && !Number.isNaN(Date.parse(v)) ? v : "");
 const NEED_DB = { error: "Issues & Problems needs the database (set the database variables in .env)" };
 
 // Issues & Problems list (any signed-in user; the page is common like Reports).
-//   ?tab=pending|history&page=&pageSize=&q=   -> { rows, total, page, pages, counts }
+//   ?tab=pending|history&page=&pageSize=&q=   -> { rows, total, page, pages, counts, filterOptions }
+//     filters: category, type, responsiblePerson, reportedBy, branch, dealer, reportedFrom, reportedTo (yyyy-mm-dd)
 //   ?suggest=<digits>                         -> up to 8 BP SC suggestions (cases, then imported consumer data)
 //   ?bp=<BP SC Number>                        -> the case behind it (or null), for the report form
 export async function GET(request) {
@@ -38,7 +41,17 @@ export async function GET(request) {
       pageSize,
       scope,
       category: text(params.get("category"), 10),
+      filters: {
+        type: text(params.get("type"), 30),
+        responsiblePerson: text(params.get("responsiblePerson"), 120),
+        reportedBy: text(params.get("reportedBy"), 120),
+        branch: text(params.get("branch"), 100),
+        dealer: text(params.get("dealer"), 100),
+        reportedFrom: day(params.get("reportedFrom")),
+        reportedTo: day(params.get("reportedTo")),
+      },
     })),
+    filterOptions: await issueFilterOptions(scope),
     defaultAssignees,
     lostDeals: scope.canAssign ? await lostDealCount() : 0, // the Lost Deals tab
     canAssign: scope.canAssign, // admin, management and the page's default assignee assign the responsible person
@@ -71,7 +84,7 @@ export async function POST(request) {
     branch: text(body.branch, 100),
     dealer: text(body.dealer, 100),
     files,
-    issueType: body.issueType === "Fix deal" ? "Fix deal" : "",
+    issueType: TRACKER_TYPES.includes(body.issueType) ? body.issueType : "",
   }, me);
   if (created.duplicate) return NextResponse.json({ error: `This issue is already open (P-${String(created.duplicate).padStart(4, "0")})` }, { status: 409 });
   return NextResponse.json(created, { status: 201 });

@@ -5,6 +5,7 @@ import Modal from "@/components/Modal";
 import { Pill, Toast, DateCell, CustomerCell } from "@/components/ui";
 import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
+import { TRACKER_TYPES } from "@/lib/issues";
 import { BulkAssign, RowBox, SelectAllBox, useCanAssign, useSelection } from "@/components/BulkAssign";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
 import { fetchFilterOptions, FilterPanel, InlineFilters, useTableFilters } from "@/components/TableFilters";
@@ -216,14 +217,14 @@ export default function StepPage({
   async function reportIssue(data) {
     let ok = 0;
     let firstError = "";
-    // Type "Fix deal": an Issues & Problems issue (the case does not move; the document is uploaded again there).
-    const fixDoc = data.type === "Fix deal";
+    // "Fix deal" / "Service Issue": an Issues & Problems issue (the case does not move; it is handled there).
+    const trackerOnly = TRACKER_TYPES.includes(data.type);
     for (const row of issueRows) {
-      const res = await fetch(fixDoc ? "/api/issue-tracker" : `/api/cases/${row.id}/issue`, {
+      const res = await fetch(trackerOnly ? "/api/issue-tracker" : `/api/cases/${row.id}/issue`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fixDoc
-          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: "Fix deal", issue: data.description, files: data.files }
+        body: JSON.stringify(trackerOnly
+          ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: data.type, issue: data.description, files: data.files }
           : data),
       });
       if (res.ok) ok++;
@@ -234,7 +235,7 @@ export default function StepPage({
     setIssueRows(null);
     sel.clear();
     notify(
-      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. ${fixDoc ? "See it in Issues & Problems." : `Moved to ${STAGE_LABEL.documentReceive}.`}${failed ? ` ${failed} failed: ${firstError}` : ""}`
+      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. ${trackerOnly ? "See it in Issues & Problems." : `Moved to ${STAGE_LABEL.documentReceive}.`}${failed ? ` ${failed} failed: ${firstError}` : ""}`
     );
     load();
     return null;
@@ -606,7 +607,7 @@ export default function StepPage({
             row={issueRows[0]}
             count={issueRows.length}
             stepKey={stepKey}
-            allowFixDocument
+            allowTrackerTypes
             onSubmit={reportIssue}
             onCancel={() => setIssueRows(null)}
           />

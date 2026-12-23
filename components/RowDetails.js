@@ -28,16 +28,18 @@ export function DetailsModal({ open, onClose, title = "Details", subtitle, items
   useEffect(() => { if (open) setTab("details"); }, [open, caseId]); // eslint-disable-line react-hooks/set-state-in-effect -- every opening starts on Details
   const journey = Boolean(caseId) && /^C-/.test(caseId);
   return (
-    <Modal open={open} onClose={onClose} title={title} subtitle={subtitle} maxWidth="max-w-3xl">
+    <Modal open={open} onClose={onClose} title={title} subtitle={subtitle} maxWidth="max-w-3xl" bodyClass="px-4 pb-5 sm:px-7 sm:pb-6">
       {open && journey && (
-        <div className="mb-5 inline-flex rounded-lg bg-slate-100 p-1">
-          {[["details", "Details"], ["journey", "Journey"]].map(([key, label]) => (
-            <button key={key} type="button" onClick={() => setTab(key)}
-              className={`rounded-md px-5 py-1.5 text-sm font-medium transition ${tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{label}</button>
-          ))}
+        <div className="sticky top-0 z-10 -mx-4 mb-4 bg-white px-4 pb-3 pt-4 sm:-mx-7 sm:px-7">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+            {[["details", "Details"], ["journey", "Journey"]].map(([key, label]) => (
+              <button key={key} type="button" onClick={() => setTab(key)}
+                className={`rounded-md px-5 py-1.5 text-sm font-medium transition ${tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{label}</button>
+            ))}
+          </div>
         </div>
       )}
-      {open && journey && tab === "journey" && <CaseJourney caseId={caseId} />}
+      {open && journey && tab === "journey" && <CaseJourney caseId={caseId} scroll={false} />}
       {open && !(journey && tab === "journey") && (
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((c, i) => (
