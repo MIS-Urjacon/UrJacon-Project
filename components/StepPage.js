@@ -213,7 +213,7 @@ export default function StepPage({
     return null;
   }
 
-  // Report an issue: the case goes back to Document Verification & Name Check.
+  // Report an issue: the case stays on this page (Pending) and the report is handled in Issues & Problems.
   async function reportIssue(data) {
     let ok = 0;
     let firstError = "";
@@ -225,7 +225,7 @@ export default function StepPage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(trackerOnly
           ? { bpScNumber: row.bpScNumber, customerName: row.customerName, issueType: data.type, issue: data.description, files: data.files }
-          : data),
+          : { ...data, step: stepKey }),
       });
       if (res.ok) ok++;
       else firstError ||= (await res.json()).error;
@@ -235,7 +235,7 @@ export default function StepPage({
     setIssueRows(null);
     sel.clear();
     notify(
-      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. ${trackerOnly ? "See it in Issues & Problems." : `Moved to ${STAGE_LABEL.documentReceive}.`}${failed ? ` ${failed} failed: ${firstError}` : ""}`
+      `Issue reported for ${ok} case${ok > 1 ? "s" : ""}. See it in Issues & Problems.${failed ? ` ${failed} failed: ${firstError}` : ""}`
     );
     load();
     return null;

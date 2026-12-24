@@ -8,7 +8,7 @@ import { ISSUE_TYPES, TRACKER_TYPES } from "@/lib/issues";
 import { STAGE_LABEL } from "@/lib/workflow";
 
 // Popup to report a problem on any step after Document Verification. `onSubmit(data)`
-// returns an error string or null; the case then moves to Document Verification.
+// returns an error string or null; the case stays on its page.
 // allowTrackerTypes (case step pages and Issues & Problems): adds "Fix deal" and "Service Issue", which are handled in
 // Issues & Problems and do not move the case.
 // Issues & Problems opens this popup before a case is chosen: `row` may be empty, and `check(type)` says why it cannot be sent.
@@ -41,7 +41,7 @@ export default function IssueReportForm({ row, stepKey, count = 1, stageLabel, n
         Reported from <b>{stageLabel ?? STAGE_LABEL[stepKey]}</b>.{" "}
         {type === "Fix deal" ? "The case does not move. All the documents are listed in Issues & Problems, where a file can be removed and uploaded again."
           : type === "Service Issue" || type === "Technical Issue" ? "The case does not move. It is handled from Issues & Problems and is not in the pending lists until it is closed."
-          : check?.(type) || (notice ?? `The case will move to Document Receive with these details. After it is fixed and verified, it returns to ${STAGE_LABEL[stepKey]}.`)}
+          : check?.(type) || (notice ?? `The case stays on ${STAGE_LABEL[stepKey]} (Pending). The issue is also listed in Issues & Problems.`)}
       </div>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!fixedType && <label className="block">

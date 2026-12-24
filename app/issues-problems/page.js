@@ -261,7 +261,7 @@ function ReportForm({ initialBp = "", canRestore = false, onSubmit, onCaseIssue,
 
       {reportType !== "Revert" ? (
         <IssueReportForm key={reportType} row={current} stepKey={current?.stage} allowTrackerTypes fixedType={reportType === TECHNICAL_TYPE ? TECHNICAL_TYPE : ""} check={check}
-          notice={lost ? `This deal leaves Lost Deals and the case moves to Document Receive. After it is fixed and verified, it returns to ${current.lostFromLabel}.` : undefined}
+          notice={lost ? `This deal leaves Lost Deals and goes back to ${current.lostFromLabel}; the issue is shown there and here.` : undefined}
           onSubmit={sendIssue} onCancel={onCancel} />
       ) : (
         <form onSubmit={submitRevert} className="space-y-5">
@@ -473,7 +473,7 @@ export default function IssuesProblemsPage() {
   }
 
   // Issue Type "Revert": the case goes back to the chosen page at once; a Revert row follows it in Pending.
-  // A page Issue Type: the same call as the step pages (the case goes to Document Receive).
+  // A page Issue Type: the same call as the step pages (the case stays on its page).
   async function reportCaseIssue(caseId, body, fromLost = false) {
     // A lost deal is restored to the page it was rejected from first (the same as Undo), then the issue is reported from there.
     if (fromLost) {
@@ -487,7 +487,7 @@ export default function IssuesProblemsPage() {
     if (!res.ok) return `${fromLost ? "The deal is back from Lost Deals, but the issue was not reported: " : ""}${j.error || "Could not report the issue"}`;
     setReportOpen(false);
     setReload((n) => n + 1);
-    notify(`Issue reported. Moved to ${STAGE_LABEL.documentReceive}.`);
+    notify("Issue reported. The case stays on its page.");
     return null;
   }
 
