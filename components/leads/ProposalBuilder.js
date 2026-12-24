@@ -201,6 +201,24 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
         <div className="mt-3 flex flex-wrap gap-1.5">{meta.map((m, i) => <span key={`${m}-${i}`} className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${i === 0 || i === meta.length - 1 ? "bg-amber-300 text-slate-900" : "bg-white/10 text-slate-200"}`}>{m}</span>)}</div>
       </div>
 
+      {/* The price can always be typed by hand. With a price-list product, blank keeps the list rate. */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <Field label="Price ₹ (GST included)">
+          <input className="field" type="number" min="0" step="1" inputMode="numeric"
+            value={p ? s.manPrice ?? "" : s.priceMode === "total" ? s.rate ?? "" : ""}
+            placeholder={p ? `blank = list rate ₹${inr(listPrice(p))}` : "Type the final amount"}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (p) upd("manPrice", value);
+              else setProposal((cur) => ({ ...cur, state: { ...cur.state, priceMode: "total", rate: value } }));
+            }} />
+        </Field>
+        <p className="mt-1.5 text-xs text-slate-500">
+          {c.man ? `Your price ₹${inr(c.man)}${c.extras ? ` + extras ₹${inr(c.extras)} = ₹${inr(c.grand)}` : ""}. Clear it to return to the list rate.`
+            : p ? "Leave blank to use the price list rate." : `Total in the quotation: ₹${inr(c.grand)}`}
+        </p>
+      </div>
+
       <Section n="1" title="Choose the system" right={`${list.length} products`} open>
         <Legend>Price list</Legend>
         <Chips value={s.plist} options={[["CL", "Company List (CL)"], ["ML", "Market List (ML)"]]} onPick={(v) => choose("plist", v)} />
@@ -380,7 +398,6 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
             <Field label={s.priceMode === "total" ? "Final amount ₹ (GST included)" : "Per kW rate ₹ (without GST)"}><input {...input("rate", { type: "number", step: "0.01" })} /></Field>
           </Grid>
         )}
-        {p?.comm && <Field label="Manual price ₹ (NDCR, GST included)"><input {...input("manPrice", { type: "number", step: "1", placeholder: `blank = list rate ₹${inr(priceOf(s, p) + (structAdder(p, s.structType) || 0))}` })} /></Field>}
         <Hint>
           {c.man ? `Manual price ₹${inr(c.man)} (GST included)${c.extras ? ` + extras ₹${inr(c.extras)}` : ""} = ₹${inr(c.grand)}. Clear it to return to the list rate.`
             : p ? `${c.ml ? "Market List" : "Company List"} rate ₹${inr(priceOf(s, p) + (p.comm ? c.sa : 0))}${c.extras - (p.comm ? c.sa : 0) ? ` + extras ₹${inr(c.extras - (p.comm ? c.sa : 0))}` : ""} = ₹${inr(c.grand)} · per kW (without GST) ₹${inr(c.perKw, 2)}. Choose Custom to change the rate.`
@@ -388,7 +405,7 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
         </Hint>
         {mismatch && (
           <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-            <b>The size and the rate do not match.</b> You entered {kwStr(c.kwp)} kWp, but the rate is still {codeOf(s, p)} ({p.kwp} kWp): ₹{inr(c.grand)}. Enter a manual price below, or pick the list size:
+            <b>The size and the rate do not match.</b> You entered {kwStr(c.kwp)} kWp, but the rate is still {codeOf(s, p)} ({p.kwp} kWp): ₹{inr(c.grand)}. Enter the price in the Price box at the top, or pick the list size:
             <div className="mt-2 flex flex-wrap gap-1.5">{mismatch.near.map((item) => <button key={item.code} type="button" onClick={() => pick(item)} className="rounded-full border border-rose-200 bg-white px-2.5 py-1 font-semibold hover:border-rose-400">{item.kwp} kWp · {item.kw} kW inverter · ₹{inr(priceOf(s, item) + (structAdder(item, s.structType) || 0))}</button>)}</div>
           </div>
         )}
