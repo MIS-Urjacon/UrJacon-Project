@@ -23,8 +23,9 @@ export async function POST(request, { params }) {
   // Survey List and Tariff Code Check can run beside the case's own page: a report made there belongs to that page.
   const beside = (body.step === "siteSurvey" && surveyOpen(row)) || (body.step === "tariffCheck" && tariffOpen(row));
   const from = beside ? body.step : row.stage;
-  if (from === "nameCheck" || from === "documentReceive" || !ALL_STEPS.includes(from)) {
-    return NextResponse.json({ error: "An issue can only be reported from a step after Document Verification" }, { status: 409 });
+  // Any page of the pipeline (the case does not move, so Document Receive / Verification are fine too); not Completed or Lost Deals.
+  if (!ALL_STEPS.includes(from)) {
+    return NextResponse.json({ error: "An issue cannot be reported for a completed or lost case" }, { status: 409 });
   }
   if (!canSubmitStep(me, from)) {
     return NextResponse.json({ error: "Your role cannot report an issue on this step" }, { status: 403 });

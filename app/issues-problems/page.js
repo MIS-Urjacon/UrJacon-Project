@@ -218,8 +218,8 @@ function ReportForm({ initialBp = "", canRestore = false, onSubmit, onCaseIssue,
     if (!type || type === "Fix deal") return null;
     if (lost && !canRestore) return "Only admin, management and the default assignee can report this issue type for a lost deal.";
     const at = lost ? current.lostFrom : current.stage; // a lost deal is first restored to the page it was rejected from
-    return ["documentReceive", "nameCheck"].includes(at) || !ALL_STEPS.includes(at)
-      ? `This case ${lost ? "was rejected from" : "is at"} ${STAGE_LABEL[at] ?? (at || "an unknown page")}; this issue type can only be reported after Document Verification.`
+    return !ALL_STEPS.includes(at)
+      ? `This case ${lost ? "was rejected from" : "is at"} ${STAGE_LABEL[at] ?? (at || "an unknown page")}; this issue type cannot be reported for it. Use Fix deal, Service Issue or Technical Issue.`
       : null;
   }
 
