@@ -38,7 +38,9 @@ export default function Sidebar({ open = false, onClose }) {
   const me = useMe();
   const counts = useSidebarCounts(Boolean(me));
   // Only the pages this role may open; group headings follow the visible steps.
-  const steps = me ? STEPS.filter((s) => canAccessPage(me, s.slug)) : STEPS;
+  const allowed = me ? STEPS.filter((s) => canAccessPage(me, s.slug)) : STEPS;
+  const issuesPage = allowed.find((s) => s.slug === "issues-problems"); // shown right below Dashboard, not in its group
+  const steps = allowed.filter((s) => s !== issuesPage);
   return (
     <>
     {open && <div className="fixed inset-0 z-[45] bg-slate-900/50 md:hidden" onClick={onClose} aria-hidden="true" />}
@@ -58,6 +60,11 @@ export default function Sidebar({ open = false, onClose }) {
         {(!me || canAccessPage(me, "upload-mis")) && (
           <NavLink href="/upload-mis" active={pathname === "/upload-mis"} icon={FileSpreadsheet} onNavigate={onClose}>
             Upload MIS
+          </NavLink>
+        )}
+        {issuesPage && (
+          <NavLink href="/issues-problems" active={pathname === "/issues-problems"} icon={issuesPage.icon} count={counts[issuesPage.slug]} issues={counts[`${issuesPage.slug}~issues`]} onNavigate={onClose}>
+            {issuesPage.label}
           </NavLink>
         )}
       </div>
