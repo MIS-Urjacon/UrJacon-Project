@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { useDb } from "@/lib/pg";
 import { findCase, issueFilterOptions, listIssues, reportIssue, suggestBp } from "@/lib/issueTracker";
-import { TRACKER_TYPES } from "@/lib/issues";
+import { SAVED_TYPES } from "@/lib/issues";
 import { issueScope, ISSUES_PAGE } from "@/lib/issueAccess";
 import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
@@ -84,7 +84,7 @@ export async function POST(request) {
     branch: text(body.branch, 100),
     dealer: text(body.dealer, 100),
     files,
-    issueType: TRACKER_TYPES.includes(body.issueType) ? body.issueType : "",
+    issueType: SAVED_TYPES.includes(body.issueType) ? body.issueType : "",
   }, me);
   if (created.duplicate) return NextResponse.json({ error: `This issue is already open (P-${String(created.duplicate).padStart(4, "0")})` }, { status: 409 });
   return NextResponse.json(created, { status: 201 });

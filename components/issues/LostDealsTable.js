@@ -15,7 +15,7 @@ const EMPTY = <span className="text-slate-300">—</span>;
 
 // Issues & Problems > Lost Deals: cases whose deal was rejected (Reject Deal). **Undo** (one row, or the ticked rows) sends the case back to the
 // page it was rejected from (POST /api/issue-tracker/lost-deals/restore); the tab is shown only to the people who can reject a deal.
-export default function LostDealsTable({ reload, onRestored }) {
+export default function LostDealsTable({ reload, onRestored, onReport }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -87,7 +87,7 @@ export default function LostDealsTable({ reload, onRestored }) {
             {!loading && data.rows.map((r) => (
               <tr key={r.id} className={T.ROW}>
                 <td className={td}><input type="checkbox" aria-label={`Select ${r.id}`} checked={picked.includes(r.id)} onChange={() => toggle(r.id)} /></td>
-                <td className={td}><button type="button" className={T.ROW_BUTTON} onClick={() => { setError(""); setConfirm([r.id]); }}>Undo</button></td>
+                <td className={td}><button type="button" className={T.ROW_BUTTON} onClick={() => { setError(""); setConfirm([r.id]); }}>Undo</button> <button type="button" className={T.ROW_BUTTON} disabled={!r.bpScNumber} title={r.bpScNumber ? "Report issue" : "This case has no BP SC Number"} onClick={() => onReport?.(r.bpScNumber)}>Report issue</button></td>
                 <td className={`${td} font-medium text-slate-900`}>{r.customerName || EMPTY}</td>
                 <td className={`${td} ${T.MONO}`}>{r.id}</td>
                 <td className={`${td} ${T.MONO}`}>{r.bpScNumber || EMPTY}</td>

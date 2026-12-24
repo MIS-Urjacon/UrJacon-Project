@@ -12,8 +12,9 @@ import { STAGE_LABEL } from "@/lib/workflow";
 // allowTrackerTypes (case step pages and Issues & Problems): adds "Fix deal" and "Service Issue", which are handled in
 // Issues & Problems and do not move the case.
 // Issues & Problems opens this popup before a case is chosen: `row` may be empty, and `check(type)` says why it cannot be sent.
-export default function IssueReportForm({ row, stepKey, count = 1, stageLabel, notice, allowTrackerTypes = false, check, onSubmit, onCancel }) {
-  const [type, setType] = useState("");
+export default function IssueReportForm({ row, stepKey, count = 1, stageLabel, notice, allowTrackerTypes = false, fixedType = "", check, onSubmit, onCancel }) {
+  const [chosen, setType] = useState("");
+  const type = fixedType || chosen; // a fixed type (Technical Issue) has no Issue Type dropdown
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -39,11 +40,11 @@ export default function IssueReportForm({ row, stepKey, count = 1, stageLabel, n
       {row && <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
         Reported from <b>{stageLabel ?? STAGE_LABEL[stepKey]}</b>.{" "}
         {type === "Fix deal" ? "The case does not move. All the documents are listed in Issues & Problems, where a file can be removed and uploaded again."
-          : type === "Service Issue" ? "The case does not move. It is handled from Issues & Problems and is not in the pending lists until it is closed."
+          : type === "Service Issue" || type === "Technical Issue" ? "The case does not move. It is handled from Issues & Problems and is not in the pending lists until it is closed."
           : check?.(type) || (notice ?? `The case will move to Document Receive with these details. After it is fixed and verified, it returns to ${STAGE_LABEL[stepKey]}.`)}
       </div>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
+        {!fixedType && <label className="block">
           <Label required>Issue Type</Label>
           <DropSelect className="field" required value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">Select</option>
@@ -52,7 +53,7 @@ export default function IssueReportForm({ row, stepKey, count = 1, stageLabel, n
               <option key={t}>{t}</option>
             ))}
           </DropSelect>
-        </label>
+        </label>}
         <label className="block sm:col-span-2">
           <Label required>Issue Details</Label>
           <textarea

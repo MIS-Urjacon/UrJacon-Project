@@ -10,7 +10,7 @@ import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
-import { ISSUE_KINDS, TRACKER_TYPES } from "@/lib/issues";
+import { ISSUE_KINDS, SAVED_TYPES, TECHNICAL_TYPE } from "@/lib/issues";
 import { ALL_STEPS } from "@/lib/workflow";
 import { FilterPanel, useTableFilters } from "@/components/TableFilters";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -84,7 +84,7 @@ const BASE_COLS = [
   { label: "Case", mono: true, cell: (r) => caseLink(r) },
   { label: "Case is at page", cell: (r) => casePage(r) },
   { label: "Page", cell: (r) => text(STAGE_LABEL[r.pageKey]) },
-  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : r.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
+  { label: "Source", cell: (r) => (r.issueType === "Revert" ? <Pill color="amber">Revert</Pill> : r.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : r.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : r.issueType === "Technical Issue" ? <Pill color="amber">Technical Issue</Pill> : r.caseIssue ? <Pill color="blue">Page issue</Pill> : <Pill color="gray">Customer issue</Pill>) },
   { label: "Category", cell: (r) => categoryPill(r) },
   { label: "Reverted from", cell: (r) => text(STAGE_LABEL[r.revertFrom]) },
   { label: "Reverted to", cell: (r) => text(STAGE_LABEL[r.revertTo]) },
@@ -178,9 +178,10 @@ function BpScSuggest({ value, onChange, onPick, onBlur }) {
 }
 
 // Report Type "Issue": the same popup as the step pages (IssueReportForm), for the case of the typed BP SC Number.
+// Report Type "Technical Issue": the same fields without the Issue Type; it is only tracked here.
 // Report Type "Revert": the case goes back to an earlier page of its path (data from there on is deleted, see lib/revert.js).
-function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
-  const [bpScNumber, setBpScNumber] = useState("");
+function ReportForm({ initialBp = "", canRestore = false, onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
+  const [bpScNumber, setBpScNumber] = useState(initialBp); // filled when opened from a Lost Deals row
   const [reportType, setReportType] = useState("Issue");
   const [reason, setReason] = useState("");
   const [revert, setRevert] = useState(null); // answer of GET /api/issue-tracker/revert?bp=
@@ -206,21 +207,25 @@ function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
   }
 
   const current = found && found.bpScNumber === clean(bpScNumber) ? found : null;
+  const lost = current?.stage === "lostDeal";
+  useEffect(() => { const timer = setTimeout(() => { if (initialBp) lookup(initialBp); }, 0); return () => clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Why the chosen Issue Type cannot be sent. Fix deal needs a case; the page types also need it to be past Document Verification.
   function check(type) {
     if (!/^\d{6,15}$/.test(clean(bpScNumber))) return "Enter the BP SC Number";
-    if (type === "Service Issue") return null;
+    if (type === "Service Issue" || type === TECHNICAL_TYPE) return null;
     if (!current) return "Enter the BP SC Number of a case in the system";
     if (!type || type === "Fix deal") return null;
-    return ["documentReceive", "nameCheck"].includes(current.stage) || !ALL_STEPS.includes(current.stage)
-      ? `This case is at ${STAGE_LABEL[current.stage] ?? current.stage}; this issue type can only be reported after Document Verification.`
+    if (lost && !canRestore) return "Only admin, management and the default assignee can report this issue type for a lost deal.";
+    const at = lost ? current.lostFrom : current.stage; // a lost deal is first restored to the page it was rejected from
+    return ["documentReceive", "nameCheck"].includes(at) || !ALL_STEPS.includes(at)
+      ? `This case ${lost ? "was rejected from" : "is at"} ${STAGE_LABEL[at] ?? (at || "an unknown page")}; this issue type can only be reported after Document Verification.`
       : null;
   }
 
-  const sendIssue = ({ type, description, files }) => (TRACKER_TYPES.includes(type)
+  const sendIssue = ({ type, description, files }) => (SAVED_TYPES.includes(type)
     ? onSubmit({ bpScNumber: clean(bpScNumber), customerName: current?.customerName ?? "", issueType: type, issue: description, files })
-    : onCaseIssue(current.caseId, { type, description, files }));
+    : onCaseIssue(current.caseId, { type, description, files }, lost));
 
   async function submitRevert(e) {
     e.preventDefault();
@@ -243,6 +248,7 @@ function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
           <DropSelect className="field" value={reportType} onChange={(e) => { setReportType(e.target.value); setError(""); if (e.target.value === "Revert") loadRevert(); }}>
             <option value="Issue">Issue</option>
             <option value="Revert">Revert</option>
+            <option value={TECHNICAL_TYPE}>{TECHNICAL_TYPE}</option>
           </DropSelect>
         </label>
         <label className="block">
@@ -253,8 +259,10 @@ function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
         </label>
       </div>
 
-      {reportType === "Issue" ? (
-        <IssueReportForm row={current} stepKey={current?.stage} allowTrackerTypes check={check} onSubmit={sendIssue} onCancel={onCancel} />
+      {reportType !== "Revert" ? (
+        <IssueReportForm key={reportType} row={current} stepKey={current?.stage} allowTrackerTypes fixedType={reportType === TECHNICAL_TYPE ? TECHNICAL_TYPE : ""} check={check}
+          notice={lost ? `This deal leaves Lost Deals and the case moves to Document Receive. After it is fixed and verified, it returns to ${current.lostFromLabel}.` : undefined}
+          onSubmit={sendIssue} onCancel={onCancel} />
       ) : (
         <form onSubmit={submitRevert} className="space-y-5">
           {!revert ? (
@@ -264,6 +272,7 @@ function ReportForm({ onSubmit, onCaseIssue, onRevert, onConfirm, onCancel }) {
           ) : (
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <div className="text-sm text-slate-700">Case <b className="font-mono">{revert.caseId}</b> · {revert.customerName} · now at <b>{revert.stageLabel}</b></div>
+              {revert.lost && !revert.block && <p className="text-sm text-amber-800">This deal leaves Lost Deals. It was rejected from <b>{revert.lostFromLabel}</b>; choose an earlier page. To put it back on that same page use Undo.</p>}
               {revert.block ? <p className="text-sm font-medium text-rose-600">{revert.block}</p> : (
                 <label className="block">
                   <Label required>Revert to page</Label>
@@ -323,7 +332,7 @@ function UpdateForm({ row, staff, canReject, onRejected, onIssueRejected, onSubm
       <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-700">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           Issue <span className="font-mono">{issueNo(row.id)}</span>
-          {row.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : row.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
+          {row.issueType === "Fix deal" ? <Pill color="blue">Fix deal</Pill> : row.issueType === "Service Issue" ? <Pill color="amber">Service Issue</Pill> : row.issueType === "Technical Issue" ? <Pill color="amber">Technical Issue</Pill> : row.caseIssue ? <Pill color="blue">Page issue{row.pageKey && STAGE_LABEL[row.pageKey] ? ` · ${STAGE_LABEL[row.pageKey]}` : ""}</Pill> : <Pill color="gray">Customer issue</Pill>}
           {row.reportedBy && <span>reported by {row.reportedBy}</span>}
         </div>
         <div className="mt-1.5 whitespace-pre-wrap">{row.issue}</div>
@@ -398,6 +407,7 @@ export default function IssuesProblemsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportBp, setReportBp] = useState(""); // BP SC Number the report form starts with (Lost Deals row)
   const [modal, setModal] = useState(null);
   const [details, setDetails] = useState(null); // issue whose every column is shown (eye icon)
   const [staff, setStaff] = useState([]);
@@ -464,10 +474,17 @@ export default function IssuesProblemsPage() {
 
   // Issue Type "Revert": the case goes back to the chosen page at once; a Revert row follows it in Pending.
   // A page Issue Type: the same call as the step pages (the case goes to Document Receive).
-  async function reportCaseIssue(caseId, body) {
+  async function reportCaseIssue(caseId, body, fromLost = false) {
+    // A lost deal is restored to the page it was rejected from first (the same as Undo), then the issue is reported from there.
+    if (fromLost) {
+      const restore = await fetch("/api/issue-tracker/lost-deals/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [caseId] }) });
+      const done = await restore.json().catch(() => ({}));
+      if (!restore.ok || !done.restored?.length) return done.failed?.[0]?.error || done.error || "Could not bring the deal back from Lost Deals";
+      setReload((n) => n + 1);
+    }
     const res = await fetch(`/api/cases/${caseId}/issue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) return j.error || "Could not report the issue";
+    if (!res.ok) return `${fromLost ? "The deal is back from Lost Deals, but the issue was not reported: " : ""}${j.error || "Could not report the issue"}`;
     setReportOpen(false);
     setReload((n) => n + 1);
     notify(`Issue reported. Moved to ${STAGE_LABEL.documentReceive}.`);
@@ -519,7 +536,7 @@ export default function IssuesProblemsPage() {
         <div>
           <h1 className={T.PAGE_TITLE}>Issues &amp; Problems</h1>
         </div>
-        <Button onClick={() => setReportOpen(true)}><Plus size={16} /> Report issue</Button>
+        <Button onClick={() => { setReportBp(""); setReportOpen(true); }}><Plus size={16} /> Report issue</Button>
       </div>
 
       <div className={T.CARD}>
@@ -530,7 +547,7 @@ export default function IssuesProblemsPage() {
             </button>
           ))}
         </div>
-        {tab === "lost" ? <LostDealsTable reload={reload} onRestored={(message) => { notify(message); setReload((n) => n + 1); }} /> : (<>
+        {tab === "lost" ? <LostDealsTable reload={reload} onReport={(bp) => { setReportBp(bp); setReportOpen(true); }} onRestored={(message) => { notify(message); setReload((n) => n + 1); }} /> : (<>
         <div className={T.TOOLBAR}>
           <div className={T.SEARCH}>
             <Search size={16} />
@@ -650,7 +667,7 @@ export default function IssuesProblemsPage() {
       </div>
 
       <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report an issue" subtitle="The date and your name are saved automatically." maxWidth="max-w-2xl">
-        {reportOpen && <ReportForm onSubmit={report} onCaseIssue={reportCaseIssue} onRevert={revertCase} onConfirm={confirmRevert} onCancel={() => setReportOpen(false)} />}
+        {reportOpen && <ReportForm initialBp={reportBp} canRestore={Boolean(data.canAssign)} onSubmit={report} onCaseIssue={reportCaseIssue} onRevert={revertCase} onConfirm={confirmRevert} onCancel={() => setReportOpen(false)} />}
       </Modal>
       <Modal open={!!ask} onClose={() => answer(false)} title="Revert this case?" maxWidth="max-w-md">
         {ask && (
