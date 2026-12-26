@@ -6,6 +6,7 @@ import { FormActions, Label } from "./shared";
 import CaseDetails from "@/components/steps/CaseDetails";
 import CaseDocuments from "@/components/steps/CaseDocuments";
 import { docData } from "@/lib/workflow";
+import { previousRemarkItems } from "@/lib/previousRemark";
 
 const FIELDS = [
   { key: "cashOrLoan", label: "Payment Mode", options: ["Cash", "Loan", "Subsidy Cheque"] },
@@ -36,7 +37,7 @@ export default function PaymentWorkStartForm({ row, readOnly, onSubmit, onCancel
   return (
     <form onSubmit={submit} className={f.corridor === "Special" ? "space-y-6 rounded-xl bg-yellow-50/70 p-4" : "space-y-6"}>
       <CaseSummary row={row} />
-      <CaseDetails items={importantDetails(row)} />
+      <CaseDetails items={[...importantDetails(row), ...previousRemarkItems(row, "paymentWorkStart")]} />
       <CaseDocuments row={row} includePrevious defaultOpen title="Previous documents" />
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map((fld) => (

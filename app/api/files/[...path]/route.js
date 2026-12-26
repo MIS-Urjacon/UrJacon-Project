@@ -19,7 +19,8 @@ export async function GET(_request, { params }) {
   try {
     const buf = await loadUpload(name);
     if (!buf) return new Response("Not found", { status: 404 });
-    return new Response(buf, {
+    // A large file is streamed: a Vercel function may not answer more than 4.5 MB in one piece.
+    return new Response(buf.length > 4 * 1024 * 1024 ? new Blob([buf]).stream() : buf, {
       headers: {
         "Content-Type": MIME[name.split(".").pop()],
         "X-Content-Type-Options": "nosniff",

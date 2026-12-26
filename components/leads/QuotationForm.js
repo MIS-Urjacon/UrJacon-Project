@@ -61,6 +61,7 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
     if (!ps.ref?.trim()) return "The Ref. No. is not ready yet. Wait a moment and Submit again";
     if (form.paymentMode === "Subsidy Cheque" && (walkIn ? ps.region : form.state) !== "Odisha") return "Subsidy Cheque is only for Odisha. Choose Loan or Cash";
     if (!ps.cust?.trim()) return "Enter the customer name";
+    if (!ps.village?.trim()) return "Enter the village";
     // A new client has no lead behind it, so the customer, the mobile number, the address and the product are all needed.
     if (walkIn) {
       if (!/^\+?[0-9][0-9\s-]{7,14}$/.test((ps.phone ?? "").trim())) return "Enter the customer's mobile number";
@@ -104,6 +105,7 @@ export default function QuotationForm({ row, onComplete, onRefresh, onCancel, re
       ...revision,
       ...leadFieldsFrom(proposal.state, proposal.media, form),
       ...who,
+      village: (proposal.state.village ?? "").trim(), // typed in the builder, saved on the lead
       // Subsidy Cheque is offered for every state in the quotation, but a lead / case keeps it only for Odisha: elsewhere the lead's own mode stays.
       paymentMode: form.paymentMode === "Subsidy Cheque" && (walkIn ? proposal.state.region : form.state) !== "Odisha" ? (walkIn ? "" : row.paymentMode ?? "") : form.paymentMode,
       action: "save",

@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Download, FileImage, FileText, Printer } from "lucide-react";
+import { Download, FileImage, FileText, Files, Printer } from "lucide-react";
 import Modal from "@/components/Modal";
 import FileViewer from "@/components/steps/FileViewer";
 import { IMAGE, VIEWABLE, printFiles } from "@/components/steps/CaseDocuments";
 
-// The Documents column of the case tables: every file of the case as an icon, so it can be opened straight from the table
-// (`row.documents`, added by the list API: lib/caseDocumentsQuery.js). Four icons fit in the cell; "+N" opens the full list.
-const SHOWN = 4;
+// The Documents column of the case tables: one icon; it opens the list of every file of the case
+// (`row.documents`, added by the list API: lib/caseDocumentsQuery.js).
 const extOf = (url) => (String(url).match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase();
 const safe = (text) => String(text ?? "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_");
 const iconBox = "flex h-9 w-9 shrink-0 md:h-7 md:w-7 items-center justify-center rounded-md bg-brand-50 text-brand-dark transition hover:bg-brand-100";
@@ -30,18 +29,9 @@ export default function RowDocuments({ row }) {
   const downloadName = (file) => `${safe(row.customerName) || row.id}_${safe(file.label)}.${extOf(file.url)}`;
   return (
     <>
-      <div className="flex items-center gap-1">
-        {files.slice(0, SHOWN).map((file) => (
-          <a key={file.url} href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={file.label} aria-label={`Open ${file.label}`} className={iconBox}>
-            <Icon file={file} />
-          </a>
-        ))}
-        {files.length > SHOWN && (
-          <button type="button" onClick={() => setOpen(true)} title={`All ${files.length} documents`} aria-label={`All ${files.length} documents`} className={`${iconBox} text-[11px] font-medium`}>
-            +{files.length - SHOWN}
-          </button>
-        )}
-      </div>
+      <button type="button" onClick={() => setOpen(true)} title={`${files.length} document${files.length > 1 ? "s" : ""}`} aria-label={`Open ${files.length} documents`} className={iconBox}>
+        <Files size={15} />
+      </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Documents" subtitle={`${row.customerName ?? ""} · ${row.id}`} maxWidth="max-w-xl">
         <div className="mb-3 flex justify-end">
           <button type="button" onClick={() => printFiles(files, `${row.customerName} documents`)} className={action}>

@@ -18,6 +18,8 @@ export const ACTION_W_WIDE = "w-[168px] min-w-[168px] max-w-[168px]"; // two but
 export const PIN_AFTER_WIDE = "sticky left-[168px]";
 export const ACTION_W_XL = "w-[176px] min-w-[176px] max-w-[176px]"; // View + two icon buttons (Revise, New quotation)
 export const PIN_FIRST = "sticky left-0";
+export const CHECK_W = "w-12 min-w-12 max-w-12"; // the tick-box column (pinned first, Customer after it)
+export const PIN_AFTER_CHECK = "sticky left-12";
 // Tighter side padding for the pinned Action / Details / Customer cells (they take little space).
 export const PIN_PAD = "px-2!";
 export const PIN_EDGE = "shadow-[inset_-1px_0_0_#e2e8f0]";
@@ -55,3 +57,6 @@ export const TOOL_BUTTON =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50";
 export const WARN_BUTTON =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-sm font-medium text-amber-800 transition-colors hover:bg-amber-100";
+
+// Columns not shown in any table (owner decision, 2026-12-26); the Details tab of the customer popup still lists them.
+export const HIDDEN_COLUMNS = new Set(["Deal Amount", "Quotation Ref.", "Preferred Payment", "Assignment"]);

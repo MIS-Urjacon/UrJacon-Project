@@ -68,15 +68,22 @@ export function RoutePill({ route }) {
   return <Pill color={ROUTE_COLOR[route] ?? "amber"}>{route}</Pill>;
 }
 
-// Date and time on one line ("28 Nov 26, 10:15"), the time a step quieter. "—" when empty.
-export function DateCell({ value }) {
+// True when the day of `value` is before today (India days).
+const indiaDay = (date) => date.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+export function isBeforeToday(value) {
+  const d = value ? new Date(value) : null;
+  return Boolean(d) && !Number.isNaN(d.getTime()) && indiaDay(d) < indiaDay(new Date());
+}
+
+// Date and time on one line ("28 Nov 26, 10:15"), the time a step quieter. "—" when empty. `late` = red (a passed Planned Date).
+export function DateCell({ value, late = false }) {
   if (!value) return <span className="text-slate-300">—</span>;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return <span className="text-slate-300">—</span>;
   return (
-    <span className="whitespace-nowrap tabular-nums text-slate-700">
+    <span className={`whitespace-nowrap tabular-nums ${late ? "font-medium text-rose-600" : "text-slate-700"}`} title={late ? "Planned Date has passed" : undefined}>
       {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" })}
-      <span className="text-slate-400">, {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
+      <span className={late ? "" : "text-slate-400"}>, {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
     </span>
   );
 }

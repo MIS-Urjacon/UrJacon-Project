@@ -6,6 +6,9 @@ import { FormActions, Label } from "./shared";
 import { SURVEY_CHOICES, SURVEY_MATERIALS, SURVEY_NUMBERS } from "@/lib/surveyFields";
 import { MapPin } from "lucide-react";
 import { defaultInverter, defaultPanelCount, DEFAULT_PANEL_WP } from "@/lib/quotationFormat";
+import SurveyPdfUpload from "@/components/steps/SurveyPdfUpload";
+import CaseDetails from "@/components/steps/CaseDetails";
+import { previousRemarkItems } from "@/lib/previousRemark";
 
 export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
   const prev = row.steps?.siteSurvey;
@@ -16,7 +19,9 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
     materialsAvailable: prev?.materialsAvailable ?? [],
     obstacles: prev?.obstacles ?? "",
     surveyorRemarks: prev?.surveyorRemarks ?? "",
+    photoPdf: prev?.photoPdf ?? [],
   });
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const set = (k, v) => setF({ ...f, [k]: v });
@@ -24,6 +29,7 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
   async function submit(e) {
     e.preventDefault();
     setErr("");
+    if (uploading) return setErr("Wait for the PDF to finish uploading");
     const unanswered = SURVEY_CHOICES.find((q) => q.required && !f[q.key]);
     if (unanswered) return setErr(`Select ${unanswered.label}`);
     setSaving(true);
@@ -35,6 +41,7 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
   return (
     <form onSubmit={submit} className="space-y-7">
       <CaseSummary row={row} />
+      <CaseDetails items={previousRemarkItems(row, "siteSurvey")} />
       <ImportantDetails row={row} />
 
       <p className="rounded-lg bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
@@ -105,6 +112,11 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
 
       <fieldset disabled={readOnly}>
         <label className="block"><Label required>Surveyor Remarks</Label><textarea rows={3} className="field !h-auto py-2.5" required value={f.surveyorRemarks} onChange={(e) => set("surveyorRemarks", e.target.value)} /></label>
+      </fieldset>
+
+      <fieldset disabled={readOnly}>
+        <Label>Survey PDF</Label>
+        <SurveyPdfUpload files={f.photoPdf} readOnly={readOnly} onBusyChange={setUploading} onChange={(files) => setF((current) => ({ ...current, photoPdf: files }))} />
       </fieldset>
 
       <FormActions

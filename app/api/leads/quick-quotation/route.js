@@ -13,9 +13,9 @@ export async function POST(request) {
   input.source = "Direct quotation";
   input.leadStage = "contacted";
   input.quotationStatus = "draft";
-  // A new client has no lead behind it: the customer name, the mobile number and the address are all required (the product is
+  // A new client has no lead behind it: the customer name, the mobile number, the village and the address are all required (the product is
   // checked by the form, the quotation cannot be sent without a size and a price). The BP SC Number stays empty.
-  const error = validateLead(input) || (String(input.address ?? "").trim() ? "" : "Enter the customer's address");
+  const error = validateLead(input) || (input.village ? "" : "Village is required") || (String(input.address ?? "").trim() ? "" : "Enter the customer's address");
   if (error) return NextResponse.json({ error }, { status: 400 });
 
   const now = new Date().toISOString();

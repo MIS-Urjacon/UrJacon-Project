@@ -259,7 +259,7 @@ export async function POST(request, { params }) {
   }
   // A reverted portal approval goes back to Document Receive. (A rejected JE inspection goes back to Inspection Pending, below.)
   const RETURN_ISSUE = {
-    portalInspectionApproval: { type: "Portal / DISCOM issue", text: "Portal reverted the inspection" },
+    portalInspectionApproval: { type: "DISCOM", text: "Portal reverted the inspection" },
   };
   if (RETURN_ISSUE[step] && result.hold) {
     const saved = row.steps[step];

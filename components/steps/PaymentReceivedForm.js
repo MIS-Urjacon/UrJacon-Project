@@ -7,7 +7,7 @@ import CaseDetails from "@/components/steps/CaseDetails";
 import { importantDetails } from "@/lib/caseDetails";
 
 // Cash flow: "90% Payment Received?" is a Yes / No answer.
-// Yes -> Dispatch. No -> Check for Approval (Director approval to dispatch without payment).
+// Yes -> Dispatch. No -> Credit Approval (Director approval to dispatch without payment).
 export default function PaymentReceivedForm({ row, readOnly, onSubmit, onCancel }) {
   const prev = row.steps?.cashPaymentReceived;
   const [f, setF] = useState({
@@ -61,7 +61,7 @@ export default function PaymentReceivedForm({ row, readOnly, onSubmit, onCancel 
         <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">
           {f.paymentReceived === "Yes"
             ? "The case moves to Dispatch."
-            : "The case moves to Check for Approval (Director approval is needed to dispatch without payment)."}
+            : "The case moves to Credit Approval (Director approval is needed to dispatch without payment)."}
         </div>
       )}
       <FormActions readOnly={readOnly} onCancel={onCancel} saving={saving} error={err} submitLabel="Submit" />

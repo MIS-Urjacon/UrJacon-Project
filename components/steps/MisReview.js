@@ -29,7 +29,8 @@ export function MisColumnGuide() {
           <span key={header} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-600">{header}</span>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">A row with a blank required value is shown in an editable table after the file is chosen: fix it there, then upload.</p>
+      <p className="mt-2 text-xs text-slate-500">The portal&apos;s own headings are matched by themselves: Consumer Number = bp_sc_number, Consumer Name = customer_name, Mobile No. = mobile_number, Current Status of Application = status.</p>
+      <p className="mt-1 text-xs text-slate-500">A row with a blank required value is shown in an editable table after the file is chosen: fix it there, then upload.</p>
     </div>
   );
 }

@@ -4,10 +4,11 @@ import { Image as ImageIcon, Inbox } from "lucide-react";
 import AssigneeCell, { AssignmentCell } from "@/components/AssigneeCell";
 import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
+import { CustomerLink } from "@/components/CustomerPopup";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 
-// Lead tables (Leads, Lead Tracker, Quotation history): one value per column, the
-// Action and Customer columns pinned on the left. Column shape: { key, label, render(lead), num?, mono? }.
+// Lead tables (Leads, Lead Tracker, Quotation history): one value per column, the tick box and Customer columns pinned
+// on the left. Clicking the customer name opens the customer popup (`onOpen`). Column shape: { key, label, render(lead), num?, mono? }.
 
 const EMPTY = <span className="text-slate-300">—</span>;
 const TEMPERATURE_COLOR = { Interested: "green", "Not Interested": "red", "Follow up Required": "amber" };
@@ -63,30 +64,19 @@ export const ISSUE_COLUMNS = [
 
 export { clip, text, EMPTY };
 
-// Optional `renderDetails(lead)` adds a pinned "Details" column right after Action (Leads page: one button that
-// shows every column of the row). Other pages do not pass it, so their tables are unchanged.
-const DETAILS_W = 72;
-export default function LeadTable({ rows, loading, columns, actionHeader, renderAction, renderDetails, isPicked = () => false, empty, wideAction = false }) {
-  const hasAction = Boolean(renderAction);
-  const hasDetails = hasAction && Boolean(renderDetails);
-  const pinCustomer = !hasAction ? T.PIN_FIRST : wideAction ? T.PIN_AFTER_WIDE : T.PIN_AFTER_ACTION;
-  const actionW = wideAction === "xl" ? T.ACTION_W_XL : wideAction ? T.ACTION_W_WIDE : T.ACTION_W;
-  const actionPx = wideAction === "xl" ? 176 : wideAction ? 168 : 104;
-  const customerPin = hasDetails ? { left: actionPx + DETAILS_W } : undefined;
-  const detailsStyle = { left: actionPx, width: DETAILS_W, minWidth: DETAILS_W, maxWidth: DETAILS_W };
-  const colCount = (hasAction ? 1 : 0) + (hasDetails ? 1 : 0) + 1 + columns.length;
+// `renderCheck(lead)` / `checkHeader`: the tick-box column, only when rows can be ticked.
+export default function LeadTable({ rows, loading, columns: allColumns, onOpen, checkHeader, renderCheck, isPicked = () => false, empty }) {
+  const columns = allColumns.filter((c) => !T.HIDDEN_COLUMNS.has(c.label));
+  const hasCheck = Boolean(renderCheck);
+  const pinCustomer = hasCheck ? T.PIN_AFTER_CHECK : T.PIN_FIRST;
+  const colCount = (hasCheck ? 1 : 0) + 1 + columns.length;
   return (
     <div className={T.TABLE_WRAP}>
       <table className={`${T.TABLE} hidden md:table`}>
         <thead>
           <tr>
-            {hasAction && (
-              <th className={`${T.TH} ${T.PIN_ACTION} ${T.PIN_PAD} ${actionW} z-30`}>
-                <div className="flex items-center gap-3">{actionHeader}</div>
-              </th>
-            )}
-            {hasDetails && <th style={detailsStyle} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>}
-            <th style={customerPin} className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
+            {hasCheck && <th className={`${T.TH} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.CHECK_W} z-30`}>{checkHeader}</th>}
+            <th className={`${T.TH} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
             {columns.map((c) => (
               <th key={c.key} className={`${T.TH} ${c.num ? "text-right" : ""}`}>
                 {c.label}
@@ -109,14 +99,9 @@ export default function LeadTable({ rows, loading, columns, actionHeader, render
               const pinBg = picked ? T.PIN_BG_SELECTED : T.PIN_BG;
               return (
                 <tr key={lead.id} className={picked ? T.ROW_SELECTED : T.ROW}>
-                  {hasAction && (
-                    <td className={`${T.TD} ${T.PIN_ACTION} ${T.PIN_PAD} ${actionW} z-10 ${pinBg}`}>
-                      <div className="flex items-center gap-3">{renderAction(lead)}</div>
-                    </td>
-                  )}
-                  {hasDetails && <td style={detailsStyle} className={`${T.TD} sticky ${T.PIN_PAD} z-10 ${pinBg}`}>{renderDetails(lead)}</td>}
-                  <td style={customerPin} className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${pinBg}`}>
-                    <span className="font-medium text-slate-900">{lead.customerName || "—"}</span>
+                  {hasCheck && <td className={`${T.TD} ${T.PIN_ACTION} ${T.PIN_PAD} ${T.CHECK_W} z-10 ${pinBg}`}>{renderCheck(lead)}</td>}
+                  <td className={`${T.TD} ${pinCustomer} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${pinBg}`}>
+                    <CustomerLink row={lead} onClick={() => onOpen(lead)} />
                   </td>
                   {columns.map((c) => (
                     <td key={c.key} className={`${T.TD} ${c.num ? T.NUM : ""} ${c.mono ? T.MONO : ""}`}>
@@ -135,9 +120,9 @@ export default function LeadTable({ rows, loading, columns, actionHeader, render
             <MobileCard
               key={lead.id}
               selected={isPicked(lead)}
-              title={<span className="font-medium text-slate-900">{lead.customerName || "—"}</span>}
+              title={<CustomerLink row={lead} onClick={() => onOpen(lead)} />}
+              checkbox={hasCheck ? renderCheck(lead) : null}
               fields={columns.map((c) => ({ label: c.label, value: c.render(lead) ?? EMPTY, num: c.num, mono: c.mono }))}
-              footer={hasAction ? renderAction(lead) : null}
             />
           ))}
         </MobileCardList>

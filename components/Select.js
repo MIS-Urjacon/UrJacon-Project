@@ -19,7 +19,7 @@ function readOptions(children) {
 }
 
 // variant="dropdown" keeps the dropdown whatever the number of options (long or data-driven lists).
-export default function Select({ value, onChange, disabled, required, className = "field", children, id, variant, searchable = false, searchValue = "", onSearchChange, searchPlaceholder = "Search...", loading = false, ...rest }) {
+export default function Select({ value, onChange, disabled, required, className = "field", children, id, variant, searchable = false, searchValue = "", onSearchChange, searchPlaceholder = "Search...", loading = false, menuMinWidth = 0, ...rest }) {
   const options = useMemo(() => readOptions(children), [children]);
   const current = String(value ?? "");
   const selected = options.find((o) => o.value === current);
@@ -40,7 +40,8 @@ export default function Select({ value, onChange, disabled, required, className 
     if (!r) return;
     const below = window.innerHeight - r.bottom;
     const up = below < 260 && r.top > below;
-    setBox({ left: r.left, width: r.width, top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined });
+    const width = Math.max(r.width, menuMinWidth); // a narrow field may still open a readable list
+    setBox({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), width, top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined });
   }
 
   useEffect(() => {

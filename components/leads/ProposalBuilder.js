@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Camera, ChevronDown, MapPin, Upload, X } from "lucide-react";
 import { useCameraDevice } from "@/lib/useTouch";
 import {
-  AC_SIZES, BASE_BRANDS, BRAND_LABEL, DEF, EARTHS, NDCR_STRUCT, STRUCTS, applyProduct, buildMap, compute, earthAdder,
+  AC_SIZES, BASE_BRANDS, BRAND_LABEL, DEF, EARTHS, NDCR_STRUCT, PRODUCTS, STRUCTS, applyProduct, buildMap, compute, earthAdder,
   filtered, geoSearch, inr, kwStr, num, priceOf, codeOf, productOf, setKey, siteLoc, sizeMismatch, structAdder, today,
 } from "@/lib/proposal/engine";
 
@@ -50,6 +50,8 @@ function Section({ n, title, right, open = false, children }) {
   );
 }
 
+const CLOSED = { open: false, at: 0, term: "" };
+
 // The builder column is narrow (the template is on the right), so fields sit two per row.
 const Grid = ({ children }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
 
@@ -63,6 +65,7 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
   const [mapChoices, setMapChoices] = useState([]);
   const [busy, setBusy] = useState("");
   const [ll, setLl] = useState({ lat: "", lng: "" }); // latitude / longitude boxes while they are being typed
+  const [search, setSearch] = useState(CLOSED); // product code dropdown: open, highlighted row, what is typed in its search box
 
   // Today's date is set after mount (no new Date() while prerendering).
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -88,8 +91,8 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
   });
   const area = (key, rows = 4) => ({ className: "w-full rounded-[10px] border border-[#d9e0e6] px-3 py-2 text-sm outline-none transition hover:border-[#b9c4cd] focus:border-brand focus:shadow-[0_0_0_3px_rgba(47,168,154,0.18)]", rows, value: s[key] ?? "", onChange: (event) => upd(key, event.target.value) });
 
-  const list = useMemo(() => filtered({ ...s }, false), [s.seg, s.sys, s.region, s.dcr, s.q, s.kwF, s.brandF, s.plist]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => filtered({ ...s }, true), [s.seg, s.sys, s.region, s.dcr, s.q, s.kwF, s.brandF, s.plist]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => filtered({ ...s, q: "" }, false), [s.seg, s.sys, s.region, s.dcr, s.kwF, s.brandF, s.plist]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => filtered({ ...s, q: "" }, true), [s.seg, s.sys, s.region, s.dcr, s.kwF, s.brandF, s.plist]); // eslint-disable-line react-hooks/exhaustive-deps
   const brands = [...new Set(list.map((item) => item.brand))].filter(Boolean).sort();
   const sizes = [...new Set(list.map((item) => item.kw))].sort((a, b) => a - b);
   const large = p?.comm;
@@ -105,6 +108,32 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
   const meta = [p ? (c.ml ? "Market List (ML)" : "Company List (CL)") : "Custom rate", s.seg, s.sys, s.dcr, s.region === "Chhattisgarh" ? "CG" : "Odisha", large ? (NDCR_STRUCT[s.structType] || s.structType) : s.structType, `${s.earthType} earthing`];
   if (c.fin) meta.push(`EMI ₹${inr(c.fin.emi)}`);
   meta.push(`payback ${c.payback.toFixed(2)} yr`);
+
+  // The Product code dropdown lists the whole price list, whatever the filters say. Picking one sets the filters to that product.
+  const words = search.term.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const suggestions = search.open
+    ? PRODUCTS.filter((item) => { const text = `${item.c} ${item.m} ${item.desc} ${item.seg} ${item.st ?? ""}`.toLowerCase(); return words.every((word) => text.includes(word)); })
+    : [];
+  function pickSuggestion(item) {
+    const typed = search.term.trim().toLowerCase();
+    setSearch(CLOSED);
+    setProposal((cur) => {
+      const next = { ...cur.state, seg: item.seg, sys: item.sys, dcr: item.dcr, region: item.st || cur.state.region, brandF: "", kwF: "", q: "" };
+      if (typed && item.m.toLowerCase().includes(typed) && !item.c.toLowerCase().includes(typed)) next.plist = "ML"; // a Market List code was typed
+      if (item.seg !== cur.state.seg) next.tariff = item.seg === "Domestic" ? 7.5 : 8;
+      applyProduct(next, item);
+      return { ...cur, state: next };
+    });
+  }
+  function searchKey(event) {
+    if (event.key === "Escape" && search.open) { event.preventDefault(); event.stopPropagation(); return setSearch(CLOSED); }
+    if (event.key === "Enter") { event.preventDefault(); if (suggestions[search.at]) pickSuggestion(suggestions[search.at]); return; }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const at = Math.max(0, Math.min(suggestions.length - 1, search.at + (event.key === "ArrowDown" ? 1 : -1)));
+    setSearch((cur) => ({ ...cur, at }));
+    document.getElementById(`product-suggestion-${at}`)?.scrollIntoView({ block: "nearest" });
+  }
 
   async function findMap(chosen) {
     const raw = String(s.locLink || "").trim() || String(s.addr || "").trim();
@@ -238,7 +267,40 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
               {sizes.map((k) => <option key={k} value={k}>{k} kW</option>)}
             </select>
           </Field>
-          <Field label="Search code / name"><input {...input("q")} placeholder="CTPR1030, Tata 5 kW..." /></Field>
+          <div className="col-span-2" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearch(CLOSED); }}>
+            <span className="mb-1.5 block text-sm font-medium text-slate-700">Product code</span>
+            <button type="button" className="field flex items-center justify-between gap-3 text-left" aria-haspopup="listbox" aria-expanded={search.open}
+              onMouseDown={(event) => event.preventDefault()} onClick={() => setSearch((cur) => (cur.open ? CLOSED : { open: true, at: 0, term: "" }))}>
+              {p ? <span className="min-w-0 truncate font-mono text-[13px] font-bold">{codeOf(s, p)}</span> : <span className="text-slate-400">Select product code</span>}
+              <span className="flex shrink-0 items-center gap-2">
+                {p && <span className="font-mono text-sm font-bold">₹{inr(listPrice(p))}</span>}
+                <ChevronDown size={16} className={`text-slate-400 transition ${search.open ? "rotate-180" : ""}`} />
+              </span>
+            </button>
+            {p && <span className="mt-1 block text-xs text-slate-500">{p.desc}</span>}
+            {search.open && (
+              <div className="mt-1.5 overflow-hidden rounded-xl border border-brand bg-white shadow-lg">
+                <div className="border-b border-slate-100 p-2">
+                  <input autoFocus className="field" value={search.term} placeholder="Search code or name, e.g. CTPR1030, Tata 5 kW" autoComplete="off" role="combobox" aria-expanded aria-controls="product-suggestions" aria-label="Search product code"
+                    onChange={(event) => setSearch({ open: true, at: 0, term: event.target.value })} onKeyDown={searchKey} />
+                  <div className="mt-1.5 text-[11px] font-semibold text-slate-400">{suggestions.length} of {PRODUCTS.length} product codes</div>
+                </div>
+                <div id="product-suggestions" role="listbox" className="max-h-72 overflow-auto" onMouseDown={(event) => event.preventDefault()}>
+                  {suggestions.map((item, index) => (
+                    <button key={item.c} id={`product-suggestion-${index}`} type="button" role="option" aria-selected={item.c === p?.c} onClick={() => pickSuggestion(item)}
+                      className={`flex w-full items-start justify-between gap-3 px-3 py-2 text-left hover:bg-brand-50 ${index === search.at || item.c === p?.c ? "bg-brand-50" : ""}`}>
+                      <span className="min-w-0">
+                        <span className="block font-mono text-[13px] font-bold">{codeOf(s, item)}</span>
+                        <span className="block text-xs text-slate-500">{item.desc} · {item.seg} {item.dcr}{item.st ? ` · ${item.st}` : ""}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-sm font-bold">₹{inr(listPrice(item))}</span>
+                    </button>
+                  ))}
+                  {suggestions.length === 0 && <div className="p-3 text-center text-sm text-slate-500">No product code matches.</div>}
+                </div>
+              </div>
+            )}
+          </div>
         </Grid>
         <div className="flex items-center justify-between text-xs text-slate-500">
           <span>{shown.length ? `${shown.length} products found · ${ml ? "Market List (ML)" : "Company List (CL)"}` : ""}</span>
@@ -267,6 +329,7 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
           <Field label={<>Customer / organisation (For,){walkIn && <span className="text-rose-500"> *</span>}</>} className="col-span-2"><input {...input("cust")} /></Field>
           <Field label="Contact person (To, ... Ji)"><input {...input("contact")} placeholder="blank = customer name" /></Field>
           <Field label={<>Mobile{walkIn && <span className="text-rose-500"> *</span>}</>}><input {...input("phone")} /></Field>
+          <Field label={<>Village <span className="text-rose-500">*</span></>} className="col-span-2"><input {...input("village")} placeholder="Village name" /></Field>
           <Field label={<>Address / location{walkIn && <span className="text-rose-500"> *</span>}</>} className="col-span-2"><input {...input("addr")} /></Field>
           <div className="col-span-2">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Payment mode (carried to the case)</span>

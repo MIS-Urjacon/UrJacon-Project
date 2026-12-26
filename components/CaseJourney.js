@@ -58,8 +58,12 @@ const JOURNEY_CSS = `
 }
 `;
 
+// The comments of this case have been read: the table dot and the bell count clear.
+export const markSeen = (caseId) => fetch("/api/case-comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "seen", caseId }) })
+  .then(() => window.dispatchEvent(new Event("comments-seen"))).catch(() => {});
+
 // Write a comment (text + up to 5 files) or edit one (`edit` = the journey entry). Anyone who can see the case may comment.
-function CommentBox({ caseId, edit, onDone, onCancel }) {
+export function CommentBox({ caseId, edit, onDone, onCancel }) {
   const [text, setText] = useState(edit?.detail ?? "");
   const [files, setFiles] = useState(edit?.files ?? []);
   const [uploading, setUploading] = useState(false);
@@ -115,6 +119,7 @@ export default function CaseJourney({ caseId, showCard = false, scroll = !showCa
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || `Could not load the case (error ${r.status})`);
         setData(j);
+        if (j.events?.some((e) => e.kind === "comment")) markSeen(caseId);
       })
       .catch((e) => { if (e.name !== "AbortError") setError(e.message); });
     return () => controller.abort();

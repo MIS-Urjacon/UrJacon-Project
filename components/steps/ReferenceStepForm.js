@@ -150,7 +150,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
           <a href={config.sheetLink.url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-50">
             {config.sheetLink.label}
           </a>
-          <p className="mt-1.5 text-xs text-slate-500">Track and make the reference in this sheet, then complete the step here.</p>
+          <p className="mt-1.5 text-xs text-slate-500">{config.sheetLink.hint ?? "Track and make the reference in this sheet, then complete the step here."}</p>
         </div>
       )}
       {receipt && (

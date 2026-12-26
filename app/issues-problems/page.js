@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileImage, FileText, Inbox, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { FileImage, FileText, Inbox, Plus, Search } from "lucide-react";
 import { Button, DateCell, Pill, Toast } from "@/components/ui";
 import Modal from "@/components/Modal";
 import DropSelect from "@/components/Select";
@@ -12,7 +12,7 @@ import * as T from "@/components/tableStyles";
 import IssueReportForm from "@/components/steps/IssueReportForm";
 import { ISSUE_KINDS, SAVED_TYPES, TECHNICAL_TYPE } from "@/lib/issues";
 import { ALL_STEPS } from "@/lib/workflow";
-import { FilterPanel, useTableFilters } from "@/components/TableFilters";
+import { FILTER_CELL, InlineFilters, useTableFilters } from "@/components/TableFilters";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
 import { useMe } from "@/lib/useMe";
@@ -219,7 +219,7 @@ function ReportForm({ initialBp = "", canRestore = false, onSubmit, onCaseIssue,
     if (lost && !canRestore) return "Only admin, management and the default assignee can report this issue type for a lost deal.";
     const at = lost ? current.lostFrom : current.stage; // a lost deal is first restored to the page it was rejected from
     return !ALL_STEPS.includes(at)
-      ? `This case ${lost ? "was rejected from" : "is at"} ${STAGE_LABEL[at] ?? (at || "an unknown page")}; this issue type cannot be reported for it. Use Fix deal, Service Issue or Technical Issue.`
+      ? `This case ${lost ? "was rejected from" : "is at"} ${STAGE_LABEL[at] ?? (at || "an unknown page")}; this issue type cannot be reported for it. Use Fix deal or Technical Issue.`
       : null;
   }
 
@@ -419,14 +419,12 @@ export default function IssuesProblemsPage() {
   const [category, setCategory] = useState(""); // Pending filter: "", Major, Minor, none
   const debouncedQuery = useDebouncedValue(q);
   const [issueType, setIssueType] = useState(""); // Issue Type filter, always in the toolbar
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const options = data.filterOptions ?? {};
   const filterDefs = [
     { key: "responsiblePerson", label: "Responsible person", options: options.responsiblePerson },
     { key: "reportedBy", label: "Reported by", options: options.reportedBy },
     { key: "branch", label: "Branch", options: options.branch },
     { key: "dealer", label: "Dealer", options: options.dealer },
-    { key: "reported", label: "Reported date", type: "date" },
   ];
   const filters = useTableFilters(filterDefs, () => setPage(1));
   const filterQuery = new URLSearchParams(Object.entries(filters.values).filter(([, v]) => v)).toString();
@@ -520,6 +518,12 @@ export default function IssuesProblemsPage() {
 
   const isHistory = tab === "history";
   const cols = [assignedToCol(data.defaultAssignees), ...BASE_COLS, ...(isHistory ? HISTORY_COLS : PENDING_COLS), assignmentCol(data.defaultAssignees)];
+  const tableCols = cols.filter((c) => !T.HIDDEN_COLUMNS.has(c.label)); // the Details popup keeps all
+  // Planned date sits near the front (right after Assigned To), red once it has passed while the issue is open.
+  tableCols.splice(1, 0, { label: "Planned date", cell: (r) => {
+    const planned = isHistory || r.step !== "assign" ? r.resolvePlannedAt : r.assignPlannedAt;
+    return <DateCell value={planned} late={!isHistory && Boolean(now && planned && new Date(planned).getTime() < now)} />;
+  } });
   // Only issues still waiting for a responsible person can be assigned (admin, management, the default assignee).
   const assignable = data.canAssign && !isHistory;
   const pickable = data.rows.filter((r) => r.step === "assign");
@@ -553,27 +557,25 @@ export default function IssuesProblemsPage() {
             <Search size={16} />
             <input placeholder="Search" aria-label="Search issues" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={T.SEARCH_INPUT} />
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <select aria-label="Filter by issue type" value={issueType} onChange={(e) => { setIssueType(e.target.value); setPage(1); }} className="field !h-9 !w-auto text-sm">
+          <InlineFilters defs={filterDefs.map((d) => ({ ...d, options: d.options ?? [] }))} filters={filters}>
+            <select aria-label="Filter by issue type" value={issueType} onChange={(e) => { setIssueType(e.target.value); setPage(1); }} className={`field h-9! text-sm ${FILTER_CELL}`}>
               <option value="">All issue types</option>
               {ISSUE_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
             {!isHistory && (
-              <select aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="field !h-9 !w-auto text-sm">
+              <select aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className={`field h-9! text-sm ${FILTER_CELL}`}>
                 <option value="">All categories</option>
                 <option value="Major">Major</option>
                 <option value="Minor">Minor</option>
                 <option value="none">Not set</option>
               </select>
             )}
-            <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className={T.TOOL_BUTTON}>
-              <SlidersHorizontal size={14} /> Filters{filters.count > 0 ? ` (${filters.count})` : ""}
-            </button>
+          </InlineFilters>
+          <div className="flex flex-wrap items-center gap-3">
             <div className="text-sm tabular-nums text-slate-500">{data.total} {data.total === 1 ? "issue" : "issues"}</div>
             {assignable && picked.length > 0 && <button type="button" onClick={() => setAssignOpen(true)} className={T.TOOL_BUTTON}>Assign{picked.length > 1 ? ` (${picked.length})` : ""}</button>}
           </div>
         </div>
-        {filtersOpen && <FilterPanel defs={filterDefs} filters={filters} />}
         <div className={T.TABLE_WRAP}>
           <table className={`${T.TABLE} hidden md:table`}>
             <thead>
@@ -588,8 +590,7 @@ export default function IssuesProblemsPage() {
                 )}
                 <th style={detailsStyle(isHistory ? 0 : 104)} className={`${T.TH} sticky ${T.PIN_PAD} z-30`}>Details</th>
                 <th style={{ left: (isHistory ? 0 : 104) + DETAILS_W }} className={`${T.TH} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} ${T.PIN_PAD} z-30`}>Customer</th>
-                {cols.map((c, i) => <th key={`${c.label}-${i}`} className={T.TH}>{c.label}</th>)}
-                <th className={T.TH}>Planned date</th>
+                {tableCols.map((c, i) => <th key={`${c.label}-${i}`} className={T.TH}>{c.label}</th>)}
                 {isHistory && <th className={T.TH}>Actual date</th>}
                 <th className={T.TH}>Status</th>
               </tr>
@@ -617,10 +618,9 @@ export default function IssuesProblemsPage() {
                     <td style={{ left: (isHistory ? 0 : 104) + DETAILS_W }} className={`${td} ${isHistory ? T.PIN_FIRST : T.PIN_AFTER_ACTION} ${T.PIN_EDGE} ${T.PIN_PAD} z-10 ${T.PIN_BG}`}>
                       <span className="font-medium text-slate-900">{r.customerName || "—"}</span>
                     </td>
-                    {cols.map((c, i) => (
+                    {tableCols.map((c, i) => (
                       <td key={`${c.label}-${i}`} className={`${td} ${c.mono ? T.MONO : ""}`}>{c.cell(r)}</td>
                     ))}
-                    <td className={td}><DateCell value={isHistory ? r.resolvePlannedAt : planned} /></td>
                     {isHistory && <td className={td}><DateCell value={r.resolvedAt} /></td>}
                     <td className={td}>
                       {isHistory ? (r.rejected ? <Pill color="red">Rejected</Pill> : <Pill color="green">Completed</Pill>) : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
@@ -643,8 +643,7 @@ export default function IssuesProblemsPage() {
                     sub={<span className={T.MONO}>{issueNo(r.id)}</span>}
                     badge={isHistory ? (r.rejected ? <Pill color="red">Rejected</Pill> : <Pill color="green">Completed</Pill>) : overdue ? <Pill color="red">Overdue</Pill> : <Pill color="amber">Pending</Pill>}
                     fields={[
-                      ...cols.map((c) => ({ label: c.label, value: c.cell(r), mono: c.mono })),
-                      { label: "Planned date", value: <DateCell value={isHistory ? r.resolvePlannedAt : planned} /> },
+                      ...tableCols.map((c) => ({ label: c.label, value: c.cell(r), mono: c.mono })),
                       ...(isHistory ? [{ label: "Actual date", value: <DateCell value={r.resolvedAt} /> }] : []),
                     ]}
                     footer={!isHistory ? (

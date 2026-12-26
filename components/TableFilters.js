@@ -46,7 +46,10 @@ export function useTableFilters(defs, onChange) {
   return { values, set, reset, count, apply };
 }
 
-// Filters shown inline next to the search box: one dropdown per def (options = distinct values in `rows`), plus Clear.
+// Width of one filter in the filter row.
+export const FILTER_CELL = "min-w-0 flex-1 basis-36 lg:basis-0";
+
+// The filter row of a table: one dropdown per def (options = def.options, else the given / derived ones), plus Clear.
 export async function fetchFilterOptions(endpoint, params, key, term, signal) {
   params.set("optionsOnly", "1");
   params.set("page", "1");
@@ -62,8 +65,9 @@ function FilterDropdown({ def, value, set, options, searchOptions }) {
   const [term, setTerm] = useState("");
   const [matches, setMatches] = useState(null);
   const [loading, setLoading] = useState(false);
-  const searchRef = useRef(searchOptions);
-  useEffect(() => { searchRef.current = searchOptions; }, [searchOptions]);
+  const fixed = def.options; // a fixed list is searched by the dropdown itself
+  const searchRef = useRef(fixed ? null : searchOptions);
+  useEffect(() => { searchRef.current = fixed ? null : searchOptions; }, [fixed, searchOptions]);
 
   useEffect(() => {
     if (!term.trim() || !searchRef.current) {
@@ -83,17 +87,14 @@ function FilterDropdown({ def, value, set, options, searchOptions }) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [def.key, term]);
 
-  const shown = matches ?? options;
+  const shown = fixed ?? matches ?? options;
   const choices = value && !shown.includes(value) ? [value, ...shown] : shown;
   return (
-    <div className="w-40 max-w-full">
+    <div className={FILTER_CELL}>
       <DropSelect
         variant="dropdown"
-        searchable
-        searchValue={term}
-        onSearchChange={setTerm}
-        searchPlaceholder={`Search ${def.label}`}
-        loading={loading}
+        menuMinWidth={220}
+        {...(fixed ? {} : { searchable: true, searchValue: term, onSearchChange: setTerm, searchPlaceholder: `Search ${def.label}`, loading })}
         className="field h-9!"
         value={value}
         onChange={(e) => { set(def.key, e.target.value); setTerm(""); setMatches(null); }}
@@ -105,7 +106,7 @@ function FilterDropdown({ def, value, set, options, searchOptions }) {
   );
 }
 
-export function InlineFilters({ defs, rows = [], filters, options: suppliedOptions, searchOptions }) {
+export function InlineFilters({ defs, rows = [], filters, options: suppliedOptions, searchOptions, children }) {
   const derivedOptions = useMemo(
     () => Object.fromEntries(defs.map((d) => [d.key, [...new Set(rows.map((r) => String(d.get(r) ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))])),
     [defs, rows]
@@ -113,49 +114,16 @@ export function InlineFilters({ defs, rows = [], filters, options: suppliedOptio
   const options = suppliedOptions ?? derivedOptions;
   const { values, set, reset, count } = filters;
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:basis-full">
+    // All filters in one row of their own, at the bottom of the toolbar (they share its width; on a phone they wrap).
+    <div className="order-last flex w-full min-w-0 basis-full flex-wrap items-center gap-2 lg:flex-nowrap">
+      {children}
       {defs.map((d) => (
         <FilterDropdown key={d.key} def={d} value={values[d.key] ?? ""} set={set} options={options[d.key] ?? []} searchOptions={searchOptions} />
       ))}
       {count > 0 && (
-        <button type="button" onClick={reset} className="inline-flex h-9 items-center gap-1 px-2 text-xs font-medium text-slate-500 transition-colors hover:text-rose-600">
+        <button type="button" onClick={reset} className="inline-flex h-9 shrink-0 items-center gap-1 px-1 text-xs font-medium text-slate-500 transition-colors hover:text-rose-600">
           <X size={13} /> Clear
         </button>
-      )}
-    </div>
-  );
-}
-
-// Extra filters of a table page (State, Branch, Dealer, Route, Payment Mode, Date range): a panel of labelled fields, opened from a
-// "Filters" button next to the search box. defs: { key, label, options } (dropdown) or { key, label, type: "date" } (From / To range).
-export function FilterPanel({ defs, filters }) {
-  const { values, set, reset } = filters;
-  const active = defs.some((d) => (d.type === "date" ? values[`${d.key}From`] || values[`${d.key}To`] : values[d.key]));
-  return (
-    <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3.5 sm:px-5">
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
-        {defs.map((d) => (
-          <div key={d.key} className={d.type === "date" ? "sm:col-span-2 lg:col-span-1 xl:col-span-2" : ""}>
-            <div className="mb-1 text-xs text-slate-500" title={d.hint}>{d.label}</div>
-            {d.type === "date" ? (
-              <div className="flex items-center gap-2">
-                <input type="date" aria-label={`${d.label} from`} className="field h-9! min-w-0 flex-1 text-sm" value={values[`${d.key}From`] ?? ""} max={values[`${d.key}To`] || undefined} onChange={(e) => set(`${d.key}From`, e.target.value)} />
-                <span className="text-xs text-slate-400">to</span>
-                <input type="date" aria-label={`${d.label} to`} className="field h-9! min-w-0 flex-1 text-sm" value={values[`${d.key}To`] ?? ""} min={values[`${d.key}From`] || undefined} onChange={(e) => set(`${d.key}To`, e.target.value)} />
-              </div>
-            ) : (
-              <DropSelect variant="dropdown" className="field h-9!" value={values[d.key] ?? ""} onChange={(e) => set(d.key, e.target.value)}>
-                <option value="">All</option>
-                {(d.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
-              </DropSelect>
-            )}
-          </div>
-        ))}
-      </div>
-      {active && (
-        <div className="mt-3 flex justify-end">
-          <button type="button" onClick={reset} className="inline-flex h-8 items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-rose-600"><X size={13} /> Clear all filters</button>
-        </div>
       )}
     </div>
   );

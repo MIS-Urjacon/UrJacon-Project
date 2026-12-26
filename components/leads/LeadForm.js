@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Camera, Loader2, LocateFixed, RefreshCw, X } from "lucide-react";
 import { FormActions, Label } from "@/components/steps/shared";
 import BpScField from "@/components/leads/BpScField";
+import MapPicker from "@/components/leads/MapPicker";
 
 const TEMPERATURES = ["Interested", "Not Interested", "Follow up Required"];
 const OTHER = "Other";
@@ -25,7 +26,7 @@ function initialValue(lead) {
   return lead ? { ...EMPTY, ...lead, documents: { ...EMPTY.documents, ...(lead.documents ?? {}) } } : EMPTY;
 }
 
-export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel, extra = null, submitText = "", bpRequired = false }) {
+export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel, extra = null, submitText = "", bpRequired = false, mapOption = false }) {
   const [form, setForm] = useState(() => initialValue(lead));
   const [action, setAction] = useState(lead?.status === "lost" ? "reopen" : "save");
   const [lostReason, setLostReason] = useState(lead?.lostReason ?? "");
@@ -160,6 +161,10 @@ export default function LeadForm({ lead, readOnly = false, onSubmit, onCancel, e
               </div>
             )}
           </div>
+          {mapOption && !readOnly && (
+            <MapPicker latitude={form.latitude} longitude={form.longitude} address={[form.address, form.village, form.state].filter(Boolean).join(", ")}
+              onPick={(at) => setForm((current) => ({ ...current, latitude: at?.latitude ?? null, longitude: at?.longitude ?? null, locationAccuracy: null, locationCapturedAt: at ? new Date().toISOString() : "" }))} />
+          )}
           {/* Agent / Field Staff is not shown: the server saves the signed-in user as the lead's agent ("Submitted By" in the tables). */}
         </div>
       </fieldset>

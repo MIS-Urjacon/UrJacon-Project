@@ -27,6 +27,8 @@ export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotat
   const [nextFollowUp, setNextFollowUp] = useState(row.nextFollowUp ?? "");
   const [temperature, setTemperature] = useState(LEAD_TEMPERATURES.includes(row.temperature) ? row.temperature : "");
   const [remark, setRemark] = useState("");
+  const needsVillage = !row.village; // imported / older leads: the village is asked here, the lead cannot be saved without it
+  const [village, setVillage] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const quotationSent = row.quotationStatus === "sent";
@@ -54,6 +56,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotat
     if (response === "Visit required" && !visitBy) return setError("Select who is going for the visit");
     if (response === "Visit required" && offices.length > 0 && !officeCode) return setError("Select the office for the visit");
     if (response === "Not interested" && !remark.trim()) return setError("Record the reason the customer is not interested");
+    if (needsVillage && !village.trim()) return setError("Enter the village");
     const givesDocuments = response === "Document given";
     if (givesDocuments) {
       const packetError = validatePacket(packet);
@@ -62,7 +65,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotat
     setSaving(true);
     const action = response === "Not interested" ? "lost" : "save";
     const body = {
-      ...row, ...(givesDocuments ? packet : {}), action, lostReason: action === "lost" ? remark : "",
+      ...row, ...(givesDocuments ? packet : {}), ...(needsVillage ? { village: village.trim() } : {}), action, lostReason: action === "lost" ? remark : "",
       leadStage: givesDocuments ? "documentsReady" : "contacted",
       nextFollowUp: response === "Call back later" || response === "Visit required" ? nextFollowUp : "",
       // Not asked when the documents are given: the lead keeps its last temperature.
@@ -79,6 +82,10 @@ export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotat
       if (givesDocuments) {
         const conversion = await fetch(`/api/leads/${row.id}/convert`, { method: "POST" });
         const converted = await readJson(conversion);
+        if (!conversion.ok) {
+          // No case yet: keep the lead on the page it came from (Call Back Later / Visit Required), not back in Lead Tracker.
+          await fetch(`/api/leads/${row.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, outcome: row.outcome ?? "", nextFollowUp: row.nextFollowUp ?? "", visitBy: row.visitBy ?? "", followUp: undefined }) }).catch(() => {});
+        }
         setSaving(false);
         if (!conversion.ok) return setError(converted.error ?? "Could not send the record to Document Receive. The call is saved; submit again to retry.");
         return onComplete(`${row.id} confirmed. Case ${converted.case.id} is now in Document Receive.`);
@@ -176,6 +183,7 @@ export default function CallTrackerForm({ row, onComplete, onCancel, onAskQuotat
         <legend className="px-2 text-sm font-bold text-slate-800">Record new interaction</legend>
         <p className="mb-5 text-sm text-slate-500">Select how the customer was contacted and record the final response from this interaction.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {needsVillage && <Field label="Village" required value={village} onChange={setVillage} />}
           <Select label="Contact Type" value={contactType} options={["Call", "Visit", "WhatsApp"]} onChange={setContactType} />
           <Select label="Customer Response" required value={response} options={RESPONSES} onChange={setResponse} />
           {response !== "Document given" && <Select label="Lead Temperature" required value={temperature} options={LEAD_TEMPERATURES} onChange={setTemperature} />}

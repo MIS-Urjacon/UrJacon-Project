@@ -43,6 +43,7 @@ export default function DirectDocumentButton({ onDone }) {
             onCancel={() => setOpen(false)}
             submitText="Create case at Document Receive"
             bpRequired
+            mapOption
             extra={<DocumentPacket form={packet} setForm={setPacket} set={setField} masters={masters} hideBp />}
           />
         )}

@@ -1975,3 +1975,13 @@ model CaseComment {
   @@index([caseId, createdAt(sort: Desc)])
   @@map("case_comments")
 }
+
+// When a user last read a case's comments (comments by others after it are new). FK to cases is in the migration.
+model CaseCommentRead {
+  userId String   @map("user_id")
+  caseId String   @map("case_id")
+  seenAt DateTime @default(now()) @map("seen_at") @db.Timestamptz(3)
+
+  @@id([userId, caseId])
+  @@map("case_comment_reads")
+}

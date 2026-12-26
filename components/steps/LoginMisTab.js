@@ -157,7 +157,7 @@ export default function LoginMisTab({ onUploaded }) {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-dark"><FileSpreadsheet size={20} /></span>
           <div>
             <div className="font-semibold text-slate-800">Upload MIS</div>
-            <p className="mt-0.5 text-sm text-slate-500">The original seven MIS columns are required. Portal/subsidy date and reference columns are optional.</p>
+            <p className="mt-0.5 text-sm text-slate-500">Upload the portal&apos;s own download as it is: My Applications List (.xlsx) or Vendor My Applications List (.csv). No copying into the template.</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -183,7 +183,7 @@ export default function LoginMisTab({ onUploaded }) {
 
       {!analysis && !error && !draft && (
         <div className="rounded-xl border border-dashed border-slate-300 px-6 py-14 text-center text-sm text-slate-400">
-          No file uploaded yet. Download the template, fill in the BP SC numbers and upload it.
+          No file uploaded yet. Upload the file downloaded from the portal (or a filled template).
         </div>
       )}
 

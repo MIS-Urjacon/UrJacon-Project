@@ -9,6 +9,7 @@ export default function Modal({
   onClose,
   children,
   footer,
+  tabs, // optional: a tab bar kept above the scrolling body
   maxWidth = "max-w-2xl",
   bodyClass = "px-4 py-5 sm:px-7 sm:py-6",
 }) {
@@ -38,7 +39,7 @@ export default function Modal({
         aria-modal="true"
         className={`anim-pop flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)]`}
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-4 py-4 sm:px-7 sm:py-5">
+        <div className="flex shrink-0 items-start justify-between border-b border-slate-100 px-4 py-4 sm:px-7 sm:py-5">
           <div>
             <h3 className="text-lg font-semibold">{title}</h3>
             {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
@@ -51,6 +52,7 @@ export default function Modal({
             <X size={18} />
           </button>
         </div>
+        {tabs}
         <div className={`overflow-y-auto overscroll-contain ${bodyClass}`}>{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-7">

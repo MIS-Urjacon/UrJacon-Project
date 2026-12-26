@@ -12,6 +12,7 @@ import { readAssigneeDefaults } from "@/lib/defaultAssignees";
 import { readUsers } from "@/lib/users";
 import { applyTableQuery, paginatedTable, readTableQuery, requestedFilterFields, tableFilterOptions } from "@/lib/tablePagination";
 import { useDb } from "@/lib/pg";
+import { FOLLOW_UP_PAGES, LEAD_STAGES, followUpPageOf } from "@/lib/leadConstants";
 import { queryLeadPage } from "@/lib/pipelineQueries";
 
 const FILTER_FIELDS = {
@@ -19,11 +20,12 @@ const FILTER_FIELDS = {
   customer: (row) => row.customerName,
   source: (row) => row.source,
   brand: (row) => row.brand,
+  branch: (row) => row.branch,
 };
 
 const leadScope = (rows, view, tab) => {
   if (view === "leads") return rows.filter((row) => row.status === tab && (tab !== "open" || row.leadStage === "new"));
-  if (view === "call-tracker") return rows.filter((row) => row.status === "open" && ["new", "contacted", "quotation", "documentsReady"].includes(row.leadStage));
+  if (view === "call-tracker" || FOLLOW_UP_PAGES[view]) return rows.filter((row) => row.status === "open" && LEAD_STAGES.includes(row.leadStage) && followUpPageOf(row) === view);
   if (view === "quotation" && tab === "history") return rows.filter((row) => Boolean(row.quotationStatus && row.quotationCreatedAt));
   if (view === "quotation") return rows.filter((row) => row.status === "open" && row.quotationStatus !== "sent" && Boolean(row.bpScNumber));
   return rows;

@@ -23,6 +23,19 @@ export function DetailsButton({ onClick, name }) {
 
 // items: [{ label, value (node), mono? }]
 // caseId (optional, a case's id): adds a Journey tab next to Details with the case's timeline (read-only, loaded only when the tab is opened).
+export function DetailsGrid({ items = [] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((c, i) => (
+        <div key={`${c.label}-${i}`} className="min-w-0">
+          <dt className="text-xs text-slate-500">{c.label}</dt>
+          <dd className={`mt-0.5 break-words text-sm text-slate-800 ${c.mono ? "font-mono" : ""}`}>{c.value ?? <span className="text-slate-300">—</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function DetailsModal({ open, onClose, title = "Details", subtitle, items = [], caseId = "" }) {
   const [tab, setTab] = useState("details");
   useEffect(() => { if (open) setTab("details"); }, [open, caseId]); // eslint-disable-line react-hooks/set-state-in-effect -- every opening starts on Details
@@ -40,16 +53,7 @@ export function DetailsModal({ open, onClose, title = "Details", subtitle, items
         </div>
       )}
       {open && journey && tab === "journey" && <CaseJourney caseId={caseId} scroll={false} />}
-      {open && !(journey && tab === "journey") && (
-        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((c, i) => (
-            <div key={`${c.label}-${i}`} className="min-w-0">
-              <dt className="text-xs text-slate-500">{c.label}</dt>
-              <dd className={`mt-0.5 break-words text-sm text-slate-800 ${c.mono ? "font-mono" : ""}`}>{c.value ?? <span className="text-slate-300">—</span>}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {open && !(journey && tab === "journey") && <DetailsGrid items={items} />}
     </Modal>
   );
 }

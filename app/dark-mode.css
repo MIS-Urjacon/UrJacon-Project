@@ -8,6 +8,9 @@
     --background: #0e1319;
     --foreground: #e6ebf1;
     --surface: #161c24;
+    --chart-2: #e76624; /* Dashboard charts (components/dashboard/charts.js) */
+    --chart-3: #338ced;
+    --chart-4: #eb6263;
     --color-slate-50: #1b222b;
     --color-slate-100: #222a35;
     --color-slate-200: #2c3643;
