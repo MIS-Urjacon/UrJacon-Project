@@ -12,7 +12,7 @@ import { canAccessPage, slugOf } from "@/lib/access";
 //   - an API call gets 401 with code "token_expired"; the browser (lib/authFetch.js) refreshes and repeats the call;
 //   - a GET API link opened as a page, frame or picture (a file link such as /api/files/...) is sent through the refresh like a page.
 // The logo files are public too: the login page shows the logo before anyone is signed in.
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/runo/webhook", "/urjacon-logo-trim.png", "/urjacon-logo.png"];
+const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/runo/webhook", "/api/website-lead", "/urjacon-logo-trim.png", "/urjacon-logo.png"];
 
 export async function proxy(request) {
   const { pathname, search } = request.nextUrl;
