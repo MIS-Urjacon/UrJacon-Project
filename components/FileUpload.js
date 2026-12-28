@@ -164,7 +164,7 @@ export default function FileUpload({ files = [], onChange, onUploadingChange, ma
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 py-4 text-sm text-slate-500 transition hover:border-brand hover:bg-brand-50 hover:text-brand-dark disabled:opacity-60"
           >
             {busy ? <Loader2 size={18} className="animate-spin" /> : <UploadCloud size={18} />}
-            {busy ? "Uploading..." : max > 1 ? `Click to upload images (up to ${max})` : "Click to upload image or PDF"}
+            {busy ? "Uploading..." : max > 1 ? `Click to upload images or PDFs (up to ${max})` : "Click to upload image or PDF"}
           </button>
           <input
             ref={ref}

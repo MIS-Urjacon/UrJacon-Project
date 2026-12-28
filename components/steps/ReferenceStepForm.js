@@ -9,7 +9,7 @@ import { importantDetails } from "@/lib/caseDetails";
 import { materialDefault, materialItems } from "@/lib/materials";
 import { CaseSummary } from "@/components/ui";
 import { FormActions, Label } from "./shared";
-import { HOLD_REASONS, PROCESS_CONFIG, RECEIPT_STATUS } from "@/lib/processConfig";
+import { HOLD_REASONS, PROCESS_CONFIG, RECEIPT_STATUS, receiptStatusRequired } from "@/lib/processConfig";
 import { billDcrVisit, pendingBillDcr, surveyReportDone } from "@/lib/workflow";
 
 // Steps whose "no" answer sends the case to Document Receive as an issue.
@@ -157,7 +157,7 @@ export default function ReferenceStepForm({ stepKey, row, readOnly, onSubmit, on
         <fieldset disabled={readOnly}>
           <legend className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Receipt result</legend>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Receipt Status" required value={form.receiptStatus} options={Object.values(RECEIPT_STATUS)} onChange={(value) => set("receiptStatus", value)} />
+            <Select label="Receipt Status" required={receiptStatusRequired(row)} value={form.receiptStatus} options={Object.values(RECEIPT_STATUS)} onChange={(value) => set("receiptStatus", value)} />
             {hold && <Field label="Retry / Follow-up Date" type="date" value={form.retryDate} onChange={(value) => set("retryDate", value)} />}
           </div>
           {form.receiptStatus === RECEIPT_STATUS.BELOW && <p className="mt-2 text-xs text-amber-700">The case stays in Pending on hold until the 90% cash is received.</p>}

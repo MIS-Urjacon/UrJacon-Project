@@ -29,7 +29,7 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
   async function submit(e) {
     e.preventDefault();
     setErr("");
-    if (uploading) return setErr("Wait for the PDF to finish uploading");
+    if (uploading) return setErr("Wait for the file to finish uploading");
     const unanswered = SURVEY_CHOICES.find((q) => q.required && !f[q.key]);
     if (unanswered) return setErr(`Select ${unanswered.label}`);
     setSaving(true);
@@ -115,7 +115,7 @@ export default function SiteSurveyForm({ row, readOnly, onSubmit, onCancel }) {
       </fieldset>
 
       <fieldset disabled={readOnly}>
-        <Label>Survey PDF</Label>
+        <Label>Survey PDF / Image</Label>
         <SurveyPdfUpload files={f.photoPdf} readOnly={readOnly} onBusyChange={setUploading} onChange={(files) => setF((current) => ({ ...current, photoPdf: files }))} />
       </fieldset>
 

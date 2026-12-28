@@ -15,6 +15,26 @@ function loadPdfjs() {
   return libPromise;
 }
 
+// The first page of a chosen PDF as a JPEG file (the quotation can only draw pictures).
+export async function pdfFirstPageImage(file) {
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 1600 / Math.max(base.width, base.height) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("no picture");
+    return new File([blob], file.name.replace(/\.pdf$/i, "") + ".jpg", { type: "image/jpeg" });
+  } finally {
+    task.destroy?.();
+  }
+}
+
 function PdfPage({ doc, number, width, ratio }) {
   const wrap = useRef(null);
   const canvas = useRef(null);

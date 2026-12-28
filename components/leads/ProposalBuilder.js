@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Camera, ChevronDown, MapPin, Upload, X } from "lucide-react";
+import { pdfFirstPageImage } from "@/components/steps/PdfPages";
 import { useCameraDevice } from "@/lib/useTouch";
 import {
   AC_SIZES, BASE_BRANDS, BRAND_LABEL, DEF, EARTHS, NDCR_STRUCT, PRODUCTS, STRUCTS, applyProduct, buildMap, compute, earthAdder,
@@ -204,7 +205,8 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
     if (!file) return;
     try {
       setBusy(kind);
-      const url = await uploadImage(file);
+      const picture = file.type === "application/pdf" ? await pdfFirstPageImage(file).catch(() => { throw new Error("Could not read this PDF"); }) : file;
+      const url = await uploadImage(picture);
       setProposal((cur) => ({ ...cur, media: { ...cur.media, [kind]: url } }));
     } catch (error) { setMapNote(error.message); }
     setBusy("");
@@ -534,7 +536,7 @@ export default function ProposalBuilder({ proposal, setProposal, paymentMode, mo
             {media[kind] && <button type="button" aria-label="Remove" onClick={() => setProposal((cur) => ({ ...cur, media: { ...cur.media, [kind]: null } }))} className="text-slate-400 hover:text-rose-600"><X size={16} /></button>}
             <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:border-brand hover:text-brand-dark">
               <Upload size={13} />{busy === kind ? "Uploading..." : "Upload"}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => upload(kind, event)} />
+              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(event) => upload(kind, event)} />
             </label>
             {camera && (
               <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:border-brand hover:text-brand-dark">
