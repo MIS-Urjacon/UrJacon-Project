@@ -42,9 +42,9 @@ async function saveCall(sql, p) {
   let leadId = null, caseId = null;
   if (digits.length === 10) {
     try {
-      const c = await sql`select id from cases where right(regexp_replace(mobile, '\D', '', 'g'), 10) = ${digits} order by id desc limit 1`;
+      const c = await sql`select id from cases where right(regexp_replace(mobile, '\\D', '', 'g'), 10) = ${digits} order by id desc limit 1`;
       caseId = c[0]?.id ?? null;
-      const l = await sql`select id from leads where right(regexp_replace(mobile, '\D', '', 'g'), 10) = ${digits} order by id desc limit 1`;
+      const l = await sql`select id from leads where right(regexp_replace(mobile, '\\D', '', 'g'), 10) = ${digits} order by id desc limit 1`;
       leadId = l[0]?.id ?? null;
     } catch (error) { console.error("runo call match failed", error.message); }
   }

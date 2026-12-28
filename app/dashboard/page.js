@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import CallsTab from "@/components/dashboard/CallsTab";
 import DealsTab from "@/components/dashboard/DealsTab";
 import LeadsTab from "@/components/dashboard/LeadsTab";
 import * as T from "@/components/tableStyles";
 import { DEFAULT_PERIOD, PERIODS } from "@/lib/dashboardPeriod";
 
-const TABS = [["leads", "Leads"], ["deals", "Deals (Process steps)"]];
+const TABS = [["leads", "Leads"], ["deals", "Deals (Process steps)"], ["runo", "Runo Calls"]];
 
 async function getJson(url) {
   const response = await fetch(url, { cache: "no-store" });
@@ -18,7 +19,7 @@ async function getJson(url) {
 export default function DashboardPage() {
   const [tab, setTab] = useState("leads");
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
-  const [data, setData] = useState({}); // { leads, deals }: the last answer of each tab, kept on screen while a new one loads
+  const [data, setData] = useState({}); // { leads, deals, runo }: the last answer of each tab, kept on screen while a new one loads
   const [tabs, setTabs] = useState({ leads: true, deals: true });
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(true);
@@ -42,7 +43,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    load(new URLSearchParams(window.location.search).get("tab") === "deals" ? "deals" : "leads", DEFAULT_PERIOD, true);
+    const asked = new URLSearchParams(window.location.search).get("tab");
+    load(["deals", "runo"].includes(asked) ? asked : "leads", DEFAULT_PERIOD, true);
   }, [load]);
 
   function show(nextTab, nextPeriod) {
@@ -53,7 +55,7 @@ export default function DashboardPage() {
     load(nextTab, nextPeriod, false);
   }
 
-  const View = tab === "deals" ? DealsTab : LeadsTab;
+  const View = tab === "deals" ? DealsTab : tab === "runo" ? CallsTab : LeadsTab;
   return (
     <div className="mx-auto max-w-[1400px] overflow-x-clip">
       <div className="flex flex-wrap items-center justify-between gap-3">

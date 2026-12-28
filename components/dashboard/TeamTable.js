@@ -9,7 +9,7 @@ const CARDS_SHOWN = 6;
 
 // One row per person. columns: [{ key, label, hint?, bar?, tone?, cell?(row), sort?(row) }] (numbers; `bar` draws the size behind the
 // number). `detail(row)` = what opens under a row, when there is something to open.
-export default function TeamTable({ title, note, rows, columns, detail, loading, everyone }) {
+export default function TeamTable({ title, note, rows, columns, detail, loading, everyone, empty }) {
   const [sort, setSort] = useState(columns[0].key);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
@@ -47,7 +47,7 @@ export default function TeamTable({ title, note, rows, columns, detail, loading,
         </div>
       )}
       {loading ? <Skeleton rows={6} /> : !shown.length ? (
-        <Empty>{query ? `No person matches "${query.trim()}".` : "No pending or completed work in this period."}</Empty>
+        <Empty>{query ? `No person matches "${query.trim()}".` : empty ?? "No pending or completed work in this period."}</Empty>
       ) : (
         <>
           <div className="mt-3 hidden overflow-auto rounded-b-xl border-t border-slate-200 md:block md:max-h-[560px]">
