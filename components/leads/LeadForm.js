@@ -10,7 +10,7 @@ import MapPicker from "@/components/leads/MapPicker";
 
 const TEMPERATURES = ["Interested", "Not Interested", "Follow up Required"];
 const OTHER = "Other";
-const SOURCES = ["Field Visit", "Office", "Incoming Call", "Website"];
+const SOURCES = ["Field Visit", "Office", "Incoming Call", "Website", "WhatsApp"];
 // BP SC Number length by state (owner decision, 2026-12-08): Odisha 12 digits, Chhattisgarh 10 digits.
 const BP_DIGITS = { Odisha: 12, Chhattisgarh: 10 };
 const EMPTY = {

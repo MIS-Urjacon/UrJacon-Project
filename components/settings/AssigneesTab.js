@@ -37,7 +37,7 @@ export default function AssigneesTab() {
     load();
   }, []);
 
-  const pages = STEPS.filter((s) => (GRANTABLE_PAGES.includes(s.slug) && !["monitoring", "ims"].includes(s.slug)) || s.slug === "issues-problems");
+  const pages = STEPS.filter((s) => (GRANTABLE_PAGES.includes(s.slug) && !["monitoring", "ims", "runo", "chatapp"].includes(s.slug)) || s.slug === "issues-problems");
   const nameOf = (id) => users.find((u) => u.id === id)?.name;
   // The page's own people (lib/pageOwners.js). A page nobody owns yet falls back to everyone who has
   // access to it (admin and management see everything, so they are not part of the list).

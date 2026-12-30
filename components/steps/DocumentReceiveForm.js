@@ -10,6 +10,7 @@ import { documentIssueReturnStep } from "@/lib/issues";
 import QuoteButton from "@/components/steps/QuoteButton";
 import DocumentPricing from "@/components/steps/DocumentPricing";
 import BpScField from "@/components/leads/BpScField";
+import WhatsAppFiles from "@/components/steps/WhatsAppFiles";
 
 // Document Receive only RECEIVES the documents (owner decision, 2026-12-09): upload each file and write the name printed on it.
 // The check (Proper / correction) and the correction details are done at Document Verification; a document sent back from there
@@ -29,6 +30,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   );
   const [aadhaarBackFiles, setAadhaarBackFiles] = useState(() => (prev?.aadhaar?.files ?? []).slice(1, 2));
   const [aadhaarUploads, setAadhaarUploads] = useState(0);
+  const [copying, setCopying] = useState(false); // a WhatsApp file is being copied
   const [systemType, setSystemType] = useState(prev?.systemType ?? "");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -97,6 +99,18 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
   const set = (k, patch) => setDocs((current) => ({ ...current, [k]: { ...current[k], ...patch } }));
   const trackAadhaarUpload = (uploading) => setAadhaarUploads((count) => count + (uploading ? 1 : -1));
 
+  // Where a file sent on WhatsApp can go: the same rows, with the same limits, as an upload.
+  const targets = [
+    ...activeDocs.flatMap(([k, label]) => (k === "aadhaar" ? [[k, `${label} (front)`], ["aadhaarBack", `${label} (back)`]] : [[k, label]])),
+    ...fileRows.map((r) => [r.key, r.label]),
+  ];
+  const addFile = (key, file) => {
+    if (key === "aadhaarBack") return setAadhaarBackFiles([file]);
+    const row_ = fileRows.find((r) => r.key === key);
+    if (row_) return row_.setFiles((files) => [...files, file].slice(-row_.max));
+    set(key, { files: [file] });
+  };
+
   // Put the customer's name in every document field (keeps uploaded files).
   const fillSameName = () =>
     setDocs({
@@ -108,6 +122,7 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
     e.preventDefault();
     setErr("");
     if (aadhaarUploads > 0) return setErr("Wait for the Aadhaar upload to finish");
+    if (copying) return setErr("Wait for the WhatsApp file to be added");
     if (!/^\d{6,15}$/.test(bpSc.replace(/\s+/g, ""))) return setErr("Enter the BP SC Number (digits only)");
     // A new or changed number follows the state: Odisha 12 digits, Chhattisgarh 10 digits.
     const need = { Odisha: 12, Chhattisgarh: 10 }[row.state];
@@ -243,6 +258,8 @@ export default function DocumentReceiveForm({ row, readOnly, onSubmit, onCancel 
           )}
         </fieldset>
       </section>
+
+      {!readOnly && <WhatsAppFiles caseId={row.id} targets={targets} onAdd={addFile} onBusy={setCopying} />}
 
       <section className={card}>
         <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
