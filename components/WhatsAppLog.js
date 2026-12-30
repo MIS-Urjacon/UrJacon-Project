@@ -1,60 +1,66 @@
 "use client";
 import { useEffect, useState } from "react";
-import { MessageCircle } from "lucide-react";
-import { Pill } from "@/components/ui";
+import ChatThread, { CHAT_BG } from "@/components/ChatThread";
 
-// WhatsApp tab of the customer popup: which messages went to this customer (GET /api/whatsapp-messages).
-const STATUS = {
-  sent: ["green", "Sent"], failed: ["red", "Failed"], skipped: ["amber", "Not sent"], dry_run: ["gray", "Test only, not sent"], manual: ["blue", "Opened by hand"],
-};
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+// WhatsApp tab of the customer popup, as one chat: the chat of the customer's mobile on the ChatApp number
+// (GET /api/chatapp/customer, both sides) together with what the system sent (GET /api/whatsapp-messages).
+// Read-only; asked only when the tab is opened.
+async function getJson(url, signal) {
+  const res = await fetch(url, { cache: "no-store", signal });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `Could not load the messages (error ${res.status})`);
+  return json;
+}
 
 export default function WhatsAppLog({ caseId = "", leadId = "" }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const who = caseId ? `case=${encodeURIComponent(caseId)}` : `lead=${encodeURIComponent(leadId)}`;
+  const [log, setLog] = useState(null); // the system's own messages
+  const [chat, setChat] = useState(null); // { messages, next, off }
+  const [errors, setErrors] = useState([]);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/whatsapp-messages?${caseId ? `case=${encodeURIComponent(caseId)}` : `lead=${encodeURIComponent(leadId)}`}`, { cache: "no-store", signal: controller.signal })
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || `Could not load the messages (error ${r.status})`);
-        setData(j);
-      })
-      .catch((e) => { if (e.name !== "AbortError") setError(e.message); });
+    const fail = (e) => { if (e.name !== "AbortError") setErrors((list) => [...new Set([...list, e.message])]); };
+    getJson(`/api/whatsapp-messages?${who}`, controller.signal).then(setLog).catch((e) => { fail(e); setLog({ messages: [] }); });
+    getJson(`/api/chatapp/customer?${who}`, controller.signal).then(setChat).catch((e) => { fail(e); setChat({ messages: [], next: null }); });
     return () => controller.abort();
-  }, [caseId, leadId]);
+  }, [who]);
 
-  if (error) return <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>;
-  if (!data) return <div className="py-12 text-center text-sm text-slate-400">Loading...</div>;
+  async function older() {
+    setMore(true);
+    try {
+      const j = await getJson(`/api/chatapp/customer?${who}&next=${encodeURIComponent(chat.next)}`);
+      setChat((c) => ({ ...j, messages: [...c.messages, ...j.messages.filter((m) => !c.messages.some((x) => x.id === m.id))] }));
+    } catch (e) {
+      setErrors([e.message]);
+    }
+    setMore(false);
+  }
 
-  const sent = data.messages.filter((m) => m.status === "sent" && m.to === "Customer").length;
+  if (!log || !chat) return <div className="py-12 text-center text-sm text-slate-400">Loading...</div>;
+
+  // A system message older than the loaded part of the chat waits until the older messages are loaded.
+  const from = chat.next ? chat.messages.at(-1)?.at ?? "" : "";
+  const system = log.messages.filter((m) => !from || m.at >= from).map((m, i) => ({
+    id: `s${i}-${m.at}`, mine: true, at: m.at, system: { title: m.title, status: m.status, reason: m.reason, values: m.values, to: m.to, by: m.by },
+  }));
+  const messages = [...chat.messages, ...system].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const replies = chat.messages.filter((m) => !m.mine).length;
 
   return (
-    <div className="space-y-3">
-      <div className={`rounded-lg px-3 py-2 text-sm font-medium ${sent ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-700"}`}>
-        {sent ? `${sent} WhatsApp message${sent > 1 ? "s" : ""} sent to this customer.` : "No WhatsApp message has been sent to this customer by the system."}
+    <div className="space-y-2">
+      {errors.map((e) => <div key={e} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{e}</div>)}
+      {log.note && <p className="text-sm text-slate-500">{log.note}</p>}
+      <p className="text-xs text-slate-500">
+        {chat.off ? "ChatApp is not set up, so the customer's replies are not shown." : `${replies ? `${replies} message${replies > 1 ? "s" : ""} from the customer on the ChatApp number.` : "No reply from the customer on the ChatApp number."} Replies to the system number are not captured.`}
+      </p>
+      <div className={`overflow-hidden rounded-xl border border-slate-200 ${CHAT_BG}`}>
+        <ChatThread messages={messages} className="h-[55vh]">
+          {chat.next && <button type="button" disabled={more} onClick={older} className="self-center text-sm font-medium text-brand-dark hover:underline">{more ? "Loading..." : "Load older messages"}</button>}
+          {!messages.length && <div className="m-auto text-sm text-slate-500">No WhatsApp message yet.</div>}
+        </ChatThread>
       </div>
-      {data.note && <p className="text-sm text-slate-500">{data.note}</p>}
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 empty:hidden">
-        {data.messages.map((m, i) => (
-          <li key={i} className="flex items-start gap-3 px-4 py-3">
-            <MessageCircle size={18} className="mt-0.5 shrink-0 text-slate-400" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-slate-800">{m.title}</span>
-                <Pill color={STATUS[m.status]?.[0] ?? "gray"}>{STATUS[m.status]?.[1] ?? m.status}</Pill>
-              </div>
-              <div className="mt-0.5 text-xs text-slate-500">
-                {[fmt(m.at), `To: ${m.to}${m.mobile ? ` (${m.mobile})` : ""}`, m.by ? `By ${m.by}` : ""].filter(Boolean).join(" · ")}
-              </div>
-              {m.values.length > 0 && <div className="mt-1 break-words text-xs text-slate-600">{m.values.join(" · ")}</div>}
-              {m.reason && m.status !== "sent" && <div className="mt-1 break-words text-xs text-rose-600">{m.reason}</div>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {sent > 0 && <p className="text-xs text-slate-400">&quot;Sent&quot; means WhatsApp accepted the message. Delivered or read status is not tracked.</p>}
     </div>
   );
 }

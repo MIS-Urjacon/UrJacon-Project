@@ -6,6 +6,7 @@ import LeadJourney from "@/components/LeadJourney";
 import WhatsAppLog from "@/components/WhatsAppLog";
 import Modal from "@/components/Modal";
 import { DetailsGrid } from "@/components/RowDetails";
+import { DocumentList } from "@/components/steps/RowDocuments";
 import { POPUP_WIDTH } from "@/lib/popup";
 
 // The one popup of a customer row (case step pages and lead pages), opened by clicking the customer name:
@@ -46,7 +47,17 @@ export default function CustomerPopup({ row, onClose, title, subtitle, updateLab
         <>
           {/* The form stays mounted while another tab is shown, so nothing typed in it is lost. */}
           {update && <div className={active === "update" ? undefined : "hidden"}>{update}</div>}
-          {active === "details" && <DetailsGrid items={details} />}
+          {active === "details" && (
+            <>
+              <DetailsGrid items={details} />
+              {row.documents?.length > 0 && (
+                <section className="mt-6 border-t border-slate-200 pt-4">
+                  <h3 className="mb-3 text-sm font-medium text-slate-900">Documents ({row.documents.length})</h3>
+                  <DocumentList key={row.id} row={row} />
+                </section>
+              )}
+            </>
+          )}
           {active === "journey" && (caseId ? <CaseJourney caseId={caseId} scroll={false} /> : <LeadJourney lead={row} />)}
           {active === "whatsapp" && <WhatsAppLog key={row.id} caseId={isLead ? "" : row.id} leadId={isLead ? row.id : ""} />}
         </>

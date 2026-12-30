@@ -14,9 +14,9 @@ const action = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-sl
 
 const Icon = ({ file, size = 15 }) => (IMAGE.test(file.url) ? <FileImage size={size} /> : <FileText size={size} />);
 
-export default function RowDocuments({ row }) {
+// The list of a row's files (open, Download, Print, Print all): in the Documents popup and in the customer popup's Details tab.
+export function DocumentList({ row }) {
   const files = row?.documents ?? [];
-  const [open, setOpen] = useState(false);
   const [view, setView] = useState(null); // url of the picture open in the viewer
   if (!files.length) return null;
   const pictures = files.filter((file) => VIEWABLE.test(file.url));
@@ -29,34 +29,45 @@ export default function RowDocuments({ row }) {
   const downloadName = (file) => `${safe(row.customerName) || row.id}_${safe(file.label)}.${extOf(file.url)}`;
   return (
     <>
+      <div className="mb-3 flex justify-end">
+        <button type="button" onClick={() => printFiles(files, `${row.customerName} documents`)} className={action}>
+          <Printer size={14} /> Print all
+        </button>
+      </div>
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+        {files.map((file) => (
+          <li key={file.url} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <a href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
+              <Icon file={file} size={20} />
+            </a>
+            <div className="min-w-0 flex-1 basis-40">
+              <div className="text-sm font-semibold text-slate-800">{file.label}</div>
+              <div className="truncate text-xs text-slate-400" title={file.name}>{file.name}</div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <a href={file.url} download={downloadName(file)} className={action}><Download size={14} /> Download</a>
+              <button type="button" onClick={() => printFiles([file], `${row.customerName} ${file.label}`)} className={action}><Printer size={14} /> Print</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {view && <FileViewer files={pictures} startUrl={view} onClose={() => setView(null)} downloadName={downloadName} onPrint={(file) => printFiles([file], `${row.customerName} ${file.label}`)} />}
+    </>
+  );
+}
+
+export default function RowDocuments({ row }) {
+  const files = row?.documents ?? [];
+  const [open, setOpen] = useState(false);
+  if (!files.length) return null;
+  return (
+    <>
       <button type="button" onClick={() => setOpen(true)} title={`${files.length} document${files.length > 1 ? "s" : ""}`} aria-label={`Open ${files.length} documents`} className={iconBox}>
         <Files size={15} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Documents" subtitle={`${row.customerName ?? ""} · ${row.id}`} maxWidth="max-w-xl">
-        <div className="mb-3 flex justify-end">
-          <button type="button" onClick={() => printFiles(files, `${row.customerName} documents`)} className={action}>
-            <Printer size={14} /> Print all
-          </button>
-        </div>
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-          {files.map((file) => (
-            <li key={file.url} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <a href={file.url} target="_blank" rel="noreferrer" onClick={(event) => openFile(event, file)} title={`Open ${file.label}`} aria-label={`Open ${file.label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-dark transition hover:bg-brand-100">
-                <Icon file={file} size={20} />
-              </a>
-              <div className="min-w-0 flex-1 basis-40">
-                <div className="text-sm font-semibold text-slate-800">{file.label}</div>
-                <div className="truncate text-xs text-slate-400" title={file.name}>{file.name}</div>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <a href={file.url} download={downloadName(file)} className={action}><Download size={14} /> Download</a>
-                <button type="button" onClick={() => printFiles([file], `${row.customerName} ${file.label}`)} className={action}><Printer size={14} /> Print</button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <DocumentList row={row} />
       </Modal>
-      {view && <FileViewer files={pictures} startUrl={view} onClose={() => setView(null)} downloadName={downloadName} onPrint={(file) => printFiles([file], `${row.customerName} ${file.label}`)} />}
     </>
   );
 }

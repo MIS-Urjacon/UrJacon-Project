@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CallsTab from "@/components/dashboard/CallsTab";
+import ChatTab from "@/components/dashboard/ChatTab";
 import DealsTab from "@/components/dashboard/DealsTab";
 import LeadsTab from "@/components/dashboard/LeadsTab";
 import * as T from "@/components/tableStyles";
 import { DEFAULT_PERIOD, PERIODS } from "@/lib/dashboardPeriod";
+import { canAccessPage, canWriteLeads } from "@/lib/access";
+import { useMe } from "@/lib/useMe";
 
-const TABS = [["leads", "Leads"], ["deals", "Deals (Process steps)"], ["runo", "Runo Calls"]];
+const TABS = [["leads", "Leads"], ["deals", "Deals (Process steps)"], ["runo", "Runo Calls"], ["chatapp", "ChatApp"]];
 
 async function getJson(url) {
   const response = await fetch(url, { cache: "no-store" });
@@ -20,7 +23,9 @@ export default function DashboardPage() {
   const [tab, setTab] = useState("leads");
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [data, setData] = useState({}); // { leads, deals, runo }: the last answer of each tab, kept on screen while a new one loads
-  const [tabs, setTabs] = useState({ leads: true, deals: true });
+  const [answered, setTabs] = useState(null); // which tabs the server allows; until it answers, the user's page access says
+  const me = useMe();
+  const tabs = answered ?? (me ? { leads: canWriteLeads(me), deals: true, runo: canWriteLeads(me), chatapp: canAccessPage(me, "chatapp") } : {});
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -44,7 +49,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("tab");
-    load(["deals", "runo"].includes(asked) ? asked : "leads", DEFAULT_PERIOD, true);
+    load(["deals", "runo", "chatapp"].includes(asked) ? asked : "leads", DEFAULT_PERIOD, true);
   }, [load]);
 
   function show(nextTab, nextPeriod) {
@@ -55,7 +60,7 @@ export default function DashboardPage() {
     load(nextTab, nextPeriod, false);
   }
 
-  const View = tab === "deals" ? DealsTab : tab === "runo" ? CallsTab : LeadsTab;
+  const View = tab === "deals" ? DealsTab : tab === "runo" ? CallsTab : tab === "chatapp" ? ChatTab : LeadsTab;
   return (
     <div className="mx-auto max-w-[1400px] overflow-x-clip">
       <div className="flex flex-wrap items-center justify-between gap-3">

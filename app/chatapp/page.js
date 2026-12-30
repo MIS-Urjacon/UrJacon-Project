@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckSquare, ImageIcon, MessageCircle, Paperclip, RefreshCw, Search, UserRound } from "lucide-react";
 import * as T from "@/components/tableStyles";
 import Modal from "@/components/Modal";
+import ChatThread, { CHAT_BG, dayText, daysAgo, timeOf } from "@/components/ChatThread";
 import { Button, Pill, Toast } from "@/components/ui";
 
 // ChatApp WhatsApp chats, read from ChatApp itself: the chat list on the left, the open chat on the right (one at a time on a phone).
@@ -20,15 +21,6 @@ async function load(query, signal) {
 
 const phoneText = (p) => (p.length === 12 && p.startsWith("91") ? `+91 ${p.slice(2, 7)} ${p.slice(7)}` : `+${p}`);
 const title = (r) => r.name || r.record?.name || phoneText(r.phone);
-
-const timeOf = (value) => new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-const daysAgo = (value) => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(value).setHours(0, 0, 0, 0)) / 86400000);
-function dayText(value) {
-  const ago = daysAgo(value);
-  if (ago === 0) return "Today";
-  if (ago === 1) return "Yesterday";
-  return new Date(value).toLocaleDateString("en-IN", ago < 7 ? { weekday: "long" } : { day: "2-digit", month: "short", year: "2-digit" });
-}
 
 function record(r) {
   if (!r) return <Pill color="amber">New number</Pill>;
@@ -156,33 +148,12 @@ function Chat({ chat, canAdd, onBack, onAdd }) {
           <div key={label} className="flex gap-1.5"><dt className="text-slate-400">{label}</dt><dd className="text-slate-700">{value}</dd></div>
         ))}
       </dl>
-      <div className="flex min-h-0 flex-1 flex-col-reverse gap-2 overflow-y-auto px-3 py-4 sm:px-6">
-        {messages.map((m, i) => (
-          <Fragment key={m.id}>
-            <div className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm text-slate-800 sm:max-w-[70%] ${m.mine ? "rounded-br-md bg-brand-50" : "rounded-bl-md border border-slate-200 bg-white"}`}>
-                {m.file && (
-                  <a href={m.file.url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-1.5 font-medium text-brand-dark hover:underline">
-                    {m.file.image
-                      // eslint-disable-next-line @next/next/no-img-element -- a picture on ChatApp's own server
-                      ? <img src={m.file.url} alt={m.file.name} loading="lazy" className="h-48 max-w-full rounded-lg object-cover" />
-                      : <><Paperclip size={15} className="shrink-0" /><span className="break-all">{m.file.name}</span></>}
-                  </a>
-                )}
-                {m.text ? <div className="whitespace-pre-wrap break-words">{m.text}</div> : !m.file && <div className="text-slate-500">[{m.type || "message"}]</div>}
-                {m.at && <div className="mt-1 text-right text-[11px] text-slate-500">{timeOf(m.at)}</div>}
-              </div>
-            </div>
-            {m.at && (i === messages.length - 1 || daysAgo(messages[i + 1].at) !== daysAgo(m.at)) && (
-              <div className="my-1 self-center rounded-full border border-slate-200 bg-white px-3 py-0.5 text-[11px] text-slate-500">{dayText(m.at)}</div>
-            )}
-          </Fragment>
-        ))}
+      <ChatThread messages={messages} className="flex-1">
         {next && !loading && <button type="button" onClick={() => add(next)} className="self-center text-sm font-medium text-brand-dark hover:underline">Load older messages</button>}
         {loading && <div className="self-center py-2 text-sm text-slate-500">Loading...</div>}
         {error && <div className="self-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
         {!loading && !error && messages.length === 0 && <div className="m-auto text-sm text-slate-500">No message in this chat.</div>}
-      </div>
+      </ChatThread>
     </>
   );
 }
@@ -232,6 +203,8 @@ export default function ChatAppPage() {
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first page of chats
     fetchChats("", controller.signal);
+    const asked = (new URLSearchParams(window.location.search).get("chat") || "").replace(/\D/g, "");
+    if (asked.length >= 10) setOpen({ id: `${asked}@c.us`, phone: asked, name: "" });
     return () => controller.abort();
   }, []);
 
@@ -327,7 +300,7 @@ export default function ChatAppPage() {
             {next && !loading && <button type="button" onClick={() => fetchChats(next)} className="w-full py-3 text-sm font-medium text-brand-dark hover:bg-slate-50">Load older chats</button>}
           </div>
         </aside>
-        <section className={`${current ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col bg-slate-50 bg-[radial-gradient(var(--color-slate-200)_1px,transparent_1px)] bg-[size:18px_18px]`}>
+        <section className={`${current ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col ${CHAT_BG}`}>
           {current
             ? <Chat key={current.id} chat={current} canAdd={canAdd} onBack={() => setOpen(null)} onAdd={(c) => setAdding([c])} />
             : (
