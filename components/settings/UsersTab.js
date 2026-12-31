@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import DropSelect from "@/components/Select";
 import { Plus, Pencil, Trash2, KeyRound } from "lucide-react";
 import Modal from "@/components/Modal";
+import OfficeNetworks from "@/components/settings/OfficeNetworks";
 import { Avatar, Button, Pill, Toast } from "@/components/ui";
 import { FormActions, Label } from "@/components/steps/shared";
 import { useMe } from "@/lib/useMe";
@@ -11,7 +12,7 @@ import { STEPS } from "@/lib/steps";
 import { passwordProblem } from "@/lib/passwordPolicy";
 import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
 
-const EMPTY = { name: "", username: "", mobileNumber: "", email: "", role: "user", password: "", active: true, pages: defaultPages("user") };
+const EMPTY = { name: "", username: "", mobileNumber: "", email: "", role: "user", password: "", active: true, officeOnly: false, pages: defaultPages("user") };
 // Grantable pages grouped for the checkbox list, in sidebar order.
 const PAGE_GROUPS = STEPS.filter((s) => GRANTABLE_PAGES.includes(s.slug)).reduce((acc, s) => {
   (acc[s.group] ??= []).push(s);
@@ -56,7 +57,7 @@ export default function UsersTab() {
   }
   function openEdit(u) {
     const pages = withoutRetiredPages(u.pages ?? defaultPages(u.role));
-    setForm({ name: u.name, username: u.username, mobileNumber: u.mobileNumber ?? "", email: u.email ?? "", role: u.role, password: "", active: u.active, pages });
+    setForm({ name: u.name, username: u.username, mobileNumber: u.mobileNumber ?? "", email: u.email ?? "", role: u.role, password: "", active: u.active, officeOnly: Boolean(u.officeOnly), pages });
     setErr("");
     setPw({ next: "", again: "", busy: false, error: "" });
     setModal({ mode: "edit", user: u });
@@ -123,6 +124,8 @@ export default function UsersTab() {
         </Button>
       </div>
 
+      <OfficeNetworks restricted={users.some((u) => u.officeOnly)} />
+
       <div className="overflow-x-auto border-t border-slate-100">
         <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-left text-[13px]">
           <thead>
@@ -182,6 +185,7 @@ export default function UsersTab() {
                 </td>
                 <td className={td}>
                   <Pill color={u.active ? "green" : "red"}>{u.active ? "Active" : "Inactive"}</Pill>
+                  {u.officeOnly && <span className="ml-1.5"><Pill color="blue">Office only</Pill></span>}
                 </td>
                 <td className={`${td} text-slate-500`}>
                   {new Date(u.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" })}
@@ -259,6 +263,19 @@ export default function UsersTab() {
                 </label>
               )}
             </div>
+            {form.role !== "admin" && (
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-brand)]"
+                  checked={form.officeOnly}
+                  onChange={(e) => setForm({ ...form, officeOnly: e.target.checked })} />
+                <span>
+                  <span className="font-medium">Login only from office Wi-Fi</span>
+                  <span className="block text-xs text-slate-400">
+                    This user can use the system only from the office networks added on the Users tab. Mobile data and other networks are refused.
+                  </span>
+                </span>
+              </label>
+            )}
             {editing && (
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><KeyRound size={15} /> Change password</div>

@@ -58,6 +58,8 @@ export async function PUT(request, { params }) {
     if (pages === false) return bad("Invalid page list");
     user.pages = pages;
   }
+  if ("officeOnly" in b) user.officeOnly = Boolean(b.officeOnly);
+  if (role === "admin") user.officeOnly = false;
   if (activeAdmins(users) < 1) return bad("At least one active admin is required");
   try {
     await saveUser(user);

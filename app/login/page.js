@@ -4,6 +4,7 @@ import { Eye, EyeOff, LogIn, Lock, Moon, Sun, User } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useTheme } from "@/lib/useTheme";
 import { SUN_PATH_ART } from "./sunPathArt";
+import { OFFICE_ONLY_MESSAGE } from "@/lib/officeIp";
 
 // Sign-in page, "Editorial" layout (owner choice, 2026-12-23) in the app's own look: Geist, the slate palette and the
 // brand teal. Left: the headline and the sun path (the sun sits at today's time; the moon and stars in dark mode).
@@ -35,6 +36,13 @@ export default function LoginPage() {
     place();
     const id = setInterval(place, 5 * 60 * 1000);
     return () => clearInterval(id);
+  }, []);
+
+  // Sent here by proxy.js: an "office only" user outside the office network.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("office")) return undefined;
+    const id = setTimeout(() => setError(OFFICE_ONLY_MESSAGE), 0);
+    return () => clearTimeout(id);
   }, []);
 
   async function submit(e) {

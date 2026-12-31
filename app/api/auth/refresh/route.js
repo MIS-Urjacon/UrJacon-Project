@@ -3,6 +3,8 @@ import { REFRESH_COOKIE_NAME } from "@/lib/auth";
 import { readUsers } from "@/lib/users";
 import { rotateRefreshToken, revokeRefreshToken, requestMeta } from "@/lib/refreshTokens";
 import { setAuthCookies, clearAuthCookies } from "@/lib/authCookies";
+import { clientIp, ipAllowed, OFFICE_ONLY_MESSAGE } from "@/lib/officeIp";
+import { officeIpsFor } from "@/lib/officeNetworks";
 
 // Trades the refresh cookie for a new access token (and a new refresh token). Public in proxy.js: it is the way
 // back in when the 15-minute access token has expired.
@@ -22,6 +24,10 @@ async function refresh(request) {
     await revokeRefreshToken(rotated.token);
     return null;
   }
+  if (!ipAllowed(clientIp(request.headers), await officeIpsFor(user))) {
+    await revokeRefreshToken(rotated.token);
+    return { blocked: true };
+  }
   return { user, token: rotated.token };
 }
 
@@ -32,13 +38,14 @@ function safeNext(value) {
 
 export async function POST(request) {
   const result = await refresh(request);
+  if (result?.blocked) return clearAuthCookies(NextResponse.json({ error: OFFICE_ONLY_MESSAGE, code: "session_expired" }, { status: 401 }), request);
   if (!result) return clearAuthCookies(NextResponse.json({ error: "Session expired", code: "session_expired" }, { status: 401 }), request);
   return setAuthCookies(NextResponse.json({ ok: true }), request, result.user, result.token);
 }
 
 export async function GET(request) {
   const result = await refresh(request);
-  if (!result) return clearAuthCookies(NextResponse.redirect(new URL("/login", request.url)), request);
+  if (!result || result.blocked) return clearAuthCookies(NextResponse.redirect(new URL(result ? "/login?office=1" : "/login", request.url)), request);
   const next = safeNext(request.nextUrl.searchParams.get("next"));
   return setAuthCookies(NextResponse.redirect(new URL(next, request.url)), request, result.user, result.token);
 }

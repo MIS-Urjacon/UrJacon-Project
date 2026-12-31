@@ -45,6 +45,7 @@ model User {
   pages        Json? // custom page access (list of page slugs); NULL = follow the role
   passwordHash String   @map("password_hash") // salted scrypt, never plain text
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  officeOnly   Boolean  @default(false) @map("office_only") // login only from an office network
 
   defaultPages  PageDefaultAssignee[]
   assignments   Assignment[]
@@ -2064,4 +2065,15 @@ model StockMatch {
   item StockItem? @relation(fields: [itemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("stock_matches")
+}
+
+// Public IPs of the offices, for "office only" logins (users.office_only).
+model OfficeNetwork {
+  id        Int      @id @default(autoincrement())
+  ip        String   @unique // one IP, or an IPv4 range a.b.c.d/nn
+  label     String   @default("")
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("office_networks")
 }

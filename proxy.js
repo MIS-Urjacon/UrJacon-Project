@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { COOKIE_NAME, readSession } from "@/lib/auth";
 import { canAccessPage, slugOf } from "@/lib/access";
+import { clientIp, ipAllowed, OFFICE_ONLY_MESSAGE } from "@/lib/officeIp";
 
 // First line of defence: everything except the login page and the auth endpoints needs a valid ACCESS token
 // (short life, 15 minutes by default). Route handlers re-check the user where it matters (see lib/session.js).
@@ -18,9 +19,11 @@ export async function proxy(request) {
   const { pathname, search } = request.nextUrl;
   const session = await readSession(request.cookies.get(COOKIE_NAME)?.value);
   const isApi = pathname.startsWith("/api/");
+  // "Office only" users carry their office networks in the token (session.o); others have none and always pass.
+  const inOffice = !session || ipAllowed(clientIp(request.headers), session.o);
 
   if (PUBLIC.includes(pathname)) {
-    if (session && pathname === "/login") {
+    if (session && inOffice && pathname === "/login") {
       return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();
@@ -32,6 +35,10 @@ export async function proxy(request) {
     const refresh = new URL("/api/auth/refresh", request.url);
     refresh.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(refresh);
+  }
+  if (!inOffice) {
+    if (isApi) return NextResponse.json({ error: OFFICE_ONLY_MESSAGE, code: "office_only" }, { status: 403 });
+    return NextResponse.redirect(new URL("/login?office=1", request.url));
   }
   if (pathname.startsWith("/settings") && session.r !== "admin") {
     return NextResponse.redirect(new URL("/", request.url));

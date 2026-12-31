@@ -67,6 +67,7 @@ export async function POST(request) {
     role: b.role,
     active: true,
     ...(pages ? { pages } : {}),
+    ...(b.officeOnly && b.role !== "admin" ? { officeOnly: true } : {}),
     passwordHash: hashPassword(password),
     createdAt: new Date().toISOString(),
   };
