@@ -36,10 +36,10 @@ export function Stack({ top, bottom }) {
   );
 }
 
-// Long text on one line, cut with the full text on hover.
+// Long text wraps to two lines (narrow column), the full text is on hover.
 function Clip({ text, className = "" }) {
   return (
-    <span className={`block max-w-[240px] truncate ${className}`} title={text}>
+    <span className={`w-max max-w-52 whitespace-normal [overflow-wrap:anywhere] line-clamp-2 ${className}`} title={text}>
       {text}
     </span>
   );

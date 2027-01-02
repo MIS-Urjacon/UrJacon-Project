@@ -8,6 +8,7 @@ import * as T from "@/components/tableStyles";
 import TablePagination from "@/components/TablePagination";
 import { DateCell } from "@/components/ui";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import TableSkeleton from "@/components/TableSkeleton";
 
 const th = T.TH;
 const td = T.TD;
@@ -83,7 +84,7 @@ export default function LostDealsTable({ reload, onRestored, onReport }) {
             </tr>
           </thead>
           <tbody>
-            {loading && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td colSpan={14} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>)}
+            {loading && <TableSkeleton cols={14} />}
             {!loading && data.rows.map((r) => (
               <tr key={r.id} className={T.ROW}>
                 <td className={td}><input type="checkbox" aria-label={`Select ${r.id}`} checked={picked.includes(r.id)} onChange={() => toggle(r.id)} /></td>

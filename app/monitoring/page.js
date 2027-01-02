@@ -7,6 +7,7 @@ import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/Mob
 import { DateCell, Pill } from "@/components/ui";
 import ReadingModal from "@/components/monitoring/ReadingModal";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // Monitoring (sidebar > Information): commissioned cases whose commissioning entry said "Wi-Fi Available = Yes". The service team adds the
 // day-to-day inverter reading; cases with a problem or no recent reading come first. A notification to the service in-charge is not built yet.
@@ -75,7 +76,7 @@ export default function MonitoringPage() {
               <tr>{["Action", "Customer", "Case ID", "BP SC Number", "Village", "Inverter company", "Inverter ID", "Rating (kW)", "Commissioned on", "Last reading", "Last generation (kWh)", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
             </thead>
             <tbody>
-              {loading && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td colSpan={12} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>)}
+              {loading && <TableSkeleton cols={12} />}
               {!loading && data.rows.map((r) => (
                 <tr key={r.id} className={T.ROW}>
                   <td className={td}>{action(r)}</td>

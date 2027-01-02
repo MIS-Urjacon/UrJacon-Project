@@ -11,6 +11,7 @@ import { ROLE_LABEL, GRANTABLE_PAGES, IMPORT_PERMISSION, defaultPages } from "@/
 import { STEPS } from "@/lib/steps";
 import { passwordProblem } from "@/lib/passwordPolicy";
 import { cleanMobile, cleanEmail, mobileProblem, emailProblem } from "@/lib/userContact";
+import TableSkeleton from "@/components/TableSkeleton";
 
 const EMPTY = { name: "", username: "", mobileNumber: "", email: "", role: "user", password: "", active: true, officeOnly: false, pages: defaultPages("user") };
 // Grantable pages grouped for the checkbox list, in sidebar order.
@@ -142,13 +143,7 @@ export default function UsersTab() {
             </tr>
           </thead>
           <tbody>
-            {loading && (
-              <tr>
-                <td colSpan={9} className="border-t border-slate-100 px-4 py-4">
-                  <div className="skeleton h-5 w-full" />
-                </td>
-              </tr>
-            )}
+            {loading && <TableSkeleton cols={9} />}
             {users.map((u) => (
               <tr key={u.id} className="transition hover:bg-slate-50/70">
                 <td className="border-t border-slate-100 px-2.5 py-3.5 text-center">

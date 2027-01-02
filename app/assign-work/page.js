@@ -9,6 +9,7 @@ import TablePagination from "@/components/TablePagination";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { DetailsButton, DetailsModal, DETAILS_W, detailsStyle } from "@/components/RowDetails";
+import TableSkeleton from "@/components/TableSkeleton";
 
 const FILTERS = [
   { key: "bp", label: "BP SC Number", get: (r) => r.bpScNumber },
@@ -124,9 +125,7 @@ export default function AssignWorkPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i}><td colSpan={13} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
-              ))}
+              {loading && <TableSkeleton cols={13} />}
               {!loading && shown.map((r, i) => (
                 <tr key={r.id} className={T.ROW}>
                   <td className={`${td} ${T.NUM}`}>{rowOffset + i + 1}</td>

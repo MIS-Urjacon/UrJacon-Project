@@ -103,6 +103,10 @@ select.field option {
   border-radius: 6px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
 /* Scrolls but shows no scrollbar (sidebar). */
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

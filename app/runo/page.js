@@ -12,6 +12,7 @@ import { DateCell, Pill } from "@/components/ui";
 import { duration } from "@/components/dashboard/parts";
 import { PERIODS } from "@/lib/dashboardPeriod";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // Runo calls in detail: each person, the numbers they called, how many times and how long. Read-only.
 const DASH = <span className="text-slate-300">—</span>;
@@ -143,7 +144,7 @@ export default function RunoPage() {
           <table className={`${T.TABLE} hidden md:table`}>
             <thead><tr>{columns.map(([h, , o]) => <th key={h} className={`${T.TH} ${o?.num ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td colSpan={columns.length} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>)}
+              {loading && <TableSkeleton cols={columns.length} />}
               {!loading && data.rows.map((r) => (
                 <tr key={r.id} className={T.ROW}>
                   {columns.map(([h, cell, o]) => <td key={h} className={`${T.TD} ${o?.num ? T.NUM : ""}`}>{cell(r)}</td>)}

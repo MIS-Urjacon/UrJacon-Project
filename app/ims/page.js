@@ -14,6 +14,7 @@ import MatchModal from "@/components/ims/MatchModal";
 import { dayText, num, postIms } from "@/components/ims/shared";
 import { ENTRY_KINDS, STOCK_CATEGORIES } from "@/lib/imsRules";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // IMS (stock): what is in the store, every entry, what the Dispatch page took out, and the dispatched materials that still need an item.
 const DASH = <span className="text-slate-300">—</span>;
@@ -188,7 +189,7 @@ export default function ImsPage() {
           <table className={`${T.TABLE} hidden md:table`}>
             <thead><tr>{columns.map(([h, , o], i) => <th key={h || i} className={`${T.TH} ${o?.num ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td colSpan={columns.length} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>)}
+              {loading && <TableSkeleton cols={columns.length} />}
               {!loading && data.rows.map((r) => (
                 <tr key={keyOf(r)} className={T.ROW}>
                   {columns.map(([h, cell, o], i) => <td key={h || i} className={`${T.TD} ${o?.num ? T.NUM : ""} ${o?.mono ? T.MONO : ""}`}>{cell(r)}</td>)}

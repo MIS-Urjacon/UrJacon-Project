@@ -23,6 +23,7 @@ import RowDocuments from "@/components/steps/RowDocuments";
 import { paymentCounterCell, showsPaymentCounter } from "@/lib/paymentCounter";
 import { useFilterChoices } from "@/lib/useFilterChoices";
 import { previousStep, remarkLabel, remarkOf } from "@/lib/previousRemark";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // Only data every step table shows: BP SC Number and Customer (Source / Brand are not columns on the case pages).
 const FILTER_DEFS = [
@@ -171,8 +172,8 @@ export default function StepPage({
         {unread > 0 && <span aria-hidden className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />}
       </button>
       {last && (
-        <button type="button" onClick={() => setCommentsFor({ id: r.id, name: r.customerName })} className="min-w-40 max-w-64 text-left" title={last}>
-          <span className={`block truncate text-xs ${unread ? "font-semibold text-slate-900" : "text-slate-700"}`}>{last}</span>
+        <button type="button" onClick={() => setCommentsFor({ id: r.id, name: r.customerName })} className="w-40 text-left" title={last}>
+          <span className={`whitespace-normal [overflow-wrap:anywhere] line-clamp-2 text-xs leading-4 ${unread ? "font-semibold text-slate-900" : "text-slate-700"}`}>{last}</span>
           <span className="block truncate text-[11px] text-slate-400">{by} · {new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
         </button>
       )}
@@ -305,7 +306,7 @@ export default function StepPage({
     if (taken.has(label)) continue;
     pageCols.push({ label, cell: (r) => {
       const text = previousStep(r, stepKey) === source ? remarkOf(r, source) : "";
-      return text ? <span className="block max-w-xs truncate" title={text}>{text}</span> : null;
+      return text ? <span className="w-max max-w-52 whitespace-normal [overflow-wrap:anywhere] line-clamp-2" title={text}>{text}</span> : null;
     } });
   }
   if (shown.some(revertOnPage)) pageCols.push(revertColumn);
@@ -457,14 +458,7 @@ export default function StepPage({
               </tr>
             </thead>
             <tbody>
-              {loading &&
-                Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i}>
-                    <td colSpan={colCount} className="h-12 border-b border-slate-100 px-4">
-                      <div className="skeleton h-4 w-full max-w-[900px]" />
-                    </td>
-                  </tr>
-                ))}
+              {loading && <TableSkeleton cols={colCount} />}
               {!loading &&
                 shown.map((r) => {
                   const e = entry(r);

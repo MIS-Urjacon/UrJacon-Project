@@ -25,6 +25,7 @@ import FixDealDetails from "@/components/issues/FixDealDetails";
 import IssueCategory from "@/components/issues/IssueCategory";
 import LostDealsTable from "@/components/issues/LostDealsTable";
 import { POPUP_WIDTH } from "@/lib/popup";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // Issues & Problems (PMSG Issues and Problems sheet): a customer problem is reported, assigned to a responsible
 // person (Step 1, 8 working hours) and resolved (Step 2, 40 working hours). The case itself does not move.
@@ -596,9 +597,7 @@ export default function IssuesProblemsPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i}><td colSpan={colCount} className="h-12 border-b border-slate-100 px-4"><div className="skeleton h-4 w-full max-w-[900px]" /></td></tr>
-              ))}
+              {loading && <TableSkeleton cols={colCount} />}
               {!loading && data.rows.map((r) => {
                 const planned = r.step === "assign" ? r.assignPlannedAt : r.resolvePlannedAt;
                 const overdue = now && planned && new Date(planned).getTime() < now;

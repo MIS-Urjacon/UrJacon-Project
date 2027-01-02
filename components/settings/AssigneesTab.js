@@ -7,6 +7,7 @@ import { ROLE_LABEL, GRANTABLE_PAGES, canAccessPage } from "@/lib/access";
 import { canAssign } from "@/lib/assign";
 import { ownerIds } from "@/lib/pageOwners"; 
 import { STEPS } from "@/lib/steps";
+import TableSkeleton from "@/components/TableSkeleton";
 
 const th = "whitespace-nowrap border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase tracking-wide";
 const td = "border-t border-slate-100 px-4 py-3.5 align-middle";
@@ -88,13 +89,7 @@ export default function AssigneesTab() {
             </tr>
           </thead>
           <tbody>
-            {loading && (
-              <tr>
-                <td colSpan={3} className="border-t border-slate-100 px-4 py-4">
-                  <div className="skeleton h-5 w-full" />
-                </td>
-              </tr>
-            )}
+            {loading && <TableSkeleton cols={3} />}
             {!loading &&
               pages.map((s, i) => {
                 const saved = defaults[s.slug] ?? [];

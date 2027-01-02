@@ -14,7 +14,7 @@ import { docsForMode, STAGE_LABEL, docData, normName } from "@/lib/workflow";
 // Any correction: the correction type and reason are written and the case goes back to Document Receive.
 const CORRECTION_TYPES = ["Document Correction", "Name Correction", "Owner Change"];
 // Where the case goes for each correction type (decided here, owner decision 2026-12-09).
-const CORRECTION_GOES = { "Document Correction": "Document Receive (then back here)", "Name Correction": "Login PMSG, then Name Correction and Make Agreement", "Owner Change": "Login PMSG, then Owner Change and Make Agreement" };
+const CORRECTION_GOES = { "Document Correction": "Document Receive (then back here)", "Name Correction": "Name Correction, then Login PMSG and Make Agreement", "Owner Change": "Owner Change, then Login PMSG and Make Agreement" };
 
 export default function NameCheckForm({ row, readOnly, onSubmit, onCancel }) {
   const prev = row.steps?.nameCheck;

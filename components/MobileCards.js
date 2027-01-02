@@ -16,7 +16,7 @@ export function MobileCardList({ children }) {
   return <div className="divide-y divide-slate-100 md:hidden">{children}</div>;
 }
 
-export function MobileCardSkeleton({ count = 4 }) {
+export function MobileCardSkeleton({ count = 7 }) {
   return (
     <div className="divide-y divide-slate-100 md:hidden" aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (

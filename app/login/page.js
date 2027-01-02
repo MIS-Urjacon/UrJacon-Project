@@ -4,15 +4,28 @@ import { Eye, EyeOff, LogIn, Lock, Moon, Sun, User } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useTheme } from "@/lib/useTheme";
 import { SUN_PATH_ART } from "./sunPathArt";
+import { litPath, moonNow } from "./moon";
 import { OFFICE_ONLY_MESSAGE } from "@/lib/officeIp";
 
 // Sign-in page, "Editorial" layout (owner choice, 2026-12-23) in the app's own look: Geist, the slate palette and the
-// brand teal. Left: the headline and the sun path (the sun sits at today's time; the moon and stars in dark mode).
+// brand teal. Left: the headline and the sun path (the sun sits at today's time; the real moon and stars in dark mode).
 // Right: the form, built from the app's own `.field` inputs and `Button`, so it matches every popup and follows
 // dark-mode.css. On a phone the drawing is the background and the form floats over it. The left half's styles are LOGIN_CSS below; light / dark follow
 // the app's "dark" class on <html> (lib/useTheme.js, the same switch as the top bar).
 
 // A few stars around the moon, dark mode only (fixed, so server and browser draw the same).
+// Sun rays: long and short in turn, thin triangles around the disc (rounded, so server and browser match).
+const RAYS = Array.from({ length: 24 }, (_, i) => {
+  const at = (deg, r) => `${(Math.cos((deg * Math.PI) / 180) * r).toFixed(2)},${(Math.sin((deg * Math.PI) / 180) * r).toFixed(2)}`;
+  const deg = i * 15;
+  return `${at(deg - 3.2, 23)} ${at(deg, i % 2 ? 31 : 39)} ${at(deg + 3.2, 23)}`;
+});
+
+// The drawing in two layers, so the sun passes in front of its own path and behind the panels and trees.
+const PATH_END = SUN_PATH_ART.indexOf("</g>") + 4; // the arc and the hour ticks come first in the drawing
+const SUN_PATH = SUN_PATH_ART.slice(0, PATH_END);
+const SCENE = SUN_PATH_ART.slice(PATH_END);
+
 const STARS = [[80, 60, 1.2], [150, 24, 0.9], [236, 70, 1.1], [330, 14, 0.8], [372, 52, 1.3], [470, 30, 0.9], [520, 78, 1.1], [566, 40, 0.8], [400, 120, 0.7], [190, 110, 0.8]];
 
 export default function LoginPage() {
@@ -24,6 +37,7 @@ export default function LoginPage() {
   const { theme, toggle } = useTheme();
   const [sun, setSun] = useState(null); // position on the arc, worked out from the clock after mount
   const [today, setToday] = useState("");
+  const [moon, setMoon] = useState(null); // the real moon right now (./moon.js)
 
   useEffect(() => {
     const place = () => {
@@ -31,6 +45,9 @@ export default function LoginPage() {
       const t = Math.min(Math.max((now.getHours() + now.getMinutes() / 60 - 6) / 12, 0), 1); // 06:00 left, 18:00 right
       const a = Math.PI - t * Math.PI;
       setSun({ x: +(300 + Math.cos(a) * 250).toFixed(1), y: +(270 - Math.sin(a) * 250).toFixed(1) });
+      const m = moonNow(now);
+      const ma = Math.PI - m.t * Math.PI; // the moon travels the same arc, from its rise to its set
+      setMoon({ ...m, x: +(300 + Math.cos(ma) * 250).toFixed(1), y: +(270 - Math.sin(ma) * 250).toFixed(1) });
       setToday(now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }));
     };
     place();
@@ -130,18 +147,58 @@ export default function LoginPage() {
               <circle key={i} cx={x} cy={y} r={r} style={{ animationDelay: `${(i % 5) * 0.7}s` }} />
             ))}
           </g>
-          <g className="lg-moon" transform="translate(430 92)">
-            <circle r="16" />
-            <circle className="lg-moon-cut" cx="7.5" cy="-5" r="13.5" />
-          </g>
-          {sun && (
-            <g className="lg-sun" transform={`translate(${sun.x} ${sun.y})`}>
-              <circle className="lg-sun-glow" r="38" />
-              <circle className="lg-sun-ring" r="29" />
-              <circle r="17" />
+          <g className="lg-art" dangerouslySetInnerHTML={{ __html: SUN_PATH }} />
+          {moon?.up && (
+            <g className="lg-moon" transform={`translate(${moon.x} ${moon.y})`}>
+              <defs>
+                <clipPath id="lg-lit"><path d={litPath(moon.lit, 17)} /></clipPath>
+                <radialGradient id="lg-moonface" cx="0.5" cy="0.5" r="0.5" fx="0.4" fy="0.38">
+                  <stop offset="0" stopColor="#fbfcfe" />
+                  <stop offset="0.7" stopColor="#dde3ec" />
+                  <stop offset="1" stopColor="#b7c1d0" />
+                </radialGradient>
+              </defs>
+              {/* The dark part stays faintly visible; a waning moon is lit on the left. */}
+              <circle className="lg-moon-dark" r="17" />
+              <g transform={moon.waxing ? undefined : "scale(-1 1)"}>
+                <g clipPath="url(#lg-lit)">
+                  <circle r="17" fill="url(#lg-moonface)" />
+                  <g className="lg-moon-craters">
+                    <circle cx="5" cy="-6" r="3.6" />
+                    <circle cx="9" cy="5" r="2.4" />
+                    <circle cx="-4" cy="3" r="4.2" />
+                    <circle cx="-8" cy="-7" r="2" />
+                    <circle cx="1" cy="11" r="1.8" />
+                  </g>
+                </g>
+              </g>
             </g>
           )}
-          <g className="lg-art" dangerouslySetInnerHTML={{ __html: SUN_PATH_ART }} />
+          {sun && (
+            <g className="lg-sun" transform={`translate(${sun.x} ${sun.y})`}>
+              <defs>
+                <radialGradient id="lg-corona">
+                  <stop offset="0.3" stopColor="#ffc940" stopOpacity="0.75" />
+                  <stop offset="0.55" stopColor="#ffb52e" stopOpacity="0.28" />
+                  <stop offset="1" stopColor="#ffa51f" stopOpacity="0" />
+                </radialGradient>
+                {/* Bright, slightly off-centre core that darkens to orange at the rim, like a ball. */}
+                <radialGradient id="lg-disc" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.36">
+                  <stop offset="0" stopColor="#fffdf0" />
+                  <stop offset="0.32" stopColor="#ffec8f" />
+                  <stop offset="0.68" stopColor="#ffc331" />
+                  <stop offset="0.9" stopColor="#fba01c" />
+                  <stop offset="1" stopColor="#ef8612" />
+                </radialGradient>
+              </defs>
+              <circle className="lg-sun-glow" r="56" fill="url(#lg-corona)" />
+              <g className="lg-sun-rays">
+                {RAYS.map((points) => <polygon key={points} points={points} />)}
+              </g>
+              <circle r="19" fill="url(#lg-disc)" />
+            </g>
+          )}
+          <g className="lg-art" dangerouslySetInnerHTML={{ __html: SCENE }} />
         </svg>
 
         <footer className="lg-facts">
@@ -241,9 +298,9 @@ html.dark .lg{--bg:#0e1319;--ink:#e6ebf1;--soft:#8a97a8;--line:#2e3846;--art:#b7
 .lg-art text{font:500 10px var(--font-geist-sans),Arial,sans-serif;fill:var(--soft);text-anchor:middle}
 .lg-tree{transform:scale(var(--ts,1));animation:lg-sway 9s ease-in-out infinite alternate}
 .lg-sun{transition:transform 1s ease,opacity .5s}
-.lg-sun circle{fill:var(--sun)}.lg-sun .lg-sun-ring{fill:none;stroke:var(--sun);stroke-width:1.2}
-.lg-sun .lg-sun-glow{opacity:.16;animation:lg-glow 4s ease-in-out infinite alternate}
-.lg-moon circle{fill:var(--art)}.lg-moon .lg-moon-cut{fill:var(--bg)}
+.lg-sun-glow{animation:lg-glow 4s ease-in-out infinite alternate}
+.lg-sun-rays{fill:#ffb224;opacity:.8;animation:lg-spin 90s linear infinite}
+.lg-moon-dark{fill:var(--art);opacity:.14}.lg-moon-craters{fill:#8996ab;opacity:.28}
 .lg-moon,.lg-stars{opacity:0;transition:opacity .5s}
 .lg-stars circle{fill:var(--art)}
 html.dark .lg-sun{opacity:0}
@@ -271,7 +328,8 @@ html.dark .lg-card{--glow:#4fc7b8;--shade:rgba(79,199,184,.32);--wash:rgba(79,19
 @keyframes lg-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes lg-fade{from{opacity:0}to{opacity:1}}
 @keyframes lg-sway{from{transform:rotate(-.8deg) scale(var(--ts,1))}to{transform:rotate(.8deg) scale(var(--ts,1))}}
-@keyframes lg-glow{from{opacity:.1}to{opacity:.22}}
+@keyframes lg-glow{from{opacity:.65}to{opacity:1}}
+@keyframes lg-spin{to{transform:rotate(360deg)}}
 @keyframes lg-twinkle{0%,100%{opacity:.35}50%{opacity:1}}
 
 @media (max-width:1200px){

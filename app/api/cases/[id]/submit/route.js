@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCase, readCases, saveCase } from "@/lib/store";
-import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen, referenceOpen, tariffOpen } from "@/lib/workflow";
+import { ALL_STEPS, STAGE_LABEL, TAT_DAYS, billDcrVisit, normName, nextStage, newSchedule, pendingBillDcr, surveyOpen, referenceOpen, tariffOpen, loginAfterCorrection } from "@/lib/workflow";
 import { revertReached } from "@/lib/revert";
 import { evaluate } from "@/lib/validate";
 import { getSession } from "@/lib/session";
@@ -177,6 +177,8 @@ export async function POST(request, { params }) {
       submittedBy: (await getSession())?.name ?? "Unknown",
     },
   };
+  // A case verified before it has logged in follows version 4: corrections first, then Login, then Make Agreement + Survey List.
+  if (step === "nameCheck" && row.steps.login?.status !== "done" && !row.steps.paymentWorkStart && !row.steps.agreementUpload) row.workflowVersion = 4;
   if (!result.hold && parallelSurvey) {
     row.schedule = { ...row.schedule, siteSurvey: { ...(row.schedule?.siteSurvey ?? newSchedule("siteSurvey", now, tat)), actualDate: now } };
   } else if (!result.hold && parallelReference) {
@@ -185,21 +187,22 @@ export async function POST(request, { params }) {
     row.schedule = { ...row.schedule, tariffCheck: { ...(row.schedule?.tariffCheck ?? newSchedule("tariffCheck", now, tat)), actualDate: now } };
   } else if (step === "nameCheck" && result.hold) {
     // Document Verification found a document that needs correction. By the correction type: Document Correction goes back to Document
-    // Receive (the corrected document is uploaded again and the case returns here); Name Correction / Owner Change go to Login PMSG
-    // first (showing the choice as its status) and, after a successful login, to their own page, then the Agreement.
+    // Receive (the corrected document is uploaded again and the case returns here); Name Correction / Owner Change go to their own
+    // page, then Login PMSG (version 4). A case that had already logged in keeps the older Login -> correction page order.
     // The reason is kept (correctionHistory) so every later page can show it.
     const type = result.data.correctionType;
     const chosen = type === "Name Correction" ? "nameCorrection" : type === "Owner Change" ? "ownerChange" : "";
-    const target = chosen ? "login" : "documentReceive";
-    row.pendingCorrection = chosen;
+    const correctionNow = chosen && loginAfterCorrection(row);
+    const target = chosen ? (correctionNow ? chosen : "login") : "documentReceive";
+    row.pendingCorrection = correctionNow ? "" : chosen;
     row.correctionHistory = [...(row.correctionHistory ?? []), {
       at: now, by: row.steps.nameCheck.submittedBy, type, reason: result.data.correctionReason, documents: result.data.correctionDocuments ?? [], remark: result.data.remark ?? "",
     }];
     if (target !== "documentReceive") {
-      // The verification itself is finished; Login PMSG follows, then the chosen correction page (no second verification).
+      // The verification itself is finished; the correction page / Login PMSG follows (no second verification).
       row.steps.nameCheck = { ...row.steps.nameCheck, status: "done" };
       row.schedule = { ...row.schedule, nameCheck: { ...row.schedule?.nameCheck, actualDate: now } };
-      if (row.steps.siteSurvey?.status !== "done") row.schedule.siteSurvey ??= newSchedule("siteSurvey", now, tat); // Survey List opens now too
+      if (!loginAfterCorrection(row) && row.steps.siteSurvey?.status !== "done") row.schedule.siteSurvey ??= newSchedule("siteSurvey", now, tat); // older order: Survey List opens now too
     }
     row.stage = target;
     row.schedule = { ...row.schedule, [target]: newSchedule(target, now, tat) };
@@ -230,8 +233,8 @@ export async function POST(request, { params }) {
       row.tariffParallel = true;
       row.schedule.tariffCheck = row.schedule.tariffCheck?.timestamp ? row.schedule.tariffCheck : newSchedule("tariffCheck", now, tat);
     }
-    // Document Verification done also opens Survey List (it runs at the same time as Login PMSG and the rest of the flow).
-    if ((step === "nameCheck" || step === "login") && row.steps.siteSurvey?.status !== "done") {
+    // Login Done opens Survey List beside Make Agreement (a case on the older order: already at Document Verification).
+    if ((step === "login" || (step === "nameCheck" && !loginAfterCorrection(row))) && row.steps.siteSurvey?.status !== "done") {
       row.schedule.siteSurvey = row.schedule.siteSurvey?.timestamp ? row.schedule.siteSurvey : newSchedule("siteSurvey", now, tat);
     }
   }

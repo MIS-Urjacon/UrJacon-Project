@@ -6,6 +6,7 @@ import { DateCell, Pill } from "@/components/ui";
 import * as T from "@/components/tableStyles";
 import { CustomerLink } from "@/components/CustomerPopup";
 import { MobileCard, MobileCardList, MobileCardSkeleton } from "@/components/MobileCards";
+import TableSkeleton from "@/components/TableSkeleton";
 
 // Lead tables (Leads, Lead Tracker, Quotation history): one value per column, the tick box and Customer columns pinned
 // on the left. Clicking the customer name opens the customer popup (`onOpen`). Column shape: { key, label, render(lead), num?, mono? }.
@@ -85,14 +86,7 @@ export default function LeadTable({ rows, loading, columns: allColumns, onOpen, 
           </tr>
         </thead>
         <tbody>
-          {loading &&
-            Array.from({ length: 6 }).map((_, i) => (
-              <tr key={i}>
-                <td colSpan={colCount} className="h-12 border-b border-slate-100 px-4">
-                  <div className="skeleton h-4 w-full max-w-[900px]" />
-                </td>
-              </tr>
-            ))}
+          {loading && <TableSkeleton cols={colCount} />}
           {!loading &&
             rows.map((lead) => {
               const picked = isPicked(lead);

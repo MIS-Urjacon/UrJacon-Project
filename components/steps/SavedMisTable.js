@@ -10,6 +10,7 @@ import { STAGE_LABEL } from "@/lib/workflow";
 import { STEP_PAGE } from "@/lib/access";
 import { DetailsButton, DetailsModal } from "@/components/RowDetails";
 import MisStatusHistory from "@/components/steps/MisStatusHistory";
+import TableSkeleton from "@/components/TableSkeleton";
 
 const GROUPS = [["all", "All"], ["in", "In the system"], ["out", "Not in the system"]];
 const dash = <span className="text-slate-300">—</span>;
@@ -123,9 +124,7 @@ export default function SavedMisTable({ refresh }) {
             </tr>
           </thead>
           <tbody>
-            {loading && !rows.length && Array.from({ length: 6 }).map((_, i) => (
-              <tr key={i}><td colSpan={COLUMNS.length + 4} className={T.TD}><div className="skeleton h-4 w-full" /></td></tr>
-            ))}
+            {loading && !rows.length && <TableSkeleton cols={COLUMNS.length + 4} />}
             {rows.map((r) => {
               const st = systemStatus(r);
               return (
